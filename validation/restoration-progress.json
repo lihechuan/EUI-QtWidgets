@@ -1,0 +1,2633 @@
+{
+  "objective": "原 EUI 样式、交互和动画逐项还原",
+  "baselineInventory": "validation/component-coverage.json",
+  "complete": false,
+  "components": [
+    {
+      "component": "EIcon",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/icon-accepted-dpr1-qt5/report.json",
+        "build/icon-accepted-dpr1.25-qt5/report.json",
+        "build/icon-accepted-dpr1.5-qt5/report.json",
+        "build/icon-accepted-dpr2-qt5/report.json",
+        "build/icon-accepted-dpr1-qt6/report.json",
+        "build/icon-accepted-dpr1.25-qt6/report.json",
+        "build/icon-accepted-dpr1.5-qt6/report.json",
+        "build/icon-accepted-dpr2-qt6/report.json",
+        "build/icon-safety-accepted-qt5/report.json",
+        "build/icon-safety-accepted-qt6/report.json",
+        "build/icon-assets-accepted/report.json",
+        "build/appearance-icon-final-qt5/report.json",
+        "build/appearance-icon-final-qt6/report.json",
+        "build/icon-parallel-final-dpr1-qt5/report.json",
+        "build/icon-parallel-final-dpr1.25-qt5/report.json",
+        "build/icon-parallel-final-dpr1.5-qt5/report.json",
+        "build/icon-parallel-final-dpr2-qt5/report.json",
+        "build/appearance-parallel-final-qt5/report.json",
+        "build/icon-parallel-final-dpr1-qt6/report.json",
+        "build/icon-parallel-final-dpr1.25-qt6/report.json",
+        "build/icon-parallel-final-dpr1.5-qt6/report.json",
+        "build/icon-parallel-final-dpr2-qt6/report.json",
+        "build/appearance-parallel-final-qt6/report.json"
+      ],
+      "remaining": "两套四档各118图标/共享文字、4安全及完整2408外观通过，371资源与1044枚举一致；未逐枚举渲染，更多继承属性、基类同值文字赋值、原生图片扩展和硬件后端待验收。"
+    },
+    {
+      "component": "EText",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/appearance-shared-text-final-EText-qt5/report.json",
+        "build/appearance-shared-text-final-EText-qt6/report.json",
+        "build/text-fallback-static-qt5/report.json",
+        "build/text-fallback-static-qt6/report.json",
+        "build/text-color-accepted-qt5/report.json",
+        "build/text-color-accepted-qt6/report.json",
+        "build/appearance-calendar-shared-final-qt5/report.json",
+        "build/appearance-calendar-shared-final-qt6/report.json",
+        "build/text-fallback-divider-final-qt5/report.json",
+        "build/text-fallback-divider-final-qt6/report.json",
+        "build/appearance-divider-final-qt5/report.json",
+        "build/appearance-divider-final-qt6/report.json"
+      ],
+      "remaining": "显式/语义颜色跨祖先样式刷新保持，默认颜色继续遵循palette；两套各24项及原完整文字矩阵通过。分数DPR逻辑裁剪修复，Qt5原生ClearType边缘与更多字体/复杂组合待验收。"
+    },
+    {
+      "component": "ELink",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/link-images-accepted-dpr1-qt5/report.json",
+        "build/link-images-accepted-dpr1.25-qt5/report.json",
+        "build/link-images-accepted-dpr1.5-qt5/report.json",
+        "build/link-images-accepted-dpr2-qt5/report.json",
+        "build/link-images-accepted-dpr1-qt6/report.json",
+        "build/link-images-accepted-dpr1.25-qt6/report.json",
+        "build/link-images-accepted-dpr1.5-qt6/report.json",
+        "build/link-images-accepted-dpr2-qt6/report.json",
+        "build/link-behavior-accepted-qt5/report.json",
+        "build/link-safety-accepted-qt5/report.json",
+        "build/appearance-link-shared-document-qt5/report.json",
+        "build/link-behavior-accepted-qt6/report.json",
+        "build/link-safety-accepted-qt6/report.json",
+        "build/appearance-link-shared-document-qt6/report.json"
+      ],
+      "remaining": "两套各12操作、4安全与2408基础外观通过，四档各396/408；极窄链接12项行为差异等待选择。RTL、更多富文本、可访问性及配置未完整验收。"
+    },
+    {
+      "component": "ERow",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/row-accepted-qt5/report.json",
+        "build/row-accepted-qt6/report.json",
+        "build/row-images-dpr1-qt5/report.json",
+        "build/row-images-dpr1.25-qt5/report.json",
+        "build/row-images-dpr1.5-qt5/report.json",
+        "build/row-images-dpr2-qt5/report.json",
+        "build/row-images-dpr1-qt6/report.json",
+        "build/row-images-dpr1.25-qt6/report.json",
+        "build/row-images-dpr1.5-qt6/report.json",
+        "build/row-images-dpr2-qt6/report.json",
+        "build/appearance-row-final-qt5/report.json",
+        "build/appearance-row-final-qt6/report.json"
+      ],
+      "remaining": "两套各55项布局及标准28整图通过；125/150/200%分别18/16/18项通过，分数坐标和尺寸取整差异保留。ECol原始超范围值、复杂生命周期和更多响应式类型待验收。"
+    },
+    {
+      "component": "ESpace",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/space-images-accepted-dpr1-qt5/report.json",
+        "build/space-images-accepted-dpr1.25-qt5/report.json",
+        "build/space-images-accepted-dpr1.5-qt5/report.json",
+        "build/space-images-accepted-dpr2-qt5/report.json",
+        "build/space-images-accepted-dpr1-qt6/report.json",
+        "build/space-images-accepted-dpr1.25-qt6/report.json",
+        "build/space-images-accepted-dpr1.5-qt6/report.json",
+        "build/space-images-accepted-dpr2-qt6/report.json",
+        "build/space-accepted-qt5/report.json",
+        "build/dock-after-space-qt5/report.json",
+        "build/breadcrumb-after-space-qt5/report.json",
+        "build/appearance-space-final-qt5/report.json",
+        "build/space-accepted-qt6/report.json",
+        "build/dock-after-space-qt6/report.json",
+        "build/breadcrumb-after-space-qt6/report.json",
+        "build/appearance-space-final-qt6/report.json"
+      ],
+      "remaining": "两套78布局、标准24整图、Dock48/Breadcrumb50与2408基础外观通过；三档高DPI各22/24，奇数子项半像素居中差异保留。Component分隔符、复杂生命周期及更多动态控件待验收。"
+    },
+    {
+      "component": "EButton",
+      "group": "basic",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EFlex",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/flex-final-qt5/report.json",
+        "build/flex-overflow-final-qt5/report.json",
+        "build/space-after-flex-qt5/report.json",
+        "build/row-after-flex-qt5/report.json",
+        "build/flex-final-qt6/report.json",
+        "build/flex-overflow-final-qt6/report.json",
+        "build/space-after-flex-qt6/report.json",
+        "build/row-after-flex-qt6/report.json",
+        "build/flex-images-final-dpr1-qt5/report.json",
+        "build/flex-images-final-dpr1.25-qt5/report.json",
+        "build/flex-images-final-dpr1.5-qt5/report.json",
+        "build/flex-images-final-dpr2-qt5/report.json",
+        "build/flex-images-final-dpr1-qt6/report.json",
+        "build/flex-images-final-dpr1.25-qt6/report.json",
+        "build/flex-images-final-dpr1.5-qt6/report.json",
+        "build/flex-images-final-dpr2-qt6/report.json",
+        "build/appearance-flex-final-qt5/report.json",
+        "build/appearance-flex-final-qt6/report.json"
+      ],
+      "remaining": "两套各58布局/18溢出交互及标准30整图通过；三档高DPI各22/30，剩余小数几何差异。仅有width/height的原版反馈、任意祖先溢出、完全位于外部的持续更新和复杂原生约束/交互待验收。"
+    },
+    {
+      "component": "EAppBar",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/appbar-safety-close-qt5/report.json",
+        "build/appbar-safety-delete-bar-qt5/report.json",
+        "build/appbar-safety-delete-owner-qt5/report.json",
+        "build/appbar-safety-reparent-qt5/report.json",
+        "build/appbar-safety-close-qt6/report.json",
+        "build/appbar-safety-delete-bar-qt6/report.json",
+        "build/appbar-safety-delete-owner-qt6/report.json",
+        "build/appbar-safety-reparent-qt6/report.json",
+        "build/appbar-behavior-accepted-qt5/report.json",
+        "build/appbar-behavior-accepted-qt6/report.json",
+        "build/appbar-input-accepted-qt5/report.json",
+        "build/appbar-input-accepted-qt6/report.json",
+        "build/appbar-images-accepted-dpr1-qt5/report.json",
+        "build/appbar-images-accepted-dpr1.25-qt5/report.json",
+        "build/appbar-images-accepted-dpr1.5-qt5/report.json",
+        "build/appbar-images-accepted-dpr2-qt5/report.json",
+        "build/appbar-images-accepted-dpr1-qt6/report.json",
+        "build/appbar-images-accepted-dpr1.25-qt6/report.json",
+        "build/appbar-images-accepted-dpr1.5-qt6/report.json",
+        "build/appbar-images-accepted-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套各18属性/窗口状态、8实际输入、4安全和四档各46整图通过；系统级拖动、Mac/其他平台、更多重挂载及操作项生命周期/可访问性仍待验收。"
+    },
+    {
+      "component": "ESplitter",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/splitter-final-qt5/report.json",
+        "build/splitter-input-final-qt5/report.json",
+        "build/splitter-collapse-final-qt5/report.json",
+        "build/splitter-guards-final-qt5/report.json",
+        "build/splitter-final-qt6/report.json",
+        "build/splitter-input-final-qt6/report.json",
+        "build/splitter-collapse-final-qt6/report.json",
+        "build/splitter-guards-final-qt6/report.json",
+        "build/splitter-safety-final-delete-start-qt5/report.json",
+        "build/splitter-safety-final-delete-size-qt5/report.json",
+        "build/splitter-safety-final-delete-end-qt5/report.json",
+        "build/splitter-safety-final-delete-collapse-qt5/report.json",
+        "build/splitter-safety-final-delete-start-qt6/report.json",
+        "build/splitter-safety-final-delete-size-qt6/report.json",
+        "build/splitter-safety-final-delete-end-qt6/report.json",
+        "build/splitter-safety-final-delete-collapse-qt6/report.json",
+        "build/splitter-images-full-dpr1-qt5/report.json",
+        "build/splitter-images-full-dpr1.25-qt5/report.json",
+        "build/splitter-images-full-dpr1.5-qt5/report.json",
+        "build/splitter-images-full-dpr2-qt5/report.json",
+        "build/splitter-images-full-dpr1-qt6/report.json",
+        "build/splitter-images-full-dpr1.25-qt6/report.json",
+        "build/splitter-images-full-dpr1.5-qt6/report.json",
+        "build/splitter-images-full-dpr2-qt6/report.json",
+        "build/appearance-splitter-full-qt5/report.json",
+        "build/appearance-splitter-full-qt6/report.json"
+      ],
+      "remaining": "两套各38布局/8拖动通知/8折叠恢复/17边界与4独立删除、四档DPI各50整图通过；小数百分比、隐藏/插入与拖动交错、极端留白下的基类读写及复杂生命周期待验收。"
+    },
+    {
+      "component": "EScrollbar",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/scrollbar-accepted-qt5/report.json",
+        "build/scrollbar-accepted-qt6/report.json",
+        "build/scrollbar-input-accepted-qt5/report.json",
+        "build/scrollbar-input-accepted-qt6/report.json",
+        "build/scrollbar-opacity-accepted-qt5/report.json",
+        "build/scrollbar-opacity-accepted-qt6/report.json",
+        "build/scrollbar-safety-scrolled-qt5/report.json",
+        "build/scrollbar-safety-end-qt5/report.json",
+        "build/scrollbar-safety-drag-vertical-qt5/report.json",
+        "build/scrollbar-safety-drag-horizontal-qt5/report.json",
+        "build/scrollbar-safety-always-qt5/report.json",
+        "build/scrollbar-safety-scrolled-qt6/report.json",
+        "build/scrollbar-safety-end-qt6/report.json",
+        "build/scrollbar-safety-drag-vertical-qt6/report.json",
+        "build/scrollbar-safety-drag-horizontal-qt6/report.json",
+        "build/scrollbar-safety-always-qt6/report.json",
+        "build/scrollbar-images-accepted-dpr1-qt5/report.json",
+        "build/scrollbar-images-accepted-dpr1.25-qt5/report.json",
+        "build/scrollbar-images-accepted-dpr1.5-qt5/report.json",
+        "build/scrollbar-images-accepted-dpr2-qt5/report.json",
+        "build/scrollbar-images-accepted-dpr1-qt6/report.json",
+        "build/scrollbar-images-accepted-dpr1.25-qt6/report.json",
+        "build/scrollbar-images-accepted-dpr1.5-qt6/report.json",
+        "build/scrollbar-images-accepted-dpr2-qt6/report.json",
+        "build/appearance-scrollbar-fieldset-accepted-qt5/report.json",
+        "build/appearance-scrollbar-fieldset-accepted-qt6/report.json"
+      ],
+      "remaining": "两套各20状态/通知、8输入、41固定动画/快速反转、5独立安全及四档各26整图通过；可配置minSize/maxHeight、单方向遮罩、负distance原始值、RTL、触摸/惯性/滚轮/键盘和更多共享调用方仍待验收。"
+    },
+    {
+      "component": "EContainer",
+      "group": "basic",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ETypography",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/appearance-shared-text-final-ETypography-qt5/report.json",
+        "build/appearance-shared-text-final-ETypography-qt6/report.json",
+        "build/text-fallback-static-qt5/report.json",
+        "build/text-fallback-static-qt6/report.json",
+        "build/text-color-accepted-qt5/report.json",
+        "build/text-color-accepted-qt6/report.json",
+        "build/appearance-calendar-shared-final-qt5/report.json",
+        "build/appearance-calendar-shared-final-qt6/report.json"
+      ],
+      "remaining": "显式/语义颜色跨祖先样式刷新保持，默认颜色继续遵循palette；两套各24项及原完整文字矩阵通过。分数DPR逻辑裁剪修复，Qt5原生ClearType边缘与更多字体/复杂组合待验收。"
+    },
+    {
+      "component": "EFloatButton",
+      "group": "basic",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ESplitterPanel",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/splitter-final-qt5/report.json",
+        "build/splitter-input-final-qt5/report.json",
+        "build/splitter-collapse-final-qt5/report.json",
+        "build/splitter-guards-final-qt5/report.json",
+        "build/splitter-final-qt6/report.json",
+        "build/splitter-input-final-qt6/report.json",
+        "build/splitter-collapse-final-qt6/report.json",
+        "build/splitter-guards-final-qt6/report.json",
+        "build/splitter-safety-final-delete-start-qt5/report.json",
+        "build/splitter-safety-final-delete-size-qt5/report.json",
+        "build/splitter-safety-final-delete-end-qt5/report.json",
+        "build/splitter-safety-final-delete-collapse-qt5/report.json",
+        "build/splitter-safety-final-delete-start-qt6/report.json",
+        "build/splitter-safety-final-delete-size-qt6/report.json",
+        "build/splitter-safety-final-delete-end-qt6/report.json",
+        "build/splitter-safety-final-delete-collapse-qt6/report.json",
+        "build/splitter-images-full-dpr1-qt5/report.json",
+        "build/splitter-images-full-dpr1.25-qt5/report.json",
+        "build/splitter-images-full-dpr1.5-qt5/report.json",
+        "build/splitter-images-full-dpr2-qt5/report.json",
+        "build/splitter-images-full-dpr1-qt6/report.json",
+        "build/splitter-images-full-dpr1.25-qt6/report.json",
+        "build/splitter-images-full-dpr1.5-qt6/report.json",
+        "build/splitter-images-full-dpr2-qt6/report.json",
+        "build/appearance-splitter-full-qt5/report.json",
+        "build/appearance-splitter-full-qt6/report.json"
+      ],
+      "remaining": "两套各38布局/8拖动通知/8折叠恢复/17边界与4独立删除、四档DPI各50整图通过；小数百分比、隐藏/插入与拖动交错、极端留白下的基类读写及复杂生命周期待验收。"
+    },
+    {
+      "component": "EToolBar",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/toolbar-images-accepted-dpr1-qt5/report.json",
+        "build/toolbar-images-accepted-dpr1.25-qt5/report.json",
+        "build/toolbar-images-accepted-dpr1.5-qt5/report.json",
+        "build/toolbar-images-accepted-dpr2-qt5/report.json",
+        "build/toolbar-images-accepted-dpr1-qt6/report.json",
+        "build/toolbar-images-accepted-dpr1.25-qt6/report.json",
+        "build/toolbar-images-accepted-dpr1.5-qt6/report.json",
+        "build/toolbar-images-accepted-dpr2-qt6/report.json",
+        "build/toolbar-behavior-accepted-qt5/report.json",
+        "build/toolbar-behavior-accepted-qt6/report.json",
+        "build/toolbar-focus-accepted-qt5/report.json",
+        "build/toolbar-focus-accepted-qt6/report.json",
+        "build/toolbar-safety-command-delete-qt5/report.json",
+        "build/toolbar-safety-handler-delete-qt5/report.json",
+        "build/toolbar-safety-action-delete-qt5/report.json",
+        "build/toolbar-safety-action-replace-qt5/report.json",
+        "build/toolbar-safety-model-delete-qt5/report.json",
+        "build/toolbar-safety-model-reenter-qt5/report.json",
+        "build/toolbar-safety-refresh-delete-qt5/report.json",
+        "build/toolbar-safety-refresh-reenter-qt5/report.json",
+        "build/toolbar-safety-legacy-actions-qt5/report.json",
+        "build/toolbar-safety-action-destroy-reload-qt5/report.json",
+        "build/toolbar-safety-command-delete-qt6/report.json",
+        "build/toolbar-safety-handler-delete-qt6/report.json",
+        "build/toolbar-safety-action-delete-qt6/report.json",
+        "build/toolbar-safety-action-replace-qt6/report.json",
+        "build/toolbar-safety-model-delete-qt6/report.json",
+        "build/toolbar-safety-model-reenter-qt6/report.json",
+        "build/toolbar-safety-refresh-delete-qt6/report.json",
+        "build/toolbar-safety-refresh-reenter-qt6/report.json",
+        "build/toolbar-safety-legacy-actions-qt6/report.json",
+        "build/toolbar-safety-action-destroy-reload-qt6/report.json",
+        "build/appearance-toolbar-final-qt5/report.json",
+        "build/appearance-toolbar-final-qt6/report.json"
+      ],
+      "remaining": "两套四档每档74外观、每套31行为/配置/快捷键、14焦点/点击及10安全回归通过；完整2408既有外观通过，保留QToolBar原生模式。更复杂模型转换、QAction宿主集成、快捷键冲突、窗口变换及硬件后端待验收。"
+    },
+    {
+      "component": "EStaggeredLayout",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/masonry-accepted-qt5/report.json",
+        "build/masonry-accepted-qt6/report.json",
+        "build/masonry-images-dpr1-qt5/report.json",
+        "build/masonry-images-dpr1.25-qt5/report.json",
+        "build/masonry-images-dpr1.5-qt5/report.json",
+        "build/masonry-images-dpr2-qt5/report.json",
+        "build/masonry-images-dpr1-qt6/report.json",
+        "build/masonry-images-dpr1.25-qt6/report.json",
+        "build/masonry-images-dpr1.5-qt6/report.json",
+        "build/masonry-images-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套各31布局/原生扩展及四档各22/24整图通过；奇数宽度小数坐标2项保留。默认3列vs原生自动列待用户选择；fractional HFW、复杂生命周期、原生约束/基类及任意溢出变换待验收。"
+    },
+    {
+      "component": "EFieldset",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/fieldset-accepted-qt5/report.json",
+        "build/fieldset-accepted-qt6/report.json",
+        "build/fieldset-images-accepted-dpr1-qt5/report.json",
+        "build/fieldset-images-accepted-dpr1.25-qt5/report.json",
+        "build/fieldset-images-accepted-dpr1.5-qt5/report.json",
+        "build/fieldset-images-accepted-dpr2-qt5/report.json",
+        "build/fieldset-images-accepted-dpr1-qt6/report.json",
+        "build/fieldset-images-accepted-dpr1.25-qt6/report.json",
+        "build/fieldset-images-accepted-dpr1.5-qt6/report.json",
+        "build/fieldset-images-accepted-dpr2-qt6/report.json",
+        "build/appearance-scrollbar-fieldset-accepted-qt5/report.json",
+        "build/appearance-scrollbar-fieldset-accepted-qt6/report.json"
+      ],
+      "remaining": "两套各16行为/信号/安全及四档各30整图/自然高度通过；任意多内容布局、更多QGroupBox继承配置、复杂重挂载/删除和其他平台仍待验收。"
+    },
+    {
+      "component": "EFocusTrap",
+      "group": "basic",
+      "status": "in-progress",
+      "evidence": [
+        "build/focus-trap-accepted-qt5/report.json",
+        "build/image-viewer-focus-trap-final-qt5/report.json",
+        "build/image-viewer-focus-trap-guards-final-qt5/report.json",
+        "build/focus-trap-accepted-qt6/report.json",
+        "build/image-viewer-focus-trap-final-qt6/report.json",
+        "build/image-viewer-focus-trap-guards-final-qt6/report.json"
+      ],
+      "remaining": "两套各54焦点/尺寸/扩展/删除、ImageViewer各180整图/操作及11生命周期/焦点回归通过；复杂焦点代理链、嵌套约束区、原生窗口、触摸/可访问性和其他平台仍待验收。"
+    },
+    {
+      "component": "EApp",
+      "group": "config",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EConfigProvider",
+      "group": "config",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EForm",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/form-rules-production-qt5/report.json",
+        "build/form-safety-production-qt5-matrix.json",
+        "build/form-field-events-production-qt5/report.json",
+        "build/form-appearance-production-dpr1-qt5/report.json",
+        "build/form-appearance-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-production-dpr2-qt5/report.json",
+        "build/form-rules-production-qt6/report.json",
+        "build/form-safety-production-qt6-matrix.json",
+        "build/form-field-events-production-qt6/report.json",
+        "build/form-appearance-production-dpr1-qt6/report.json",
+        "build/form-appearance-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-production-dpr2-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1-qt5/report.json",
+        "build/form-appearance-layout-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-layout-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-layout-production-dpr2-qt5/report.json",
+        "build/form-layout-production-qt5-summary.json",
+        "build/form-appearance-layout-production-dpr1-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-layout-production-dpr2-qt6/report.json",
+        "build/form-layout-production-qt6-summary.json",
+        "build/input-form-final-independent-audit.json",
+        "build/form-glyph-final-production-qt5-summary.json",
+        "build/form-size-safety-weak-fields-final-qt5-matrix.json",
+        "build/form-rules-glyph-final-production-qt5/report.json",
+        "build/form-field-events-glyph-final-production-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr2-qt5/report.json",
+        "build/form-glyph-final-production-qt6-summary.json",
+        "build/form-size-safety-weak-fields-final-qt6-matrix.json",
+        "build/form-rules-glyph-final-production-qt6/report.json",
+        "build/form-field-events-glyph-final-production-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套四档44项共352图RGBA/几何精确匹配；每套193规则/异步/模型189匹配+4项用户选择差异且扩展断言通过，14安全和30字段通知通过。完整宿主布局、异步/自定义内容组合及其他后端待验收。"
+    },
+    {
+      "component": "EInput",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/input-guarded-dpr1-qt5/report.json",
+        "build/input-guarded-dpr1-qt6/report.json",
+        "build/input-guarded-dpr1.25-qt5/report.json",
+        "build/input-guarded-dpr1.25-qt6/report.json",
+        "build/input-safety-accepted-qt5/report.json",
+        "build/input-safety-accepted-qt6/report.json",
+        "build/input-layout-production-dpr1-qt5/report.json",
+        "build/input-layout-production-dpr1.25-qt5/report.json",
+        "build/input-layout-production-dpr1.5-qt5/report.json",
+        "build/input-layout-production-dpr2-qt5/report.json",
+        "build/form-layout-production-qt5-summary.json",
+        "build/input-layout-production-dpr1-qt6/report.json",
+        "build/input-layout-production-dpr1.25-qt6/report.json",
+        "build/input-layout-production-dpr1.5-qt6/report.json",
+        "build/input-layout-production-dpr2-qt6/report.json",
+        "build/form-layout-production-qt6-summary.json",
+        "build/input-form-final-independent-audit.json",
+        "build/input-cursor-geometry-red-audit.json",
+        "build/input-glyph-bounds/README.md",
+        "build/form-glyph-final-production-qt5-summary.json",
+        "build/appearance-input-final-qt5/report.json",
+        "build/input-glyph-final-production-checked-dpr1-qt5/report.json",
+        "build/input-pointer-glyph-final-production-dpr1-qt5/report.json",
+        "build/input-glyph-final-production-checked-dpr1.25-qt5/report.json",
+        "build/input-pointer-glyph-final-production-dpr1.25-qt5/report.json",
+        "build/input-glyph-final-production-checked-dpr1.5-qt5/report.json",
+        "build/input-pointer-glyph-final-production-dpr1.5-qt5/report.json",
+        "build/input-glyph-final-production-checked-dpr2-qt5/report.json",
+        "build/input-pointer-glyph-final-production-dpr2-qt5/report.json",
+        "build/form-glyph-final-production-qt6-summary.json",
+        "build/appearance-input-final-qt6/report.json",
+        "build/input-glyph-final-production-checked-dpr1-qt6/report.json",
+        "build/input-pointer-glyph-final-production-dpr1-qt6/report.json",
+        "build/input-glyph-final-production-checked-dpr1.25-qt6/report.json",
+        "build/input-pointer-glyph-final-production-dpr1.25-qt6/report.json",
+        "build/input-glyph-final-production-checked-dpr1.5-qt6/report.json",
+        "build/input-pointer-glyph-final-production-dpr1.5-qt6/report.json",
+        "build/input-glyph-final-production-checked-dpr2-qt6/report.json",
+        "build/input-pointer-glyph-final-production-dpr2-qt6/report.json",
+        "build/input-position-production-dpr1-qt5/report.json",
+        "build/input-position-production-dpr1.25-qt5/report.json",
+        "build/input-position-production-dpr1.5-qt5/report.json",
+        "build/input-position-production-dpr2-qt5/report.json",
+        "build/input-position-production-dpr1-qt6/report.json",
+        "build/input-position-production-dpr1.25-qt6/report.json",
+        "build/input-position-production-dpr1.5-qt6/report.json",
+        "build/input-position-production-dpr2-qt6/report.json",
+        "build/file-picker-final-independent-audit.json",
+        "validation/form/file-picker-README.md"
+      ],
+      "remaining": "两套四档共1344图RGBA/状态/光标矩形、896项真实鼠标输入及3168项公开坐标查询精确匹配；每套19安全和完整外观2408通过。完整IME/系统焦点、任意字体与插槽、触摸/笔及其他后端待验收。"
+    },
+    {
+      "component": "ERadio",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/radio-formal-fresh-audit.json",
+        "validation/radio/README.md",
+        "build/radio-main2-final-audit.json",
+        "build/radio-main3-final-audit.json",
+        "build/radio-main3-provenance/manifest.json"
+      ],
+      "remaining": "正式main2每Qt2008项与198项Accessible扩展全绿；main3每Qt1290项必要回归，1112对PNG逐RGBA0且含负索引边界。其他后端、触摸与实际平台辅助技术端到端尚待验收；Map/List对象身份策略保持现有行为等待用户决定。"
+    },
+    {
+      "component": "ESlider",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/slider-clip-final-dpr1-qt5/report.json",
+        "build/slider-clip-final-dpr1.25-qt5/report.json",
+        "build/slider-clip-final-dpr1.5-qt5/report.json",
+        "build/slider-clip-final-dpr2-qt5/report.json",
+        "build/slider-clip-final-dpr1-qt6/report.json",
+        "build/slider-clip-final-dpr1.25-qt6/report.json",
+        "build/slider-clip-final-dpr1.5-qt6/report.json",
+        "build/slider-clip-final-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套四档各28项真实ESlider圆形裁剪逐像素一致；全部样式/属性、键盘与滚轮、输入框和ERangeSlider组合仍待验收。"
+    },
+    {
+      "component": "ESwitch",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/switch-colors-accepted-qt5/report.json",
+        "build/switch-colors-accepted-qt6/report.json",
+        "validation/form/README.md"
+      ],
+      "remaining": "图标全部中间帧、任意字体/DPR、拖动和完整连续操作组合尚未完整验收。"
+    },
+    {
+      "component": "ERate",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/rate/README.md",
+        "build/rate-behavior-api-before-qt5/report.json",
+        "build/rate-behavior-api-before-qt6/report.json",
+        "build/rate-safety-controlled-before-matrix.json",
+        "build/rate-behavior-formal-current-qt5/report.json",
+        "build/rate-behavior-formal-current-qt6/report.json",
+        "build/rate-images-formal-current-dpr1.25-qt5/report.json",
+        "build/rate-images-formal-current-dpr1.25-qt6/report.json",
+        "build/rate-main3-final-audit.json",
+        "build/rate-main3-provenance/manifest.json",
+        "build/rate-extended-full-state-main3-qt5/report.json",
+        "build/rate-extended-full-state-main3-qt6/report.json",
+        "build/rate-input-overflow-red-dpr1-qt5/report.json",
+        "build/rate-input-overflow-red-dpr1-qt6/report.json",
+        "build/rate-final-formal/qt5/summary.json",
+        "build/rate-final-formal/qt6/summary.json",
+        "build/rate-final-formal/provenance/manifest.json",
+        "build/rate-final-independent-audit.json"
+      ],
+      "remaining": "main4正式库每Qt2336项/33套件全部通过，每Qt1080对PNG严格RGBA零差；含零宽/窄尺寸悬停点击、双Rate层叠、负间距和18安全入口。触摸/笔、更多系统焦点及外部效果组合、其他后端待验收。"
+    },
+    {
+      "component": "ECheckBox",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/check-box-production-final-qt5/summary.json",
+        "build/check-box-production-final-qt6/summary.json",
+        "build/check-box-formal-final-audit.json",
+        "build/check-box-static-check.json"
+      ],
+      "remaining": "两套各1636/1636行为/静态/真实动画/安全检查通过，各944对PNG的RGBA精确一致；Map/List对象身份与既有内容比较待用户决定，触摸/笔和其他后端待验收。"
+    },
+    {
+      "component": "ESelect",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/select-layout-accepted-dpr1-qt6/report.json",
+        "build/select-layout-accepted-dpr1.25-qt6/report.json",
+        "build/select-layout-accepted-dpr1.5-qt6/report.json",
+        "build/select-layout-accepted-dpr2-qt6/report.json",
+        "build/select-layout-accepted-dpr1-qt5/report.json",
+        "build/appearance-calendar-shared-final-qt5/report.json",
+        "build/appearance-calendar-shared-final-qt6/report.json",
+        "build/select-behavior-accepted-models-qt5/report.json",
+        "build/select-behavior-accepted-remote-qt5/report.json",
+        "build/select-behavior-accepted-navigation-qt5/report.json",
+        "build/select-behavior-accepted-derived-qt5/report.json",
+        "build/select-safety-accepted-select-value-qt5/report.json",
+        "build/select-popup-accepted-dpr1-qt5/report.json",
+        "build/select-layout-final-qt5/report.json",
+        "build/select-behavior-accepted-models-qt6/report.json",
+        "build/select-behavior-accepted-remote-qt6/report.json",
+        "build/select-behavior-accepted-navigation-qt6/report.json",
+        "build/select-behavior-accepted-derived-qt6/report.json",
+        "build/select-safety-accepted-select-value-qt6/report.json",
+        "build/select-popup-accepted-dpr1-qt6/report.json",
+        "build/select-layout-final-qt6/report.json",
+        "build/select-safety-accepted-qt5/report.json",
+        "build/select-safety-accepted-qt6/report.json",
+        "build/appearance-select-shared-final-qt5/report.json",
+        "build/appearance-select-shared-final-qt6/report.json",
+        "build/select-layout-surface-repair-dpr1.25-qt6/report.json",
+        "build/surface-fixed-dpr1.25-qt6/report.json",
+        "build/appearance-surface-repair-qt5/report.json",
+        "build/appearance-surface-repair-qt6/report.json"
+      ],
+      "remaining": "已确认修复原版分数缩放空线并更新截图；46项行为、26项安全及标准缩放48项弹层通过，高DPI搜索文字、普通模式弹层和完整原生交互仍待验收。"
+    },
+    {
+      "component": "EUpload",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EMention",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ECaptcha",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ETransfer",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ECascader",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EInputTag",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/input-tag-behavior-accepted-qt5/report.json",
+        "build/input-tag-safety-accepted-qt5/report.json",
+        "build/input-tag-layout-accepted-qt5/report.json",
+        "build/appearance-input-tag-accepted-qt5/report.json",
+        "build/input-tag-layout-approved-dpr1.25-qt5/report.json",
+        "build/input-tag-behavior-accepted-qt6/report.json",
+        "build/input-tag-safety-accepted-qt6/report.json",
+        "build/input-tag-layout-accepted-qt6/report.json",
+        "build/appearance-input-tag-accepted-qt6/report.json",
+        "build/input-tag-layout-approved-dpr1.25-qt6/report.json"
+      ],
+      "remaining": "两套各36行为、20安全、72标准布局及64外观通过；折叠汇总标签尺寸与回调生命周期已修复。125%高度一致，Qt6仍12项占位文字差异，Qt5整图差异；高DPI、输入法和更多原生组合待验收。"
+    },
+    {
+      "component": "EKnob",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/knob-behavior-final-qt5/report.json",
+        "build/knob-safety-accepted-qt5/report.json",
+        "build/knob-images-accepted-qt5/report.json",
+        "build/knob-images-dpr1.25-qt5/report.json",
+        "build/knob-images-dpr1.5-qt5/report.json",
+        "build/knob-images-dpr2-qt5/report.json",
+        "build/appearance-knob-shared-qt5/report.json",
+        "build/knob-behavior-final-qt6/report.json",
+        "build/knob-safety-accepted-qt6/report.json",
+        "build/knob-images-accepted-qt6/report.json",
+        "build/knob-images-dpr1.25-qt6/report.json",
+        "build/knob-images-dpr1.5-qt6/report.json",
+        "build/knob-images-dpr2-qt6/report.json",
+        "build/appearance-knob-shared-qt6/report.json"
+      ],
+      "remaining": "两套各27/29行为、9安全、四档各48扩展整图和完整2408外观；范围收缩两项行为差异待用户澄清。Qt原生rangeChanged同步删除仍有内部异常；可访问性、配置与更多组合待验收。"
+    },
+    {
+      "component": "EDatePicker",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EInputOtp",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/input-otp-accepted-qt5/report.json",
+        "build/input-otp-accepted-qt6/report.json",
+        "build/input-otp-safety-accepted-qt5/report.json",
+        "build/input-otp-safety-accepted-qt6/report.json",
+        "build/appearance-otp-accepted-qt5/report.json",
+        "build/appearance-otp-accepted-qt6/report.json",
+        "build/input-otp-glyph-final-production-qt5/report.json",
+        "build/appearance-input-final-qt5/report.json",
+        "build/input-otp-glyph-final-production-qt6/report.json",
+        "build/appearance-input-final-qt6/report.json"
+      ],
+      "remaining": "共享输入绘制修复后每套29行为和完整外观中的56项OTP图样通过；既有8独立销毁检查保留。完整IME、鼠标/组合输入与全部继承公开面待验收。"
+    },
+    {
+      "component": "ETimePicker",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ELabel",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/labels/behavior.cpp",
+        "validation/labels/lifecycle.cpp",
+        "validation/labels/safety.cpp",
+        "validation/labels/README.md",
+        "build/labels-main4-independent-audit.json",
+        "build/labels-main4/provenance.json",
+        "build/labels-main4/orchestration-raw.json"
+      ],
+      "remaining": "main4三个标签组件合计4498项检查通过、3696对PNG严格RGBA零差，含120ms动画、目标销毁通知、padding恢复及溢出层叠输入。98份native报告原始退出码0；两父脚本因首phase包装器退出码空值返回1，原始记录保留。其他系统焦点、触摸/笔及后端组合待验收，后续Button共享变更须回归。"
+    },
+    {
+      "component": "ETimeSelect",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ETreeSelect",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EAutocomplete",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EColorPicker",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ERangeSlider",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EListbox",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/listbox-accepted-qt5/report.json",
+        "build/listbox-accepted-guards-qt5/report.json",
+        "build/listbox-accepted-qt6/report.json",
+        "build/listbox-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖默认/自定义行、选择/筛选/重排和通知、窄/短/奇数尺寸与裁剪、语言/主题及生命周期；复杂插槽交互动画、滚动/拖动自动滚动、对象身份/DPR和全部焦点情况仍待验收。"
+    },
+    {
+      "component": "EDatePickerPanel",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "build/calendar-base-accepted-qt5/report.json",
+        "build/calendar-base-accepted-qt6/report.json"
+      ],
+      "remaining": "Calendar共享selectDate虚调用及Home/End修复，两套各16项选择类型/键盘兼容通过。日期面板完整画面、范围、插槽和交互仍待独立成对验收。"
+    },
+    {
+      "component": "EShortcutPicker",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EDateTimePicker",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EIftaLabel",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/labels/target-types.cpp",
+        "validation/labels/lifecycle.cpp",
+        "validation/labels/safety.cpp",
+        "validation/labels/README.md",
+        "build/labels-main4-independent-audit.json",
+        "build/labels-main4/provenance.json",
+        "build/labels-main4/orchestration-raw.json"
+      ],
+      "remaining": "main4三个标签组件合计4498项检查通过、3696对PNG严格RGBA零差，含120ms动画、目标销毁通知、padding恢复及溢出层叠输入。98份native报告原始退出码0；两父脚本因首phase包装器退出码空值返回1，原始记录保留。其他系统焦点、触摸/笔及后端组合待验收，后续Button共享变更须回归。"
+    },
+    {
+      "component": "EFilePicker",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/form/file-picker-README.md",
+        "build/file-picker-final-formal/qt5/summary.json",
+        "build/file-picker-final-formal/qt6/summary.json",
+        "build/file-picker-final-independent-audit.json",
+        "build/file-picker-final-formal/provenance/manifest.json",
+        "build/file-picker-before-matrix.json",
+        "build/file-picker-safety-before-matrix.json"
+      ],
+      "remaining": "main6文件/目录族合计每Qt519项/27套件通过、每Qt288对RGBA严格零差；含元属性与通知、独立popup、四档真实清除、17安全。平台对话框外观、权限/网络共享/符号链接和任意array-like/继承写入组合待验收；后续Button共享ABI需回归。"
+    },
+    {
+      "component": "EFloatLabel",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/labels/main.cpp",
+        "validation/labels/timeline.cpp",
+        "validation/labels/lifecycle.cpp",
+        "validation/labels/README.md",
+        "build/labels-main4-independent-audit.json",
+        "build/labels-main4/provenance.json",
+        "build/labels-main4/orchestration-raw.json"
+      ],
+      "remaining": "main4三个标签组件合计4498项检查通过、3696对PNG严格RGBA零差，含120ms动画、目标销毁通知、padding恢复及溢出层叠输入。98份native报告原始退出码0；两父脚本因首phase包装器退出码空值返回1，原始记录保留。其他系统焦点、触摸/笔及后端组合待验收，后续Button共享变更须回归。"
+    },
+    {
+      "component": "EInputGroup",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ETextEditor",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EColorPickerPanel",
+      "group": "form",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EFolderPicker",
+      "group": "form",
+      "status": "in-progress",
+      "evidence": [
+        "validation/form/file-picker-README.md",
+        "build/file-picker-final-formal/qt5/summary.json",
+        "build/file-picker-final-formal/qt6/summary.json",
+        "build/file-picker-final-independent-audit.json",
+        "build/file-picker-final-formal/provenance/manifest.json",
+        "build/file-picker-before-matrix.json",
+        "build/file-picker-safety-before-matrix.json"
+      ],
+      "remaining": "main6文件/目录族合计每Qt519项/27套件通过、每Qt288对RGBA严格零差；含元属性与通知、独立popup、四档真实清除、17安全。平台对话框外观、权限/网络共享/符号链接和任意array-like/继承写入组合待验收；后续Button共享ABI需回归。"
+    },
+    {
+      "component": "ETag",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/data/README.md",
+        "build/tag-container-light-qt5/report.json",
+        "build/tag-container-dark-qt5/report.json",
+        "build/tag-container-plain-qt5/report.json",
+        "build/tag-container-light-qt6/report.json",
+        "build/tag-container-dark-qt6/report.json",
+        "build/tag-container-plain-qt6/report.json"
+      ],
+      "remaining": "任意字体/DPR、全部状态组合及下游完整交互仍待验收。"
+    },
+    {
+      "component": "ECard",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/card-accepted-qt5.json",
+        "build/card-accepted-qt6.json",
+        "validation/data/README.md",
+        "build/card-original-fixed-qt5/report.json",
+        "build/card-original-fixed-qt6/report.json"
+      ],
+      "remaining": "插槽移除已三版修复；任意内容、字体/DPR、全部动态组合仍待验收。"
+    },
+    {
+      "component": "EBadge",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/badge-locale-fixed-qt5/report.json",
+        "build/badge-locale-fixed-qt6/report.json"
+      ],
+      "remaining": "更多值类型、任意字体/DPR、所有内容生命周期和动态组合仍待验收。"
+    },
+    {
+      "component": "ETable",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ETree",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EEmpty",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/empty-result-lifecycle-final-qt5/report.json",
+        "build/empty-result-lifecycle-final-qt6/report.json",
+        "validation/data/README.md",
+        "build/empty-images-accepted-qt5/report.json",
+        "build/empty-images-accepted-qt6/report.json"
+      ],
+      "remaining": "更多图片格式、任意内容/尺寸/DPR 和完整异步组合尚未完整验收。"
+    },
+    {
+      "component": "EAvatar",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/data/README.md",
+        "build/avatar-complete-static-qt5/report.json",
+        "build/avatar-complete-static-qt6/report.json",
+        "build/avatar-text-accepted-qt5/report.json",
+        "build/avatar-text-accepted-qt6/report.json",
+        "build/avatar-image-formats-qt5/report.json",
+        "build/avatar-image-formats-qt6/report.json",
+        "build/avatar-network-accepted-qt5/report.json",
+        "build/avatar-network-accepted-qt6/report.json",
+        "build/avatar-lifecycle-fixed-qt5/report.json",
+        "build/avatar-lifecycle-fixed-qt6/report.json",
+        "build/appearance-avatar-accepted-qt5/report.json",
+        "build/appearance-avatar-accepted-qt6/report.json"
+      ],
+      "remaining": "srcset 全部密度/异常描述符、其他 DPR/字体、更多图片格式与任意异步重入组合仍待验收。"
+    },
+    {
+      "component": "EList",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/list-accepted-full-qt5/report.json",
+        "build/list-accepted-full-qt6/report.json",
+        "build/list-accepted-guards-qt5/report.json",
+        "build/list-accepted-guards-qt6/report.json",
+        "build/list-accepted-safety-page-qt5/report.json",
+        "build/list-accepted-safety-page-size-qt5/report.json",
+        "build/list-accepted-safety-factory-orphan-qt5/report.json",
+        "build/list-accepted-safety-factory-viewport-qt5/report.json",
+        "build/list-accepted-safety-header-ancestor-qt5/report.json",
+        "build/list-accepted-safety-context-qt5/report.json",
+        "build/list-accepted-safety-context-delete-qt5/report.json",
+        "build/list-accepted-safety-factory-stale-error-qt5/report.json",
+        "build/list-accepted-safety-factory-throws-qt5/report.json",
+        "build/list-accepted-safety-page-qt6/report.json",
+        "build/list-accepted-safety-page-size-qt6/report.json",
+        "build/list-accepted-safety-factory-orphan-qt6/report.json",
+        "build/list-accepted-safety-factory-viewport-qt6/report.json",
+        "build/list-accepted-safety-header-ancestor-qt6/report.json",
+        "build/list-accepted-safety-context-qt6/report.json",
+        "build/list-accepted-safety-context-delete-qt6/report.json",
+        "build/list-accepted-safety-factory-stale-error-qt6/report.json",
+        "build/list-accepted-safety-factory-throws-qt6/report.json"
+      ],
+      "remaining": "两套最终主库各176项中174通过（EList86/86，EListy88/90），14项补充回归及分页6项通过。Listy默认虚拟化的两项滚动条估算差异保留；更多DPR、父级变换、对象身份key及连续动态内容仍待验收；详见validation/data/list-README.md。"
+    },
+    {
+      "component": "ESkeleton",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/skeleton-accepted-qt5/report.json",
+        "build/skeleton-accepted-guards-qt5/report.json",
+        "build/skeleton-accepted-timing-qt5/report.json",
+        "build/skeleton-accepted-animation-qt5/report.json",
+        "build/skeleton-accepted-qt6/report.json",
+        "build/skeleton-accepted-guards-qt6/report.json",
+        "build/skeleton-accepted-timing-qt6/report.json",
+        "build/skeleton-accepted-animation-qt6/report.json"
+      ],
+      "remaining": "已覆盖变体/尺寸、模板动态布局与生命周期、节流、动画停止/重开和循环；任意字体/DPR、模板组合与连续输入尚未完整验收。"
+    },
+    {
+      "component": "EChart",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/chart-font-master5/qt5-dpr1/report.json",
+        "build/chart-font-master5/qt5-dpr1.25/report.json",
+        "build/chart-font-master5/qt5-dpr1.5/report.json",
+        "build/chart-font-master5/qt5-dpr2/report.json",
+        "build/chart-font-master6/qt6-dpr1/report.json",
+        "build/chart-font-master6/qt6-dpr1.25/report.json",
+        "build/chart-font-master6/qt6-dpr1.5/report.json",
+        "build/chart-font-master6/qt6-dpr2/report.json",
+        "build/chart-final-summary.json",
+        "build/chart-provenance.json",
+        "build/chart-static-check.json"
+      ],
+      "remaining": "显式Windows字体/96DPI下两套四档330项共2640项RGBA/属性/信号/输入扩展全匹配，48轴文字非空断言通过；pointClicked兼容扩展保留。更多宿主效果/布局及其他后端尚未验收。"
+    },
+    {
+      "component": "EImage",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/data/README.md",
+        "build/image-matrix-qt5/report.json",
+        "build/image-matrix-qt6/report.json",
+        "build/image-content-fixed-qt5/report.json",
+        "build/image-content-fixed-qt6/report.json",
+        "build/image-regression-loading-qt5/report.json",
+        "build/image-regression-loading-qt6/report.json",
+        "build/image-regression-empty-qt5/report.json",
+        "build/image-regression-empty-qt6/report.json",
+        "build/image-viewer-complete-qt5/report.json",
+        "build/image-viewer-complete-qt6/report.json",
+        "build/image-viewer-lifecycle-qt5/report.json",
+        "build/image-viewer-lifecycle-qt6/report.json"
+      ],
+      "remaining": "已授权首次加载异步与缓存命中同步；缓存及异步扩展仍在复验，任意字体/DPR、触摸惯性、更多来源与连续组合未完整验收。"
+    },
+    {
+      "component": "ETour",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/tour/main.cpp",
+        "build/tour-agent-checkpoint.txt"
+      ],
+      "remaining": "124帧两Qt四DPR红基线已保留，候选已核对12placements、平滑滚动、长内容和窗口缩放；生产尚未整合，Qt5真实窗口输入夹具与生命周期、安全矩阵继续。目标区域可点击与原版拦截差异已询问用户，保持现有Widgets路径。"
+    },
+    {
+      "component": "EPagination",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EResult",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/empty-result-lifecycle-final-qt5/report.json",
+        "build/empty-result-lifecycle-final-qt6/report.json",
+        "validation/data/README.md"
+      ],
+      "remaining": "任意内容、图片来源和异步错误、字体/DPR 及完整动态组合尚未完整验收。"
+    },
+    {
+      "component": "EProgress",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/progress-family-font-master5/qt5-dpr1/report.json",
+        "build/progress-family-font-master5/qt5-dpr1.25/report.json",
+        "build/progress-family-font-master5/qt5-dpr1.5/report.json",
+        "build/progress-family-font-master5/qt5-dpr2/report.json",
+        "build/progress-family-font-master6/qt6-dpr1/report.json",
+        "build/progress-family-font-master6/qt6-dpr1.25/report.json",
+        "build/progress-family-font-master6/qt6-dpr1.5/report.json",
+        "build/progress-family-font-master6/qt6-dpr2/report.json",
+        "build/progress-family-font-summary.json"
+      ],
+      "remaining": "显式Windows字体目录/96DPI下两套四档各286帧及32项实际文字非空断言全部零差，旧源码614失败保留；更多内容组合与其他渲染后端尚未核对。"
+    },
+    {
+      "component": "EQRCode",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/qrcode-accepted-dpr1-qt5/report.json",
+        "build/qrcode-accepted-dpr1.25-qt5/report.json",
+        "build/qrcode-accepted-dpr1.5-qt5/report.json",
+        "build/qrcode-accepted-dpr2-qt5/report.json",
+        "build/qrcode-accepted-dpr1-qt6/report.json",
+        "build/qrcode-accepted-dpr1.25-qt6/report.json",
+        "build/qrcode-accepted-dpr1.5-qt6/report.json",
+        "build/qrcode-accepted-dpr2-qt6/report.json",
+        "build/qrcode-final-static-guards-qt5/report.json",
+        "build/qrcode-final-static-guards-qt6/report.json",
+        "build/qrcode-shadow-helper-dpr1-qt5/report.json",
+        "build/qrcode-shadow-helper-dpr1.25-qt5/report.json",
+        "build/qrcode-shadow-helper-dpr1.5-qt5/report.json",
+        "build/qrcode-shadow-helper-dpr2-qt5/report.json",
+        "build/qrcode-shadow-helper-dpr1-qt6/report.json",
+        "build/qrcode-shadow-helper-dpr1.25-qt6/report.json",
+        "build/qrcode-shadow-helper-dpr1.5-qt6/report.json",
+        "build/qrcode-shadow-helper-dpr2-qt6/report.json",
+        "build/qrcode-shadow-helper-guards-qt5/report.json",
+        "build/qrcode-shadow-helper-guards-qt6/report.json"
+      ],
+      "remaining": "两套Qt的100/125/150/200%每套各304项成对模块/状态/通知/像素检查和5项补充回归通过；更多父级变换、平台和渲染后端尚未验收。"
+    },
+    {
+      "component": "EAvatarGroup",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/data/README.md",
+        "build/avatar-group-accepted-qt5.json",
+        "build/avatar-group-accepted-qt6.json"
+      ],
+      "remaining": "全部悬停输入、模型/焦点/关闭中断组合、非 Avatar 内容、其他 DPR/字体及原版锚点异常处理原则待验收。"
+    },
+    {
+      "component": "EListy",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/list-accepted-full-qt5/report.json",
+        "build/list-accepted-full-qt6/report.json",
+        "build/list-accepted-guards-qt5/report.json",
+        "build/list-accepted-guards-qt6/report.json",
+        "build/list-accepted-safety-page-qt5/report.json",
+        "build/list-accepted-safety-page-size-qt5/report.json",
+        "build/list-accepted-safety-factory-orphan-qt5/report.json",
+        "build/list-accepted-safety-factory-viewport-qt5/report.json",
+        "build/list-accepted-safety-header-ancestor-qt5/report.json",
+        "build/list-accepted-safety-context-qt5/report.json",
+        "build/list-accepted-safety-context-delete-qt5/report.json",
+        "build/list-accepted-safety-factory-stale-error-qt5/report.json",
+        "build/list-accepted-safety-factory-throws-qt5/report.json",
+        "build/list-accepted-safety-page-qt6/report.json",
+        "build/list-accepted-safety-page-size-qt6/report.json",
+        "build/list-accepted-safety-factory-orphan-qt6/report.json",
+        "build/list-accepted-safety-factory-viewport-qt6/report.json",
+        "build/list-accepted-safety-header-ancestor-qt6/report.json",
+        "build/list-accepted-safety-context-qt6/report.json",
+        "build/list-accepted-safety-context-delete-qt6/report.json",
+        "build/list-accepted-safety-factory-stale-error-qt6/report.json",
+        "build/list-accepted-safety-factory-throws-qt6/report.json"
+      ],
+      "remaining": "两套最终主库各176项中174通过（EList86/86，EListy88/90），14项补充回归及分页6项通过。Listy默认虚拟化的两项滚动条估算差异保留；更多DPR、父级变换、对象身份key及连续动态内容仍待验收；详见validation/data/list-README.md。"
+    },
+    {
+      "component": "ECalendar",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/calendar-accepted-dpr1-qt6/report.json",
+        "build/calendar-accepted-dpr1.25-qt6/report.json",
+        "build/calendar-accepted-dpr1.5-qt6/report.json",
+        "build/calendar-accepted-dpr2-qt6/report.json",
+        "build/calendar-accepted-dpr1-qt5/report.json",
+        "build/calendar-base-accepted-qt5/report.json",
+        "build/calendar-base-accepted-qt6/report.json",
+        "build/calendar-accepted-safety-formatter-qt5/report.json",
+        "build/calendar-accepted-safety-formatter-qt6/report.json",
+        "build/calendar-native125-qt5/report.json"
+      ],
+      "remaining": "Qt6四档缩放各76项、Qt5标准缩放76项，以及两套各14项生命周期和16项基类兼容通过。Qt5离屏高DPI圆角采样与125%原生ClearType 68像素差异保留；月份极值、自定义内容连续变化及更多原生组合待验收。详见validation/data/calendar-README.md。"
+    },
+    {
+      "component": "ECarousel",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/carousel/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ESkeletonItem",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/skeleton-accepted-qt5/report.json",
+        "build/skeleton-accepted-guards-qt5/report.json",
+        "build/skeleton-accepted-timing-qt5/report.json",
+        "build/skeleton-accepted-animation-qt5/report.json",
+        "build/skeleton-accepted-qt6/report.json",
+        "build/skeleton-accepted-guards-qt6/report.json",
+        "build/skeleton-accepted-timing-qt6/report.json",
+        "build/skeleton-accepted-animation-qt6/report.json"
+      ],
+      "remaining": "已覆盖变体/尺寸、模板动态布局与生命周期、节流、动画停止/重开和循环；任意字体/DPR、模板组合与连续输入尚未完整验收。"
+    },
+    {
+      "component": "ETimeline",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/timeline-accepted-qt5/report.json",
+        "build/timeline-accepted-guards-qt5/report.json",
+        "build/timeline-accepted-qt6/report.json",
+        "build/timeline-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖模式、圆点、富文本/多行时间与正文、动态和零高度内容、工厂重入及销毁；原版/Python 插槽卸载高度已修。任意字体/DPR、所有连续操作仍待验收。"
+    },
+    {
+      "component": "ECollapse",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/collapse-accepted-qt5/report.json",
+        "build/collapse-accepted-guards-qt5/report.json",
+        "build/collapse-accepted-qt6/report.json",
+        "build/collapse-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖展开布局、空值/富文本/自定义插槽、同步与异步拦截、点击键盘和工厂重入；原版/Python 插槽残留高度已修。任意字体/DPR和全部连续输入仍待验收。"
+    },
+    {
+      "component": "EMediaPlayer",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/media-player-font-verified-qt5-dpr1/report.json",
+        "build/media-player-font-verified-qt5-dpr1.25/report.json",
+        "build/media-player-font-verified-qt5-dpr1.5/report.json",
+        "build/media-player-font-verified-qt5-dpr2/report.json",
+        "build/media-player-font-verified-qt6-dpr1/report.json",
+        "build/media-player-font-verified-qt6-dpr1.25/report.json",
+        "build/media-player-font-verified-qt6-dpr1.5/report.json",
+        "build/media-player-font-verified-qt6-dpr2/report.json",
+        "build/media-player-font-verified-matrix.json",
+        "build/media-player-font-verified-probes-matrix.json",
+        "build/media-player-delivery-check.json"
+      ],
+      "remaining": "显式Windows字体目录/96DPI下八档192对图像RGBA一致，368/376原始行为；保留Qt5空错误文本及不复刻的Qt6 duration缓存共8差异。Widgets补通知/UI归零通过；offscreen视频显示未验收。"
+    },
+    {
+      "component": "EStatistic",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/statistic-accepted-qt5/report.json",
+        "build/statistic-accepted-guards-qt5/report.json",
+        "build/statistic-accepted-timing-qt5/report.json",
+        "build/statistic-accepted-qt6/report.json",
+        "build/statistic-accepted-guards-qt6/report.json",
+        "build/statistic-accepted-timing-qt6/report.json"
+      ],
+      "remaining": "已覆盖数值/富文本/多行、插槽动态布局和重入、倒计时真实时序；任意字体/DPR、全部格式与连续输入组合尚未完整验收。"
+    },
+    {
+      "component": "ECountdown",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/statistic-accepted-qt5/report.json",
+        "build/statistic-accepted-guards-qt5/report.json",
+        "build/statistic-accepted-timing-qt5/report.json",
+        "build/statistic-accepted-qt6/report.json",
+        "build/statistic-accepted-guards-qt6/report.json",
+        "build/statistic-accepted-timing-qt6/report.json"
+      ],
+      "remaining": "已覆盖数值/富文本/多行、插槽动态布局和重入、倒计时真实时序；任意字体/DPR、全部格式与连续输入组合尚未完整验收。"
+    },
+    {
+      "component": "EChip",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/chip-matched-inputs-qt5/report.json",
+        "build/chip-matched-inputs-qt6/report.json"
+      ],
+      "remaining": "全部效果、任意字体/DPR 和连续操作仍待验收。"
+    },
+    {
+      "component": "ESegmented",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/segmented-accepted-qt5/report.json",
+        "build/segmented-accepted-guards-qt5/report.json",
+        "build/segmented-accepted-qt6/report.json",
+        "build/segmented-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖模型/尺寸/方向、富文本与自定义选项、严格类型选择、点击/键盘和回调销毁；任意字体/DPR及全部连续输入组合仍未完整验收。"
+    },
+    {
+      "component": "EStatusView",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/status-view-accepted-qt5/report.json",
+        "build/status-view-accepted-guards-qt5/report.json",
+        "build/status-view-accepted-qt6/report.json",
+        "build/status-view-accepted-guards-qt6/report.json",
+        "build/status-view-clip-fixed-qt5/report.json",
+        "build/status-view-clip-fixed-qt6/report.json"
+      ],
+      "remaining": "已覆盖四状态/未知状态、尺寸与越界、重试、加载帧、动态语言和内容生命周期；任意字体/DPR、全部输入重入仍待验收。"
+    },
+    {
+      "component": "ECompare",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/compare-accepted-qt5/report.json",
+        "build/compare-accepted-guards-qt5/report.json",
+        "build/compare-accepted-qt6/report.json",
+        "build/compare-accepted-guards-qt6/report.json",
+        "build/compare-clip-fixed-qt5/report.json",
+        "build/compare-clip-fixed-qt6/report.json"
+      ],
+      "remaining": "已覆盖方向/值/尺寸、透明与失败图片、手柄与前后槽、真实键鼠/hover处理、禁用和重入销毁；任意字体/DPR、网络来源与全部连续操作仍待验收。"
+    },
+    {
+      "component": "EImageViewer",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "validation/data/README.md",
+        "build/image-viewer-complete-qt5/report.json",
+        "build/image-viewer-complete-qt6/report.json",
+        "build/image-viewer-lifecycle-qt5/report.json",
+        "build/image-viewer-lifecycle-qt6/report.json"
+      ],
+      "remaining": "已授权首次加载异步与缓存命中同步；缓存及异步扩展仍在复验，任意字体/DPR、触摸惯性、更多来源与连续组合未完整验收。"
+    },
+    {
+      "component": "EDescriptions",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/descriptions-accepted-qt5/report.json",
+        "build/descriptions-accepted-guards-qt5/report.json",
+        "build/descriptions-accepted-theme-qt5/report.json",
+        "build/descriptions-accepted-qt6/report.json",
+        "build/descriptions-accepted-guards-qt6/report.json",
+        "build/descriptions-accepted-theme-qt6/report.json"
+      ],
+      "remaining": "已覆盖数值、布局、跨列/跨行、动态属性与插槽生命周期；任意模型/字体/DPR、复杂工厂内容和连续重入仍未完整验收。"
+    },
+    {
+      "component": "EInplace",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/inplace-accepted-qt5/report.json",
+        "build/inplace-accepted-guards-qt5/report.json",
+        "build/inplace-accepted-qt6/report.json",
+        "build/inplace-accepted-guards-qt6/report.json",
+        "build/inplace-clip-fixed-qt5/report.json",
+        "build/inplace-clip-fixed-qt6/report.json"
+      ],
+      "remaining": "已覆盖显示/编辑布局、无工厂默认、动态工厂与内容、Escape消费、信号次数和重入销毁；任意字体/DPR、所有编辑器焦点组合仍待验收。"
+    },
+    {
+      "component": "ETerminal",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/terminal-accepted-qt5/report.json",
+        "build/terminal-accepted-guards-qt5/report.json",
+        "build/terminal-accepted-qt6/report.json",
+        "build/terminal-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖输出布局/换行/短面板层叠、命令与历史时序、输入键盘、异步完成及渲染/销毁重入；复杂HTML/字号、DPR、原生输入法/焦点和跨线程完成仍待验收。"
+    },
+    {
+      "component": "ECodeView",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/code-view-accepted-qt5/report.json",
+        "build/code-view-accepted-qt6/report.json",
+        "build/code-view-guards-final-qt5/report.json",
+        "build/code-view-guards-final-qt6/report.json"
+      ],
+      "remaining": "两套最终主库各110项成对画面/行为与5项生命周期检查通过。DPR、其他平台、配置提供器、原生菜单及全部键鼠/滚动动画组合仍待验收；详见validation/data/code-view-README.md。"
+    },
+    {
+      "component": "EECharts",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EOrgChart",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/org-chart-final-integrated-summary.json",
+        "build/org-chart-final-integrated-source-manifest.json",
+        "build/org-chart-safety-final-integrated-matrix.json",
+        "build/org-chart-final-integrated-static.json",
+        "build/org-chart-surface-final-integrated6-dpr1.25/report.json"
+      ],
+      "remaining": "两套四档456项共3648帧RGBA零差，38安全、12示例编译及4独立绘制通过。toggle普通声明排序待下批编译；多指触摸、所有自定义外溢内容、平台惯性环境和其他后端待验收。"
+    },
+    {
+      "component": "EDeferred",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/deferred-accepted-qt5/report.json",
+        "build/deferred-accepted-guards-qt5/report.json",
+        "build/deferred-accepted-qt6/report.json",
+        "build/deferred-accepted-guards-qt6/report.json",
+        "build/deferred-after-observer-fix-qt5/report.json",
+        "build/deferred-after-observer-fix-qt6/report.json"
+      ],
+      "remaining": "两套各58项成对及既有生命周期回归通过；原版/Python显式视口移动修复各4项通过。更复杂裁剪/变换及全部异步销毁组合仍待验收。"
+    },
+    {
+      "component": "EScheduler",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EInfiniteScroll",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/infinite-scroll-accepted-qt5/report.json",
+        "build/infinite-scroll-accepted-guards-qt5/report.json",
+        "build/infinite-scroll-accepted-qt6/report.json",
+        "build/infinite-scroll-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖默认/自定义行、加载边界/节流、追加与替换、主题/语言、拖动/惯性最终状态和生命周期；惯性中间帧、多次加速、触摸、全部模型/工厂和DPR仍待验收。"
+    },
+    {
+      "component": "EOrderList",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/listbox-accepted-qt5/report.json",
+        "build/listbox-accepted-guards-qt5/report.json",
+        "build/listbox-accepted-qt6/report.json",
+        "build/listbox-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "已覆盖默认/自定义行、选择/筛选/重排和通知、窄/短/奇数尺寸与裁剪、语言/主题及生命周期；复杂插槽交互动画、滚动/拖动自动滚动、对象身份/DPR和全部焦点情况仍待验收。"
+    },
+    {
+      "component": "ETaskBoard",
+      "group": "data",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EMeterGroup",
+      "group": "data",
+      "status": "in-progress",
+      "evidence": [
+        "build/meter-shared-text-final-qt5/report.json",
+        "build/meter-shared-text-final-qt5-dpr2/report.json",
+        "build/meter-shared-text-final-qt6/report.json",
+        "build/meter-shared-text-final-qt6-dpr2/report.json",
+        "build/calendar-shared-meter-dpr1-qt5/report.json",
+        "build/calendar-shared-meter-dpr2-qt5/report.json",
+        "build/calendar-shared-meter-dpr1-qt6/report.json",
+        "build/calendar-shared-meter-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套Qt标准/200%各56项通过。新增125/150%矩阵仍有文字/采样差异（Qt5分别12/8项，Qt6各54项）；完整分数DPR和更多原生组合待验收。"
+    },
+    {
+      "component": "EMenu",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ETabs",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ESteps",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/steps-accepted-qt5.json",
+        "build/steps-accepted-qt6.json",
+        "build/appearance-steps-slots-qt5/report.json",
+        "build/appearance-steps-slots-qt6/report.json"
+      ],
+      "remaining": "零高度、任意交互子控件、字体/DPR 和完整模型变更组合尚未完整验收。"
+    },
+    {
+      "component": "EMenuBar",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EAffix",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/affix-accepted-qt5/report.json",
+        "build/affix-accepted-qt6/report.json",
+        "build/affix-expanded-qt5/report.json",
+        "build/affix-expanded-qt6/report.json"
+      ],
+      "remaining": "挂载对象销毁、动态层叠、隐藏与任意子控件组合未完整验收。"
+    },
+    {
+      "component": "EDropdown",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EAnchor",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/anchor-accepted-qt5.json",
+        "build/anchor-accepted-qt6.json",
+        "build/anchor-interaction-fraction-qt5/report.json",
+        "build/anchor-interaction-fraction-qt6/report.json",
+        "build/anchor-original-fixed-qt5/report.json",
+        "build/anchor-original-fixed-qt6/report.json"
+      ],
+      "remaining": "目标清空已三版修复；任意字体/DPR、嵌套目标和动画中断仍待验收。"
+    },
+    {
+      "component": "EBreadcrumb",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/breadcrumb-accepted-qt5.json",
+        "build/breadcrumb-accepted-qt6.json",
+        "build/appearance-breadcrumb-groups-qt5/report.json",
+        "build/appearance-breadcrumb-groups-qt6/report.json"
+      ],
+      "remaining": "任意嵌套交互内容、字体/DPR 和全部动态模型组合尚未完整验收。"
+    },
+    {
+      "component": "EDock",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/dock-accepted-qt5.json",
+        "build/dock-accepted-qt6.json",
+        "build/dock-frames-before-qt5/report.json",
+        "build/dock-frames-before-qt6/report.json",
+        "build/dock-interaction-qt5/report.json",
+        "build/dock-interaction-qt6/report.json"
+      ],
+      "remaining": "任意字体、DPR、全部图标与连续悬停/模型重建组合尚未完整验收。"
+    },
+    {
+      "component": "EBacktop",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/backtop-zero-fixed-qt5/report.json",
+        "build/backtop-zero-fixed-qt6/report.json"
+      ],
+      "remaining": "任意目标替换、输入时序、DPR 和曲线动态改变组合尚未完整验收。"
+    },
+    {
+      "component": "EWizard",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/wizard-relinked-fixed-qt5/report.json",
+        "build/wizard-relinked-fixed-qt6/report.json"
+      ],
+      "remaining": "步骤绑定原版/Python已修；任意页面、异步校验时序和输入组合仍待验收。"
+    },
+    {
+      "component": "EPageHeader",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/page-header-accepted-qt5.json",
+        "build/page-header-accepted-qt6.json",
+        "build/header-legacy-release-qt5.log",
+        "build/header-legacy-release-qt6.log"
+      ],
+      "remaining": "任意交互插槽、动态高度、字体与 DPR 组合尚未完整验收。"
+    },
+    {
+      "component": "ESidebar",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EMegaMenu",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "validation/navigation/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ECommandPalette",
+      "group": "navigation",
+      "status": "in-progress",
+      "evidence": [
+        "build/command-palette-accepted-qt5.json",
+        "build/command-palette-accepted-qt6.json",
+        "build/command-palette-interaction-final-qt5/report.json",
+        "build/command-palette-interaction-final-qt6/report.json",
+        "build/command-palette-legacy-qt5.log",
+        "build/command-palette-legacy-qt6.log",
+        "build/command-batch-fixed-qt5/report.json",
+        "build/command-batch-fixed-qt6/report.json"
+      ],
+      "remaining": "同步筛选高度已三版修复；任意焦点、平台快捷键、字体/DPR 和动态模型组合仍待验收。"
+    },
+    {
+      "component": "EAlert",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "build/alert-accepted-qt5.json",
+        "build/alert-accepted-qt6.json",
+        "build/alert-dynamic-legacy-qt5.log",
+        "build/alert-dynamic-legacy-qt6.log"
+      ],
+      "remaining": "任意内容、动态尺寸、字体/DPR 和全部输入组合尚未完整验收。"
+    },
+    {
+      "component": "EDrawer",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EDialog",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ELoading",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "build/loading-overflow-qt5/report.json"
+      ]
+    },
+    {
+      "component": "EPopover",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EMessage",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EToolTip",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EPopconfirm",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "ENotification",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "validation/feedback/README.md",
+        "docs/restoration-status.zh-CN.md"
+      ]
+    },
+    {
+      "component": "EMessageBox",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "build/messagebox-matrix-final-qt5/report.json",
+        "build/messagebox-title-fixed-qt6/report.json",
+        "build/dialog-legacy-messagebox-qt5.log"
+      ]
+    },
+    {
+      "component": "EDialogService",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "build/dynamic-dialog-accepted-qt5/report.json",
+        "build/dynamic-dialog-accepted-qt6/report.json",
+        "build/dynamic-dialog-fixed-accepted-qt5/report.json",
+        "build/dynamic-dialog-fixed-accepted-qt6/report.json",
+        "build/dynamic-dialog-zero-conflict-qt5/report.json",
+        "build/dynamic-dialog-zero-conflict-qt6/report.json",
+        "build/alert-dynamic-legacy-final-qt5.log",
+        "build/alert-dynamic-legacy-final-qt6.log",
+        "build/dynamic-original-fixed-qt5/report.json",
+        "build/dynamic-original-fixed-qt6/report.json"
+      ],
+      "remaining": "零时长结果已三版修复；工厂失败、任意组件与回调中断仍待验收。"
+    },
+    {
+      "component": "EDynamicDialog",
+      "group": "feedback",
+      "status": "in-progress",
+      "evidence": [
+        "build/dynamic-dialog-accepted-qt5/report.json",
+        "build/dynamic-dialog-accepted-qt6/report.json",
+        "build/dynamic-dialog-fixed-accepted-qt5/report.json",
+        "build/dynamic-dialog-fixed-accepted-qt6/report.json",
+        "build/dynamic-dialog-zero-conflict-qt5/report.json",
+        "build/dynamic-dialog-zero-conflict-qt6/report.json",
+        "build/alert-dynamic-legacy-final-qt5.log",
+        "build/alert-dynamic-legacy-final-qt6.log",
+        "build/dynamic-original-fixed-qt5/report.json",
+        "build/dynamic-original-fixed-qt6/report.json"
+      ],
+      "remaining": "原版/Python零时长与快速重开已修；工厂失败、任意组件、所有重入和中断仍待验收。"
+    },
+    {
+      "component": "EDivider",
+      "group": "other",
+      "status": "in-progress",
+      "evidence": [
+        "build/divider-images-accepted-dpr1-qt5/report.json",
+        "build/divider-images-accepted-dpr1.25-qt5/report.json",
+        "build/divider-images-accepted-dpr1.5-qt5/report.json",
+        "build/divider-images-accepted-dpr2-qt5/report.json",
+        "build/divider-images-accepted-dpr1-qt6/report.json",
+        "build/divider-images-accepted-dpr1.25-qt6/report.json",
+        "build/divider-images-accepted-dpr1.5-qt6/report.json",
+        "build/divider-images-accepted-dpr2-qt6/report.json",
+        "build/divider-safety-external-delete-qt5/report.json",
+        "build/divider-safety-internal-qt5/report.json",
+        "build/divider-safety-internal-lines-qt5/report.json",
+        "build/divider-safety-internal-layer-qt5/report.json",
+        "build/divider-safety-repeat-qt5/report.json",
+        "build/divider-safety-reenter-qt5/report.json",
+        "build/divider-safety-delete-owner-qt5/report.json",
+        "build/divider-safety-ancestor-qt5/report.json",
+        "build/divider-safety-resize-delete-owner-qt5/report.json",
+        "build/divider-safety-accessibility-qt5/report.json",
+        "build/divider-safety-external-delete-qt6/report.json",
+        "build/divider-safety-internal-qt6/report.json",
+        "build/divider-safety-internal-lines-qt6/report.json",
+        "build/divider-safety-internal-layer-qt6/report.json",
+        "build/divider-safety-repeat-qt6/report.json",
+        "build/divider-safety-reenter-qt6/report.json",
+        "build/divider-safety-delete-owner-qt6/report.json",
+        "build/divider-safety-ancestor-qt6/report.json",
+        "build/divider-safety-resize-delete-owner-qt6/report.json",
+        "build/divider-safety-accessibility-qt6/report.json",
+        "build/appearance-divider-final-qt5/report.json",
+        "build/appearance-divider-final-qt6/report.json"
+      ],
+      "remaining": "两套四档每档126项中124匹配，2项零文字可用宽度的原版溢出行为等待策略确认，未改语义且报告保留失败；10生命周期/无障碍、8复杂富文本及完整2408外观通过。任意QWidget宿主的越界、更多内容类型、旋转和硬件后端待验收。"
+    },
+    {
+      "component": "EWatermark",
+      "group": "other",
+      "status": "in-progress",
+      "evidence": [
+        "build/watermark-accepted-dpr1-qt5/report.json",
+        "build/watermark-accepted-dpr1.25-qt5/report.json",
+        "build/watermark-accepted-dpr1.5-qt5/report.json",
+        "build/watermark-accepted-dpr2-qt5/report.json",
+        "build/watermark-accepted-dpr1-qt6/report.json",
+        "build/watermark-accepted-dpr1.25-qt6/report.json",
+        "build/watermark-accepted-dpr1.5-qt6/report.json",
+        "build/watermark-accepted-dpr2-qt6/report.json",
+        "build/watermark-accepted-guards-qt5/report.json",
+        "build/watermark-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "两套Qt每套在100/125/150/200%各90项，即360项成对画面/尺寸/状态/点击检查及4项生命周期通过；更多网络异步来源、多层zIndex、父级变换和分数物理原点组合仍待验收。"
+    },
+    {
+      "component": "EShadow",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/shadow-images-final-dpr1-qt5/report.json",
+        "build/shadow-images-final-dpr1.25-qt5/report.json",
+        "build/shadow-images-final-dpr1.5-qt5/report.json",
+        "build/shadow-images-final-dpr2-qt5/report.json",
+        "build/shadow-images-final-dpr1-qt6/report.json",
+        "build/shadow-images-final-dpr1.25-qt6/report.json",
+        "build/shadow-images-final-dpr1.5-qt6/report.json",
+        "build/shadow-images-final-dpr2-qt6/report.json",
+        "build/shadow-safety-repeat-qt5/report.json",
+        "build/shadow-safety-detach-qt5/report.json",
+        "build/shadow-safety-target-destroy-qt5/report.json",
+        "build/shadow-safety-delete-qt5/report.json",
+        "build/shadow-safety-delete-during-detach-qt5/report.json",
+        "build/shadow-safety-reenter-detach-qt5/report.json",
+        "build/shadow-safety-destructor-reenter-qt5/report.json",
+        "build/shadow-safety-replace-qt5/report.json",
+        "build/shadow-safety-restore-qt5/report.json",
+        "build/shadow-safety-replace-delete-qt5/report.json",
+        "build/shadow-safety-replace-reenter-qt5/report.json",
+        "build/shadow-safety-share-remove-qt5/report.json",
+        "build/shadow-safety-share-delete-qt5/report.json",
+        "build/shadow-safety-share-target-destroy-qt5/report.json",
+        "build/shadow-safety-native-apply-qt5/report.json",
+        "build/shadow-safety-repeat-qt6/report.json",
+        "build/shadow-safety-detach-qt6/report.json",
+        "build/shadow-safety-target-destroy-qt6/report.json",
+        "build/shadow-safety-delete-qt6/report.json",
+        "build/shadow-safety-delete-during-detach-qt6/report.json",
+        "build/shadow-safety-reenter-detach-qt6/report.json",
+        "build/shadow-safety-destructor-reenter-qt6/report.json",
+        "build/shadow-safety-replace-qt6/report.json",
+        "build/shadow-safety-restore-qt6/report.json",
+        "build/shadow-safety-replace-delete-qt6/report.json",
+        "build/shadow-safety-replace-reenter-qt6/report.json",
+        "build/shadow-safety-share-remove-qt6/report.json",
+        "build/shadow-safety-share-delete-qt6/report.json",
+        "build/shadow-safety-share-target-destroy-qt6/report.json",
+        "build/shadow-safety-native-apply-qt6/report.json",
+        "build/shadow-after-clip-dpr1-qt5/report.json",
+        "build/shadow-after-clip-dpr1.25-qt5/report.json",
+        "build/shadow-after-clip-dpr1.5-qt5/report.json",
+        "build/shadow-after-clip-dpr2-qt5/report.json",
+        "build/shadow-after-clip-safety-repeat-qt5/report.json",
+        "build/shadow-after-clip-safety-detach-qt5/report.json",
+        "build/shadow-after-clip-safety-target-destroy-qt5/report.json",
+        "build/shadow-after-clip-safety-delete-qt5/report.json",
+        "build/shadow-after-clip-safety-delete-during-detach-qt5/report.json",
+        "build/shadow-after-clip-safety-reenter-detach-qt5/report.json",
+        "build/shadow-after-clip-safety-destructor-reenter-qt5/report.json",
+        "build/shadow-after-clip-safety-replace-qt5/report.json",
+        "build/shadow-after-clip-safety-restore-qt5/report.json",
+        "build/shadow-after-clip-safety-replace-delete-qt5/report.json",
+        "build/shadow-after-clip-safety-replace-reenter-qt5/report.json",
+        "build/shadow-after-clip-safety-share-remove-qt5/report.json",
+        "build/shadow-after-clip-safety-share-delete-qt5/report.json",
+        "build/shadow-after-clip-safety-share-target-destroy-qt5/report.json",
+        "build/shadow-after-clip-safety-native-apply-qt5/report.json",
+        "build/shadow-after-clip-dpr1-qt6/report.json",
+        "build/shadow-after-clip-dpr1.25-qt6/report.json",
+        "build/shadow-after-clip-dpr1.5-qt6/report.json",
+        "build/shadow-after-clip-dpr2-qt6/report.json",
+        "build/shadow-after-clip-safety-repeat-qt6/report.json",
+        "build/shadow-after-clip-safety-detach-qt6/report.json",
+        "build/shadow-after-clip-safety-target-destroy-qt6/report.json",
+        "build/shadow-after-clip-safety-delete-qt6/report.json",
+        "build/shadow-after-clip-safety-delete-during-detach-qt6/report.json",
+        "build/shadow-after-clip-safety-reenter-detach-qt6/report.json",
+        "build/shadow-after-clip-safety-destructor-reenter-qt6/report.json",
+        "build/shadow-after-clip-safety-replace-qt6/report.json",
+        "build/shadow-after-clip-safety-restore-qt6/report.json",
+        "build/shadow-after-clip-safety-replace-delete-qt6/report.json",
+        "build/shadow-after-clip-safety-replace-reenter-qt6/report.json",
+        "build/shadow-after-clip-safety-share-remove-qt6/report.json",
+        "build/shadow-after-clip-safety-share-delete-qt6/report.json",
+        "build/shadow-after-clip-safety-share-target-destroy-qt6/report.json",
+        "build/shadow-after-clip-safety-native-apply-qt6/report.json"
+      ],
+      "remaining": "EClip组合更新后，两套四档各93/96，实际EClip内偏移与DPR修复；各15安全通过。仅3项零尺寸轮廓等待用户选择，更多效果/变换组合及硬件后端待验收。"
+    },
+    {
+      "component": "EAnimation",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/animation-world-final-default-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1-qt5/report.json",
+        "build/animation-world-final-default-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.25-qt5/report.json",
+        "build/animation-world-final-default-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.5-qt5/report.json",
+        "build/animation-world-final-default-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr2-qt5/report.json",
+        "build/animation-world-final-default-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1-qt6/report.json",
+        "build/animation-world-final-default-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.25-qt6/report.json",
+        "build/animation-world-final-default-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.5-qt6/report.json",
+        "build/animation-world-final-default-dpr2-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr2-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr2-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr2-qt6/report.json",
+        "build/animation-world-extra-odd-dpr1-qt5/report.json",
+        "build/animation-world-extra-tiny-dpr1-qt5/report.json",
+        "build/animation-world-extra-wide-dpr1-qt5/report.json",
+        "build/animation-world-extra-alpha-dpr1-qt5/report.json",
+        "build/animation-world-extra-child-dpr1-qt5/report.json",
+        "build/animation-world-extra-odd-dpr1.25-qt5/report.json",
+        "build/animation-world-extra-tiny-dpr1.25-qt5/report.json",
+        "build/animation-world-extra-wide-dpr1.25-qt5/report.json",
+        "build/animation-world-extra-alpha-dpr1.25-qt5/report.json",
+        "build/animation-world-extra-child-dpr1.25-qt5/report.json",
+        "build/animation-world-extra-odd-dpr1.5-qt5/report.json",
+        "build/animation-world-extra-tiny-dpr1.5-qt5/report.json",
+        "build/animation-world-extra-wide-dpr1.5-qt5/report.json",
+        "build/animation-world-extra-alpha-dpr1.5-qt5/report.json",
+        "build/animation-world-extra-child-dpr1.5-qt5/report.json",
+        "build/animation-world-extra-odd-dpr2-qt5/report.json",
+        "build/animation-world-extra-tiny-dpr2-qt5/report.json",
+        "build/animation-world-extra-wide-dpr2-qt5/report.json",
+        "build/animation-world-extra-alpha-dpr2-qt5/report.json",
+        "build/animation-world-extra-child-dpr2-qt5/report.json",
+        "build/animation-world-extra-odd-dpr1-qt6/report.json",
+        "build/animation-world-extra-tiny-dpr1-qt6/report.json",
+        "build/animation-world-extra-wide-dpr1-qt6/report.json",
+        "build/animation-world-extra-alpha-dpr1-qt6/report.json",
+        "build/animation-world-extra-child-dpr1-qt6/report.json",
+        "build/animation-world-extra-odd-dpr1.25-qt6/report.json",
+        "build/animation-world-extra-tiny-dpr1.25-qt6/report.json",
+        "build/animation-world-extra-wide-dpr1.25-qt6/report.json",
+        "build/animation-world-extra-alpha-dpr1.25-qt6/report.json",
+        "build/animation-world-extra-child-dpr1.25-qt6/report.json",
+        "build/animation-world-extra-odd-dpr1.5-qt6/report.json",
+        "build/animation-world-extra-tiny-dpr1.5-qt6/report.json",
+        "build/animation-world-extra-wide-dpr1.5-qt6/report.json",
+        "build/animation-world-extra-alpha-dpr1.5-qt6/report.json",
+        "build/animation-world-extra-child-dpr1.5-qt6/report.json",
+        "build/animation-world-extra-odd-dpr2-qt6/report.json",
+        "build/animation-world-extra-tiny-dpr2-qt6/report.json",
+        "build/animation-world-extra-wide-dpr2-qt6/report.json",
+        "build/animation-world-extra-alpha-dpr2-qt6/report.json",
+        "build/animation-world-extra-child-dpr2-qt6/report.json",
+        "build/animation-world-state-qt5/report.json",
+        "build/animation-world-state-qt6/report.json",
+        "build/animation-world-safety-foreign-effect-qt5/report.json",
+        "build/animation-world-safety-target-delete-qt5/report.json",
+        "build/animation-world-safety-effect-delete-qt5/report.json",
+        "build/animation-world-safety-stop-target-delete-qt5/report.json",
+        "build/animation-world-safety-finish-target-delete-qt5/report.json",
+        "build/animation-world-safety-stop-controller-delete-qt5/report.json",
+        "build/animation-world-safety-destructor-reenter-qt5/report.json",
+        "build/animation-world-safety-replace-qt5/report.json",
+        "build/animation-world-safety-invalid-preserves-qt5/report.json",
+        "build/animation-world-safety-foreign-effect-qt6/report.json",
+        "build/animation-world-safety-target-delete-qt6/report.json",
+        "build/animation-world-safety-effect-delete-qt6/report.json",
+        "build/animation-world-safety-stop-target-delete-qt6/report.json",
+        "build/animation-world-safety-finish-target-delete-qt6/report.json",
+        "build/animation-world-safety-stop-controller-delete-qt6/report.json",
+        "build/animation-world-safety-destructor-reenter-qt6/report.json",
+        "build/animation-world-safety-replace-qt6/report.json",
+        "build/animation-world-safety-invalid-preserves-qt6/report.json",
+        "build/animation-world-painter-dpr1-qt5/report.json",
+        "build/animation-world-painter-dpr1.25-qt5/report.json",
+        "build/animation-world-painter-dpr1.5-qt5/report.json",
+        "build/animation-world-painter-dpr2-qt5/report.json",
+        "build/animation-world-painter-dpr1-qt6/report.json",
+        "build/animation-world-painter-dpr1.25-qt6/report.json",
+        "build/animation-world-painter-dpr1.5-qt6/report.json",
+        "build/animation-world-painter-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套九类内容四档共71712帧、每套45参数/恢复和9安全通过；原生painter每档8/10、10项均停止恢复，保留OpaqueMode两项既有差异。更多父级效果/复杂内容、连续中断及其他后端待验收。"
+    },
+    {
+      "component": "EAcrylic",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/acrylic-images-accepted-dpr1-qt5/report.json",
+        "build/acrylic-images-accepted-dpr1.25-qt5/report.json",
+        "build/acrylic-images-accepted-dpr1.5-qt5/report.json",
+        "build/acrylic-images-accepted-dpr2-qt5/report.json",
+        "build/acrylic-images-accepted-dpr1-qt6/report.json",
+        "build/acrylic-images-accepted-dpr1.25-qt6/report.json",
+        "build/acrylic-images-accepted-dpr1.5-qt6/report.json",
+        "build/acrylic-images-accepted-dpr2-qt6/report.json",
+        "build/acrylic-state-accepted-qt5/report.json",
+        "build/acrylic-state-accepted-qt6/report.json",
+        "build/acrylic-safety-ready-delete-qt5/report.json",
+        "build/acrylic-safety-changed-delete-qt5/report.json",
+        "build/acrylic-safety-source-ready-delete-qt5/report.json",
+        "build/acrylic-safety-destroyed-ready-delete-qt5/report.json",
+        "build/acrylic-safety-ready-reenter-qt5/report.json",
+        "build/acrylic-safety-self-qt5/report.json",
+        "build/acrylic-safety-ancestor-qt5/report.json",
+        "build/acrylic-safety-async-qt5/report.json",
+        "build/acrylic-safety-worker-delete-qt5/report.json",
+        "build/acrylic-safety-worker-clear-qt5/report.json",
+        "build/acrylic-safety-worker-replace-qt5/report.json",
+        "build/acrylic-safety-capture-delete-qt5/report.json",
+        "build/acrylic-safety-capture-reenter-qt5/report.json",
+        "build/acrylic-safety-ready-delete-qt6/report.json",
+        "build/acrylic-safety-changed-delete-qt6/report.json",
+        "build/acrylic-safety-source-ready-delete-qt6/report.json",
+        "build/acrylic-safety-destroyed-ready-delete-qt6/report.json",
+        "build/acrylic-safety-ready-reenter-qt6/report.json",
+        "build/acrylic-safety-self-qt6/report.json",
+        "build/acrylic-safety-ancestor-qt6/report.json",
+        "build/acrylic-safety-async-qt6/report.json",
+        "build/acrylic-safety-worker-delete-qt6/report.json",
+        "build/acrylic-safety-worker-clear-qt6/report.json",
+        "build/acrylic-safety-worker-replace-qt6/report.json",
+        "build/acrylic-safety-capture-delete-qt6/report.json",
+        "build/acrylic-safety-capture-reenter-qt6/report.json"
+      ],
+      "remaining": "两套四档每档80画面/采样、每套26状态/通知及13生命周期/后台任务检查通过。恢复物理纹理/源采样、祖先移动/隐藏源和异步模糊；Gallery API同步。任意源变换、跨窗口/跨屏DPR、复杂布局/焦点、无效颜色、更多异步交错及硬件后端待验收。"
+    },
+    {
+      "component": "EClip",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/clip-images-accepted-dpr1-qt5/report.json",
+        "build/clip-images-accepted-dpr1.25-qt5/report.json",
+        "build/clip-images-accepted-dpr1.5-qt5/report.json",
+        "build/clip-images-accepted-dpr2-qt5/report.json",
+        "build/clip-input-final-qt5/report.json",
+        "build/clip-safety-final-repeat-qt5/report.json",
+        "build/clip-safety-final-invalid-qt5/report.json",
+        "build/clip-safety-final-delete-qt5/report.json",
+        "build/clip-safety-final-internal-delete-qt5/report.json",
+        "build/clip-safety-final-internal-delete-owner-qt5/report.json",
+        "build/clip-safety-final-foreign-qt5/report.json",
+        "build/clip-safety-final-reparent-qt5/report.json",
+        "build/clip-safety-final-child-delete-qt5/report.json",
+        "build/compare-clip-rendered-qt5/report.json",
+        "build/inplace-clip-rendered-qt5/report.json",
+        "build/status_view-clip-rendered-qt5/report.json",
+        "build/appearance-after-clip-qt5/report.json",
+        "build/clip-images-accepted-dpr1-qt6/report.json",
+        "build/clip-images-accepted-dpr1.25-qt6/report.json",
+        "build/clip-images-accepted-dpr1.5-qt6/report.json",
+        "build/clip-images-accepted-dpr2-qt6/report.json",
+        "build/clip-input-final-qt6/report.json",
+        "build/clip-safety-final-repeat-qt6/report.json",
+        "build/clip-safety-final-invalid-qt6/report.json",
+        "build/clip-safety-final-delete-qt6/report.json",
+        "build/clip-safety-final-internal-delete-qt6/report.json",
+        "build/clip-safety-final-internal-delete-owner-qt6/report.json",
+        "build/clip-safety-final-foreign-qt6/report.json",
+        "build/clip-safety-final-reparent-qt6/report.json",
+        "build/clip-safety-final-child-delete-qt6/report.json",
+        "build/compare-clip-rendered-qt6/report.json",
+        "build/inplace-clip-rendered-qt6/report.json",
+        "build/status_view-clip-rendered-qt6/report.json",
+        "build/appearance-after-clip-qt6/report.json"
+      ],
+      "remaining": "两套四档各48画面，Qt5全部匹配，Qt6仅125%两项为已授权修复的原版透明细线，连续填充通过；每套9输入、8安全、16下游与2408完整外观通过。外部效果保留整数遮罩，复杂效果/变换、跨屏和硬件后端待验收。"
+    },
+    {
+      "component": "EBorderBeam",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/border-beam-images-accepted-dpr1-qt5/report.json",
+        "build/border-beam-images-accepted-dpr1.25-qt5/report.json",
+        "build/border-beam-images-accepted-dpr1.5-qt5/report.json",
+        "build/border-beam-images-accepted-dpr2-qt5/report.json",
+        "build/border-beam-state-accepted-qt5/report.json",
+        "build/border-beam-safety-accepted-delete-qt5/report.json",
+        "build/border-beam-safety-accepted-surface-delete-qt5/report.json",
+        "build/border-beam-safety-accepted-surface-owner-delete-qt5/report.json",
+        "build/border-beam-safety-accepted-surface-reenter-qt5/report.json",
+        "build/border-beam-safety-accepted-surface-reparent-qt5/report.json",
+        "build/border-beam-safety-accepted-destructor-reenter-qt5/report.json",
+        "build/border-beam-safety-accepted-parent-delete-qt5/report.json",
+        "build/border-beam-safety-accepted-child-delete-qt5/report.json",
+        "build/border-beam-safety-accepted-invalid-qt5/report.json",
+        "build/border-beam-safety-accepted-sibling-order-qt5/report.json",
+        "build/border-beam-safety-accepted-layout-hint-qt5/report.json",
+        "build/border-beam-safety-accepted-layout-remove-qt5/report.json",
+        "build/border-beam-images-accepted-dpr1-qt6/report.json",
+        "build/border-beam-images-accepted-dpr1.25-qt6/report.json",
+        "build/border-beam-images-accepted-dpr1.5-qt6/report.json",
+        "build/border-beam-images-accepted-dpr2-qt6/report.json",
+        "build/border-beam-state-accepted-qt6/report.json",
+        "build/border-beam-safety-accepted-delete-qt6/report.json",
+        "build/border-beam-safety-accepted-surface-delete-qt6/report.json",
+        "build/border-beam-safety-accepted-surface-owner-delete-qt6/report.json",
+        "build/border-beam-safety-accepted-surface-reenter-qt6/report.json",
+        "build/border-beam-safety-accepted-surface-reparent-qt6/report.json",
+        "build/border-beam-safety-accepted-destructor-reenter-qt6/report.json",
+        "build/border-beam-safety-accepted-parent-delete-qt6/report.json",
+        "build/border-beam-safety-accepted-child-delete-qt6/report.json",
+        "build/border-beam-safety-accepted-invalid-qt6/report.json",
+        "build/border-beam-safety-accepted-sibling-order-qt6/report.json",
+        "build/border-beam-safety-accepted-layout-hint-qt6/report.json",
+        "build/border-beam-safety-accepted-layout-remove-qt6/report.json"
+      ],
+      "remaining": "两套四档各368画面/定帧、每套44状态及12安全/布局兼容通过；原版/Python重复绘制回归四档通过。恢复缓冲/定位/重启/自然尺寸/层叠/渐变并保护销毁重入。复杂内容/变换、跨屏、极端对象输入和硬件后端待验收。"
+    },
+    {
+      "component": "ERipple",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/ripple-images-accepted-dpr1-qt5/report.json",
+        "build/ripple-images-accepted-dpr1.25-qt5/report.json",
+        "build/ripple-images-accepted-dpr1.5-qt5/report.json",
+        "build/ripple-images-accepted-dpr2-qt5/report.json",
+        "build/ripple-images-accepted-dpr1-qt6/report.json",
+        "build/ripple-images-accepted-dpr1.25-qt6/report.json",
+        "build/ripple-images-accepted-dpr1.5-qt6/report.json",
+        "build/ripple-images-accepted-dpr2-qt6/report.json",
+        "build/ripple-input-accepted-qt5/report.json",
+        "build/ripple-input-accepted-qt6/report.json",
+        "build/ripple-safety-internal-qt5/report.json",
+        "build/ripple-safety-internal-child-qt5/report.json",
+        "build/ripple-safety-repeat-qt5/report.json",
+        "build/ripple-safety-detach-qt5/report.json",
+        "build/ripple-safety-target-destroy-qt5/report.json",
+        "build/ripple-safety-delete-qt5/report.json",
+        "build/ripple-safety-click-delete-qt5/report.json",
+        "build/ripple-safety-delete-target-qt5/report.json",
+        "build/ripple-safety-click-delete-target-qt5/report.json",
+        "build/ripple-safety-reenter-qt5/report.json",
+        "build/ripple-safety-switch-target-qt5/report.json",
+        "build/ripple-safety-finish-qt5/report.json",
+        "build/ripple-safety-finish-zero-qt5/report.json",
+        "build/ripple-safety-surface-destroy-qt5/report.json",
+        "build/ripple-safety-detach-reenter-qt5/report.json",
+        "build/ripple-safety-internal-qt6/report.json",
+        "build/ripple-safety-internal-child-qt6/report.json",
+        "build/ripple-safety-repeat-qt6/report.json",
+        "build/ripple-safety-detach-qt6/report.json",
+        "build/ripple-safety-target-destroy-qt6/report.json",
+        "build/ripple-safety-delete-qt6/report.json",
+        "build/ripple-safety-click-delete-qt6/report.json",
+        "build/ripple-safety-delete-target-qt6/report.json",
+        "build/ripple-safety-click-delete-target-qt6/report.json",
+        "build/ripple-safety-reenter-qt6/report.json",
+        "build/ripple-safety-switch-target-qt6/report.json",
+        "build/ripple-safety-finish-qt6/report.json",
+        "build/ripple-safety-finish-zero-qt6/report.json",
+        "build/ripple-safety-surface-destroy-qt6/report.json",
+        "build/ripple-safety-detach-reenter-qt6/report.json"
+      ],
+      "remaining": "两套四档每档200画面/动画帧与通知、每套20输入/零时长及15安全检查通过。原版/Python零缩放首帧孤立像素同步修复，各4项回归通过。其他平台/硬件后端、原生触摸/笔输入、复杂裁剪和多重效果组合待验收；attach(nullptr)保留解除挂载语义。"
+    },
+    {
+      "component": "EParallaxView",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": "build/parallax-images-final-dpr1-qt5/report.json build/parallax-images-final-dpr1.25-qt5/report.json build/parallax-images-final-dpr1.5-qt5/report.json build/parallax-images-final-dpr2-qt5/report.json build/parallax-images-final-dpr1-qt6/report.json build/parallax-images-final-dpr1.25-qt6/report.json build/parallax-images-final-dpr1.5-qt6/report.json build/parallax-images-final-dpr2-qt6/report.json build/parallax-state-final-qt5/report.json build/parallax-state-final-qt6/report.json build/parallax-safety-final-clear-empty-qt5/report.json build/parallax-safety-final-clear-qt5/report.json build/parallax-safety-final-repeat-qt5/report.json build/parallax-safety-final-invalid-qt5/report.json build/parallax-safety-final-background-delete-qt5/report.json build/parallax-safety-final-foreign-effect-qt5/report.json build/parallax-safety-final-layer-delete-qt5/report.json build/parallax-safety-final-move-delete-qt5/report.json build/parallax-safety-final-move-reenter-qt5/report.json build/parallax-safety-final-move-add-qt5/report.json build/parallax-safety-final-move-layer-delete-qt5/report.json build/parallax-safety-final-clear-empty-qt6/report.json build/parallax-safety-final-clear-qt6/report.json build/parallax-safety-final-repeat-qt6/report.json build/parallax-safety-final-invalid-qt6/report.json build/parallax-safety-final-background-delete-qt6/report.json build/parallax-safety-final-foreign-effect-qt6/report.json build/parallax-safety-final-layer-delete-qt6/report.json build/parallax-safety-final-move-delete-qt6/report.json build/parallax-safety-final-move-reenter-qt6/report.json build/parallax-safety-final-move-add-qt6/report.json build/parallax-safety-final-move-layer-delete-qt6/report.json",
+      "remaining": "两套四档各200画面/尺寸/滚动，100%全匹配，125%两项、150/200%各八项外部OpacityEffect纹理边界差异保留；各33状态/11安全通过。复杂背景的分数布局、连续输入/惯性、祖先变换/裁剪及硬件后端待验收。"
+    },
+    {
+      "component": "EAnimateOnScroll",
+      "group": "visual",
+      "status": "in-progress",
+      "evidence": [
+        "build/animate-scroll-state-accepted-qt5/report.json",
+        "build/animate-scroll-state-accepted-qt6/report.json",
+        "build/animate-scroll-safety-accepted-target-clear-qt5/report.json",
+        "build/animate-scroll-safety-accepted-observer-delete-qt5/report.json",
+        "build/animate-scroll-safety-accepted-observer-owner-delete-qt5/report.json",
+        "build/animate-scroll-safety-accepted-observer-reenter-qt5/report.json",
+        "build/animate-scroll-safety-accepted-destructor-reenter-qt5/report.json",
+        "build/animate-scroll-safety-accepted-entered-delete-qt5/report.json",
+        "build/animate-scroll-safety-accepted-entered-clear-qt5/report.json",
+        "build/animate-scroll-safety-accepted-entered-switch-qt5/report.json",
+        "build/animate-scroll-safety-accepted-target-destroy-qt5/report.json",
+        "build/animate-scroll-safety-accepted-target-clear-qt6/report.json",
+        "build/animate-scroll-safety-accepted-observer-delete-qt6/report.json",
+        "build/animate-scroll-safety-accepted-observer-owner-delete-qt6/report.json",
+        "build/animate-scroll-safety-accepted-observer-reenter-qt6/report.json",
+        "build/animate-scroll-safety-accepted-destructor-reenter-qt6/report.json",
+        "build/animate-scroll-safety-accepted-entered-delete-qt6/report.json",
+        "build/animate-scroll-safety-accepted-entered-clear-qt6/report.json",
+        "build/animate-scroll-safety-accepted-entered-switch-qt6/report.json",
+        "build/animate-scroll-safety-accepted-target-destroy-qt6/report.json",
+        "build/animate-scroll-world-frames-dpr1-qt5/report.json",
+        "build/animate-scroll-world-frames-dpr1.25-qt5/report.json",
+        "build/animate-scroll-world-frames-dpr1.5-qt5/report.json",
+        "build/animate-scroll-world-frames-dpr2-qt5/report.json",
+        "build/animate-scroll-world-frames-dpr1-qt6/report.json",
+        "build/animate-scroll-world-frames-dpr1.25-qt6/report.json",
+        "build/animate-scroll-world-frames-dpr1.5-qt6/report.json",
+        "build/animate-scroll-world-frames-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套各115状态/选项/通知、9安全及四档各84动画帧全部通过；原版/Python显式视口移动回归通过。连续中断、目标/观察器布局、复杂原生内容/变换与其他后端待验收。"
+    },
+    {
+      "component": "ESpinBox",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/spinbox-production-final-qt5/summary.json",
+        "build/spinbox-production-final-qt6/summary.json",
+        "build/spinbox-production-qt5/summary.json",
+        "build/spinbox-hide-self-loop-summary.json",
+        "build/spinbox-static-check.json",
+        "build/spinbox-extension-production-final-qt5/summary.json",
+        "build/spinbox-extension-production-final-qt6/summary.json"
+      ],
+      "remaining": "两套Qt四档DPR每套752项正常路径（含320图样、4项新增公开属性、19项扩展行为）通过。Qt5原751完成+1崩溃及13项原生限制入口保留，Hide同步删除owner由纯QtWidgets99/100复现；正常deferred销毁200/200通过。完整IME/系统焦点、更多字体/组合与其他后端待验收。"
+    },
+    {
+      "component": "EFormItem",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/form-field-event-before-qt6/report.json",
+        "build/form-field-events-final-qt5/report.json",
+        "build/form-field-events-final-qt6/report.json",
+        "build/form-rules-production-qt5/report.json",
+        "build/form-safety-production-qt5-matrix.json",
+        "build/form-field-events-production-qt5/report.json",
+        "build/form-appearance-production-dpr1-qt5/report.json",
+        "build/form-appearance-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-production-dpr2-qt5/report.json",
+        "build/form-rules-production-qt6/report.json",
+        "build/form-safety-production-qt6-matrix.json",
+        "build/form-field-events-production-qt6/report.json",
+        "build/form-appearance-production-dpr1-qt6/report.json",
+        "build/form-appearance-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-production-dpr2-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1-qt5/report.json",
+        "build/form-appearance-layout-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-layout-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-layout-production-dpr2-qt5/report.json",
+        "build/form-layout-production-qt5-summary.json",
+        "build/form-appearance-layout-production-dpr1-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-layout-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-layout-production-dpr2-qt6/report.json",
+        "build/form-layout-production-qt6-summary.json",
+        "build/input-form-final-independent-audit.json",
+        "build/form-glyph-final-production-qt5-summary.json",
+        "build/form-size-safety-weak-fields-final-qt5-matrix.json",
+        "build/form-rules-glyph-final-production-qt5/report.json",
+        "build/form-field-events-glyph-final-production-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.25-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.5-qt5/report.json",
+        "build/form-appearance-glyph-final-production-dpr2-qt5/report.json",
+        "build/form-glyph-final-production-qt6-summary.json",
+        "build/form-size-safety-weak-fields-final-qt6-matrix.json",
+        "build/form-rules-glyph-final-production-qt6/report.json",
+        "build/form-field-events-glyph-final-production-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.25-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr1.5-qt6/report.json",
+        "build/form-appearance-glyph-final-production-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套四档44项共352图RGBA/几何精确匹配；每套193规则/异步/模型189匹配+4项用户选择差异且扩展断言通过，14安全和30字段通知通过。完整宿主布局、异步/自定义内容组合及其他后端待验收。"
+    },
+    {
+      "component": "ERectangle",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/rectangle-images-final-dpr1-qt5/report.json",
+        "build/rectangle-input-final-dpr1-qt5/report.json",
+        "build/rectangle-images-final-dpr1.25-qt5/report.json",
+        "build/rectangle-input-final-dpr1.25-qt5/report.json",
+        "build/rectangle-images-final-dpr1.5-qt5/report.json",
+        "build/rectangle-input-final-dpr1.5-qt5/report.json",
+        "build/rectangle-images-final-dpr2-qt5/report.json",
+        "build/rectangle-input-final-dpr2-qt5/report.json",
+        "build/rectangle-images-final-dpr1-qt6/report.json",
+        "build/rectangle-input-final-dpr1-qt6/report.json",
+        "build/rectangle-images-final-dpr1.25-qt6/report.json",
+        "build/rectangle-input-final-dpr1.25-qt6/report.json",
+        "build/rectangle-images-final-dpr1.5-qt6/report.json",
+        "build/rectangle-input-final-dpr1.5-qt6/report.json",
+        "build/rectangle-images-final-dpr2-qt6/report.json",
+        "build/rectangle-input-final-dpr2-qt6/report.json",
+        "build/appearance-rectangle-final-qt5/report.json",
+        "build/appearance-rectangle-final-qt6/report.json",
+        "build/rectangle-safety-final-delete-qt5/report.json",
+        "build/rectangle-safety-final-effect-delete-qt5/report.json",
+        "build/rectangle-safety-final-remove-child-qt5/report.json",
+        "build/rectangle-safety-final-move-inside-qt5/report.json",
+        "build/rectangle-safety-final-hide-child-qt5/report.json",
+        "build/rectangle-safety-final-release-delete-qt5/report.json",
+        "build/rectangle-safety-final-release-reenter-qt5/report.json",
+        "build/rectangle-safety-final-foreign-effect-qt5/report.json",
+        "build/rectangle-safety-final-foreign-remove-qt5/report.json",
+        "build/rectangle-safety-final-reparent-qt5/report.json",
+        "build/rectangle-safety-final-animation-qt5/report.json",
+        "build/rectangle-safety-final-delete-qt6/report.json",
+        "build/rectangle-safety-final-effect-delete-qt6/report.json",
+        "build/rectangle-safety-final-remove-child-qt6/report.json",
+        "build/rectangle-safety-final-move-inside-qt6/report.json",
+        "build/rectangle-safety-final-hide-child-qt6/report.json",
+        "build/rectangle-safety-final-release-delete-qt6/report.json",
+        "build/rectangle-safety-final-release-reenter-qt6/report.json",
+        "build/rectangle-safety-final-foreign-effect-qt6/report.json",
+        "build/rectangle-safety-final-foreign-remove-qt6/report.json",
+        "build/rectangle-safety-final-reparent-qt6/report.json",
+        "build/rectangle-safety-final-animation-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.25-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.5-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-nested-dpr2-qt5/report.json",
+        "build/animation-world-final-rectangle-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.25-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr1.5-qt6/report.json",
+        "build/animation-world-final-rectangle-dpr2-qt6/report.json",
+        "build/animation-world-final-rectangle-overflow-dpr2-qt6/report.json",
+        "build/animation-world-final-rectangle-nested-dpr2-qt6/report.json"
+      ],
+      "remaining": "两套四档194样式/尺寸与46输入、每套11安全通过，基础矩形三类内容每套11952动画帧及完整2408外观回归通过。更多外部效果/重挂载、复杂继承属性、触摸/笔输入和其他后端待验收。"
+    },
+    {
+      "component": "ETextArea",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/text-area-formal-summary.json",
+        "build/text-area-formal-matrix.json",
+        "build/text-area-formal-provenance.json",
+        "validation/text-area/README.md"
+      ],
+      "remaining": "两套四档2636/2640图RGBA精确一致、2640状态及400行为、48真实光标帧、8安全和8隔离Windows焦点通过。原Qt6DPR125黑缝4项保留rawfail待用户选择；共享Tooltip外形、原生同步delete边界及更多鼠标/触摸组合待验收。"
+    },
+    {
+      "component": "EListItem",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/listitem-accepted-qt5/report.json",
+        "build/listitem-accepted-guards-qt5/report.json",
+        "build/listitem-accepted-qt6/report.json",
+        "build/listitem-accepted-guards-qt6/report.json"
+      ],
+      "remaining": "两套Qt各72项成对画面/状态和6项生命周期通过；更多操作子项、头像来源、DPR和连续布局/工厂重入组合仍待验收。"
+    },
+    {
+      "component": "ETextButton",
+      "group": "extensions",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "EFlexItem",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/flex-final-qt5/report.json",
+        "build/flex-overflow-final-qt5/report.json",
+        "build/space-after-flex-qt5/report.json",
+        "build/row-after-flex-qt5/report.json",
+        "build/flex-final-qt6/report.json",
+        "build/flex-overflow-final-qt6/report.json",
+        "build/space-after-flex-qt6/report.json",
+        "build/row-after-flex-qt6/report.json",
+        "build/flex-images-final-dpr1-qt5/report.json",
+        "build/flex-images-final-dpr1.25-qt5/report.json",
+        "build/flex-images-final-dpr1.5-qt5/report.json",
+        "build/flex-images-final-dpr2-qt5/report.json",
+        "build/flex-images-final-dpr1-qt6/report.json",
+        "build/flex-images-final-dpr1.25-qt6/report.json",
+        "build/flex-images-final-dpr1.5-qt6/report.json",
+        "build/flex-images-final-dpr2-qt6/report.json",
+        "build/appearance-flex-final-qt5/report.json",
+        "build/appearance-flex-final-qt6/report.json"
+      ],
+      "remaining": "两套各58布局/18溢出交互及标准30整图通过；三档高DPI各22/30，剩余小数几何差异。仅有width/height的原版反馈、任意祖先溢出、完全位于外部的持续更新和复杂原生约束/交互待验收。"
+    },
+    {
+      "component": "ERadioButton",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/radio-formal-fresh-audit.json",
+        "validation/radio/README.md",
+        "build/radio-main2-final-audit.json",
+        "build/radio-main3-final-audit.json",
+        "build/radio-main3-provenance/manifest.json"
+      ],
+      "remaining": "正式main2每Qt2008项与198项Accessible扩展全绿；main3每Qt1290项必要回归，1112对PNG逐RGBA0且含负索引边界。其他后端、触摸与实际平台辅助技术端到端尚待验收；Map/List对象身份策略保持现有行为等待用户决定。"
+    },
+    {
+      "component": "EThemeSwitch",
+      "group": "extensions",
+      "status": "pending-full-review",
+      "evidence": []
+    },
+    {
+      "component": "ERotatingIcon",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/rotating-icon-images-current-dpr1-qt5/report.json",
+        "build/rotating-icon-images-current-dpr1.25-qt5/report.json",
+        "build/rotating-icon-images-current-dpr1.5-qt5/report.json",
+        "build/rotating-icon-images-current-dpr2-qt5/report.json",
+        "build/rotating-icon-images-current-dpr1-qt6/report.json",
+        "build/rotating-icon-images-current-dpr1.25-qt6/report.json",
+        "build/rotating-icon-images-current-dpr1.5-qt6/report.json",
+        "build/rotating-icon-images-current-dpr2-qt6/report.json",
+        "build/rotating-icon-input-final-dpr1-qt5/report.json",
+        "build/rotating-icon-input-final-dpr1.25-qt5/report.json",
+        "build/rotating-icon-input-final-dpr1.5-qt5/report.json",
+        "build/rotating-icon-input-final-dpr2-qt5/report.json",
+        "build/rotating-icon-state-routing-final-qt5/report.json",
+        "build/rotating-icon-images-routing-final-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-child-effect-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-child-effect-owner-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-child-foreign-effect-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-child-reparent-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-delete-running-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-effect-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-effect-owner-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-foreign-effect-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-foreign-remove-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-hide-resize-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-input-child-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-input-effect-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-input-owner-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-input-parent-delete-qt5/report.json",
+        "build/rotating-icon-safety-routing-final-parent-delete-qt5/report.json",
+        "build/rotating-icon-input-final-dpr1-qt6/report.json",
+        "build/rotating-icon-input-final-dpr1.25-qt6/report.json",
+        "build/rotating-icon-input-final-dpr1.5-qt6/report.json",
+        "build/rotating-icon-input-final-dpr2-qt6/report.json",
+        "build/rotating-icon-state-routing-final-qt6/report.json",
+        "build/rotating-icon-images-routing-final-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-child-effect-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-child-effect-owner-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-child-foreign-effect-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-child-reparent-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-delete-running-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-effect-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-effect-owner-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-foreign-effect-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-foreign-remove-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-hide-resize-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-input-child-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-input-effect-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-input-owner-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-input-parent-delete-qt6/report.json",
+        "build/rotating-icon-safety-routing-final-parent-delete-qt6/report.json"
+      ],
+      "remaining": "两套四档每档640帧、125项实际鼠标输入及每套72状态/15安全通过；旋转后的悬停/滚轮/触摸、更多父级效果/内容、跨屏及其他渲染后端待验收。"
+    },
+    {
+      "component": "ECopyableText",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/copyable-text-shared-helper-formal-matrix.json",
+        "build/copyable-text-formal-fonts-matrix.json",
+        "build/copyable-text-shared-helper-formal-qt5-dpr1/report.json",
+        "build/copyable-text-shared-helper-formal-qt5-dpr1.25/report.json",
+        "build/copyable-text-shared-helper-formal-qt5-dpr1.5/report.json",
+        "build/copyable-text-shared-helper-formal-qt5-dpr2/report.json",
+        "build/copyable-text-shared-helper-formal-qt6-dpr1/report.json",
+        "build/copyable-text-shared-helper-formal-qt6-dpr1.25/report.json",
+        "build/copyable-text-shared-helper-formal-qt6-dpr1.5/report.json",
+        "build/copyable-text-shared-helper-formal-qt6-dpr2/report.json"
+      ],
+      "remaining": "两套四档正式848整图/208交互状态全部RGBA零差；selection共享提取后128代表PNG/指标逐字节不变。扩展4字体×3字号×8轴1348/1536，188装饰线失败单列，旧bounds1312/1536，无逐case回归；更多富文本装饰/复杂内容及后端待验收。"
+    },
+    {
+      "component": "ECheckBoxButton",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/check-box-production-final-qt5/summary.json",
+        "build/check-box-production-final-qt6/summary.json",
+        "build/check-box-formal-final-audit.json",
+        "build/check-box-static-check.json"
+      ],
+      "remaining": "两套各1636/1636行为/静态/真实动画/安全检查通过，各944对PNG的RGBA精确一致；Map/List对象身份与既有内容比较待用户决定，触摸/笔和其他后端待验收。"
+    },
+    {
+      "component": "ERadioGroup",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/radio-formal-fresh-audit.json",
+        "validation/radio/README.md",
+        "build/radio-main2-final-audit.json",
+        "build/radio-main3-final-audit.json",
+        "build/radio-main3-provenance/manifest.json"
+      ],
+      "remaining": "正式main2每Qt2008项与198项Accessible扩展全绿；main3每Qt1290项必要回归，1112对PNG逐RGBA0且含负索引边界。其他后端、触摸与实际平台辅助技术端到端尚待验收；Map/List对象身份策略保持现有行为等待用户决定。"
+    },
+    {
+      "component": "ECircleProgress",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/progress-family-font-master5/qt5-dpr1/report.json",
+        "build/progress-family-font-master5/qt5-dpr1.25/report.json",
+        "build/progress-family-font-master5/qt5-dpr1.5/report.json",
+        "build/progress-family-font-master5/qt5-dpr2/report.json",
+        "build/progress-family-font-master6/qt6-dpr1/report.json",
+        "build/progress-family-font-master6/qt6-dpr1.25/report.json",
+        "build/progress-family-font-master6/qt6-dpr1.5/report.json",
+        "build/progress-family-font-master6/qt6-dpr2/report.json",
+        "build/progress-family-font-summary.json"
+      ],
+      "remaining": "显式Windows字体目录/96DPI下两套四档各286帧及32项实际文字非空断言全部零差，旧源码614失败保留；更多内容组合与其他渲染后端尚未核对。"
+    },
+    {
+      "component": "ECheckBoxGroup",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/check-box-production-final-qt5/summary.json",
+        "build/check-box-production-final-qt6/summary.json",
+        "build/check-box-formal-final-audit.json",
+        "build/check-box-static-check.json"
+      ],
+      "remaining": "两套各1636/1636行为/静态/真实动画/安全检查通过，各944对PNG的RGBA精确一致；Map/List对象身份与既有内容比较待用户决定，触摸/笔和其他后端待验收。"
+    },
+    {
+      "component": "EAdvancedRectangle",
+      "group": "extensions",
+      "status": "in-progress",
+      "evidence": [
+        "build/rectangle-images-final-dpr1-qt5/report.json",
+        "build/rectangle-input-final-dpr1-qt5/report.json",
+        "build/rectangle-images-final-dpr1.25-qt5/report.json",
+        "build/rectangle-input-final-dpr1.25-qt5/report.json",
+        "build/rectangle-images-final-dpr1.5-qt5/report.json",
+        "build/rectangle-input-final-dpr1.5-qt5/report.json",
+        "build/rectangle-images-final-dpr2-qt5/report.json",
+        "build/rectangle-input-final-dpr2-qt5/report.json",
+        "build/rectangle-images-final-dpr1-qt6/report.json",
+        "build/rectangle-input-final-dpr1-qt6/report.json",
+        "build/rectangle-images-final-dpr1.25-qt6/report.json",
+        "build/rectangle-input-final-dpr1.25-qt6/report.json",
+        "build/rectangle-images-final-dpr1.5-qt6/report.json",
+        "build/rectangle-input-final-dpr1.5-qt6/report.json",
+        "build/rectangle-images-final-dpr2-qt6/report.json",
+        "build/rectangle-input-final-dpr2-qt6/report.json",
+        "build/appearance-rectangle-final-qt5/report.json",
+        "build/appearance-rectangle-final-qt6/report.json"
+      ],
+      "remaining": "两套四档194项矩形族样式/尺寸与46项输入、完整2408外观回归通过；主题快照、透明边框、空半径列表及分数纹理已修复。独立动画/变换、更多外部效果/继承属性与其他后端待验收。"
+    },
+    {
+      "component": "EFloatButtonGroup",
+      "group": "extensions",
+      "status": "pending-full-review",
+      "evidence": []
+    }
+  ]
+}

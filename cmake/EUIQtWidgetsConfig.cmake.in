@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Qt@QT_VERSION_MAJOR@ COMPONENTS Widgets Network PrintSupport)
+if(@EUI_WITH_WEBENGINE@)
+    find_dependency(Qt@QT_VERSION_MAJOR@ COMPONENTS WebEngineWidgets WebChannel)
+endif()
+if(@EUI_WITH_MULTIMEDIA@)
+    find_dependency(Qt@QT_VERSION_MAJOR@ COMPONENTS MultimediaWidgets)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/EUIQtWidgetsTargets.cmake")

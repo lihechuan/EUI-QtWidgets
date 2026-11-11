@@ -1,0 +1,9 @@
+build/
+bin/
+dist/
+*.user
+*.pyc
+__pycache__/
+*.cpp-????????
+/pagination-dark.png
+/pagination-light.png
