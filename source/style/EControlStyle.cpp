@@ -434,7 +434,7 @@ void EControlStyle::drawPaintedTexture(QPainter &painter, const QRectF &rect, co
 void EControlStyle::drawShadow(
     QPainter &painter, const QRectF &rect, qreal radius, int elevation, const QColor &color, qreal ratio)
 {
-    if (elevation <= 0 || rect.isEmpty())
+    if (elevation <= 0 || !rect.size().isValid())
         return;
     const auto bounds = rect.adjusted(-elevation, -elevation, elevation, elevation);
     QPixmap image(qRound(bounds.width() * ratio), qRound(bounds.height() * ratio));

@@ -29,6 +29,7 @@ int main(int argc, char **argv)
     view.engine()->addImportPath(QString::fromLocal8Bit(argv[1]));
     QQmlComponent component(view.engine());
     component.setData("import EUI 1.0\nimport QtQuick 2.15\nItem{width:400;height:280;"
+                      "Item{id:group;objectName:'group';x:250;Item{objectName:'sibling';width:140;height:160}}"
                       "Item{id:clipViewport;objectName:'viewport';x:20;y:20;width:320;height:180;clip:true;"
                       "EAnimateOnScroll{id:tested;objectName:'tested';x:10;y:220;width:160;height:80;"
                       "viewport:clipViewport;enterEffect:'';leaveEffect:''}}}",
@@ -131,6 +132,21 @@ int main(int argc, char **argv)
     animation.setOnce(false);
     move("repeat-enter", {10, 40});
     move("repeat-exit", {10, 220});
+    QWidget group(&owner);
+    QWidget sibling(&group);
+    group.setGeometry(250, 0, 140, 160);
+    sibling.setGeometry(group.rect());
+    group.show();
+    auto *referenceGroup = root->findChild<QQuickItem *>("group");
+    tested->setProperty("viewport", QVariant::fromValue(root->findChild<QQuickItem *>("sibling")));
+    animation.setViewport(&sibling);
+    move("sibling-outside", {10, 40});
+    referenceGroup->setX(0);
+    group.move(0, 0);
+    state("viewport-ancestor-enter");
+    referenceGroup->setX(250);
+    group.move(250, 0);
+    state("viewport-ancestor-exit");
     const auto animate = [&](const QString &name, bool inside)
     {
         QVariant result;

@@ -36,6 +36,29 @@ namespace EUI
 {
 namespace
 {
+const QMargins containerMargins(12, 12, 12, 12);
+
+class ContainerLayout : public QBoxLayout
+{
+public:
+    ContainerLayout() : QBoxLayout(TopToBottom) {}
+
+    QSize sizeHint() const override
+    {
+        return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::sizeHint();
+    }
+    QSize minimumSize() const override
+    {
+        return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::minimumSize();
+    }
+
+private:
+    bool emptyWithDefaultMargins() const
+    {
+        return count() == 0 && contentsMargins() == containerMargins;
+    }
+};
+
 class LayoutOverflow : public QWidget
 {
 public:
@@ -936,7 +959,7 @@ int RowLayout::count() const
 }
 QSize RowLayout::sizeHint() const
 {
-    return QSize(400, heightForWidth(400));
+    return isEmpty() ? QSize(0, 0) : QSize(400, heightForWidth(400));
 }
 QSize RowLayout::minimumSize() const
 {
@@ -1525,13 +1548,13 @@ void SplitterHandle::mouseReleaseEvent(QMouseEvent *event)
                              m_collapseSide ? QStringLiteral("end") : QStringLiteral("start"));
 }
 
-EContainer::EContainer(QWidget *parent) : EContainer(new QBoxLayout(QBoxLayout::TopToBottom), parent)
+EContainer::EContainer(QWidget *parent) : EContainer(new ContainerLayout, parent)
 {
 }
 EContainer::EContainer(QBoxLayout *layout, QWidget *parent) : QFrame(parent), m_layout(layout)
 {
     setLayout(m_layout);
-    m_layout->setContentsMargins(12, 12, 12, 12);
+    m_layout->setContentsMargins(containerMargins);
     m_layout->setSpacing(12);
 }
 void EContainer::paintEvent(QPaintEvent *event)
@@ -2608,6 +2631,10 @@ void EScrollbar::setWidget(QWidget *widget)
     if (widget)
         widget->setAutoFillBackground(autoFill);
 }
+QSize EScrollbar::sizeHint() const
+{
+    return widget() ? QScrollArea::sizeHint() : QSize(0, -1);
+}
 void EScrollbar::setEdgeMask(bool enabled)
 {
     m_edgeMask->setVisible(enabled);
@@ -2917,6 +2944,14 @@ int EStaggeredLayout::arrange(const QRect &rect, bool apply) const
 }
 namespace
 {
+#ifdef Q_OS_MACOS
+constexpr int appBarButtonWidth  = 28;
+constexpr int appBarActionMargin = 16;
+#else
+constexpr int appBarButtonWidth  = 44;
+constexpr int appBarActionMargin = 12;
+#endif
+
 class AppBarWindowButton : public ETextButton
 {
 public:
@@ -2953,12 +2988,12 @@ EAppBar::EAppBar(QWidget *parent)
     : QWidget(parent), m_actions(new QWidget(this)), m_close(new AppBarWindowButton(this)),
       m_maximize(new AppBarWindowButton(this)), m_minimize(new AppBarWindowButton(this))
 {
-    resize(280, 40);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_actions->setObjectName("eAppBarActions");
     auto *row = new QHBoxLayout(m_actions);
     row->setSpacing(12);
     row->setContentsMargins(0, 0, 0, 0);
+    resize(sizeHint());
     m_actions->installEventFilter(this);
     m_close->setObjectName("eAppBarCloseButton");
     m_minimize->setObjectName("eAppBarMinimizeButton");
@@ -3026,7 +3061,8 @@ QColor EAppBar::buttonPressedColor() const
 }
 QSize EAppBar::sizeHint() const
 {
-    return QSize(280, 40);
+    const int buttons = showClose() + showMaximize() + showMinimize();
+    return QSize(16 + appBarActionMargin + buttons * appBarButtonWidth + actionsLayout()->sizeHint().width(), 40);
 }
 void EAppBar::setTitle(const QString &title)
 {
@@ -3081,13 +3117,15 @@ void EAppBar::updateLayout()
     for (auto *button : {m_close, m_maximize, m_minimize})
         if (!button->isHidden())
         {
-            x -= 44;
-            button->setGeometry(x, 0, 44, height());
+            x -= appBarButtonWidth;
+            button->setGeometry(x, 0, appBarButtonWidth, height());
         }
     const auto hint = actionsLayout()->sizeHint();
-    m_actions->setGeometry(x - 12 - hint.width(), qRound((height() - hint.height()) / 2.), hint.width(), hint.height());
+    m_actions->setGeometry(x - appBarActionMargin - hint.width(), qRound((height() - hint.height()) / 2.),
+                           hint.width(), hint.height());
     if (!m_overflow && parentWidget() && !rect().contains(childrenRect()))
         m_overflow = new LayoutOverflow(this);
+    updateGeometry();
     update();
 }
 void EAppBar::updateWindow()

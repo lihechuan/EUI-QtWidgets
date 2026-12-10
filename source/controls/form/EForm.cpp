@@ -853,6 +853,7 @@ void EFormItem::rebuildLayout()
 
 EForm::EForm(QWidget *parent) : EContainer(parent)
 {
+    contentLayout()->setContentsMargins(0, 0, 0, 0);
     setSpacing(18);
 }
 EForm::~EForm()

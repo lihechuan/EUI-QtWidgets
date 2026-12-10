@@ -2272,6 +2272,7 @@ public:
     bool emitPath() const;
     QVariantList nodePaths() const;
     void setEmitPath(bool enabled);
+    QSize sizeHint() const override;
     QVariantList expandedPath() const;
     QVariantList filteredPaths() const;
     void setCheckStrictly(bool enabled);
@@ -2342,6 +2343,7 @@ public:
     QVariantList matches() const;
     void setLoading(bool loading);
     void setPopupWidth(int width);
+    QSize sizeHint() const override;
     void setShowArrow(bool visible);
     void setText(const QString &text);
     void setType(const QString &type);

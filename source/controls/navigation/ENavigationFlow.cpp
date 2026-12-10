@@ -876,7 +876,7 @@ EWizard::EWizard(QWidget *parent)
     m_previousText = EConfigProvider::textFor(this, "WizardPrevious");
     m_cancel->setText(EConfigProvider::textFor(this, "Cancel"));
     m_next->setStyleType(EStyle::Primary);
-    m_stack->setMinimumHeight(160);
+    m_stack->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     addWidget(m_steps);
     addWidget(m_stack, 1);
     auto *row = new EContainer(this);
@@ -897,6 +897,12 @@ EWizard::EWizard(QWidget *parent)
 bool EWizard::busy() const
 {
     return m_busy;
+}
+QSize EWizard::sizeHint() const
+{
+    auto *page = currentPage();
+    const int pageHeight = qMax(160, page ? page->sizeHint().height() : 0);
+    return QSize(560, m_steps->sizeHint().height() + pageHeight + m_next->sizeHint().height() + 64);
 }
 bool EWizard::complete() const
 {
@@ -938,12 +944,16 @@ void EWizard::refresh()
     m_steps->setActive(m_complete ? m_model.size() : current());
     if (!guard)
         return;
+    const bool hasSteps = m_steps->sizeHint().height() > 0;
+    m_steps->setVisible(hasSteps);
+    contentLayout()->setContentsMargins(16, 16, 16, hasSteps ? 16 : 32);
     m_previous->setText(m_previousText);
     m_next->setText(hasNext() ? m_nextText : m_finishText);
     m_previous->setEnabled(hasPrevious() && !m_busy && !m_complete);
     m_next->setEnabled(current() >= 0 && !m_busy && !m_complete);
     m_next->setLoading(m_busy);
     m_cancel->setEnabled(!m_busy);
+    updateGeometry();
 }
 void EWizard::setLazy(bool lazy)
 {

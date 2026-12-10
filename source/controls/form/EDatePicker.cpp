@@ -29,7 +29,7 @@ EDatePicker::EDatePicker(bool dateTime, QWidget *parent)
     setReadOnly(true);
     setClearable(true);
     setPrefixIcon(int(EIcons::IconType::CALENDAR));
-    setPlaceholderText(EConfigProvider::textFor(this, "SelectADate"));
+    setPlaceholderText(EConfigProvider::textFor(this, dateTime ? "SelectADateAndTime" : "SelectADate"));
     m_popup->setObjectName(dateTime ? "dateTimePickerPopup" : "datePickerPopup");
     m_popup->installEventFilter(this);
     auto *box = new QVBoxLayout(m_popup);
@@ -698,7 +698,10 @@ void EDatePicker::syncDraftEditors()
 QSize EDatePicker::sizeHint() const
 {
     auto hint = EInput::sizeHint();
-    hint.setWidth(isRange() ? 360 : 220);
+    if (m_dateTime)
+        hint.setWidth(isRange() ? 440 : 280);
+    else
+        hint.setWidth(isRange() ? 360 : 220);
     return hint;
 }
 void EDatePicker::mousePressEvent(QMouseEvent *event)

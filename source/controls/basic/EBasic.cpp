@@ -525,9 +525,26 @@ QRectF buttonContentBounds(const EButton *owner)
                        qRound((text.width() + (glyph ? icon.width() : 0) + gap) / 2.);
     QRectF bounds(left + (owner->leftIcon() && glyph ? icon.width() + gap : 0),
                   6 + qRound(qMax(0, owner->height() - 12) / 2.) - qRound(text.height() / 2.), text.width(), text.height());
+    const auto title = owner->displayText();
+    if (!title.isEmpty())
+    {
+        const auto metrics = owner->fontMetrics();
+        bounds.adjust(qMin(0, metrics.leftBearing(title.front())), 0, -qMin(0, metrics.rightBearing(title.back())), 0);
+    }
     if (glyph)
-        bounds = bounds.united(QRectF(owner->leftIcon() ? left : left + text.width() + gap,
-                                      6 + qRound(qMax(0, owner->height() - 12) / 2.) - qRound(icon.height() / 2.), icon.width(), icon.height()));
+    {
+        QRectF iconBounds(owner->leftIcon() ? left : left + text.width() + gap,
+                          6 + qRound(qMax(0, owner->height() - 12) / 2.) - qRound(icon.height() / 2.), icon.width(), icon.height());
+        if (owner->loading() && !content)
+        {
+            // A rotated canvas can extend past the unrotated icon even when the button size stays fixed.
+            const qreal diameter = std::hypot(icon.width(), icon.height());
+            const qreal dx = (diameter - icon.width()) / 2.;
+            const qreal dy = (diameter - icon.height()) / 2.;
+            iconBounds.adjust(-dx, -dy, dx, dy);
+        }
+        bounds = bounds.united(iconBounds);
+    }
     return QRectF(owner->rect()).united(bounds);
 }
 class ButtonOverflowEffect : public QGraphicsEffect
@@ -576,25 +593,8 @@ protected:
     }
     void draw(QPainter *painter) override
     {
-        const QPointer<EButton> owner(static_cast<EButton *>(parent()));
         const auto paint = m_paint;
         paint(*painter);
-        if (!owner)
-            return;
-        QList<QPointer<QWidget>> children;
-        for (auto *child : owner->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
-            children.append(child);
-        for (const auto &child : children)
-        {
-            if (!owner)
-                return;
-            if (!child || child->isHidden() || child->isWindow())
-                continue;
-            painter->save();
-            painter->translate(child->pos());
-            child->render(painter, QPoint(), QRegion(child->rect()), QWidget::DrawChildren);
-            painter->restore();
-        }
     }
 
 private:
@@ -631,7 +631,7 @@ bool setButtonContentVisible(EButton *owner, QWidget *content, bool visible)
 EButton::EButton(QWidget *parent) : EButton(QString(), parent)
 {
 }
-EButton::EButton(const QString &text, QWidget *parent) : QPushButton(text, parent)
+EButton::EButton(const QString &text, QWidget *parent) : QPushButton(text, parent), m_loadingAnimation(this)
 {
     setFont(EControlStyle::font(int(m_size), true));
     setAttribute(Qt::WA_Hover);
@@ -640,8 +640,10 @@ EButton::EButton(const QString &text, QWidget *parent) : QPushButton(text, paren
     setFocusPolicy(Qt::StrongFocus);
     QAbstractButton::setCheckable(true);
     QWidget::setAccessibleName(text);
-    m_loadingTimer.setInterval(16);
-    connect(&m_loadingTimer, &QTimer::timeout, this, QOverload<>::of(&QWidget::update));
+    m_loadingAnimation.setStartValue(0.);
+    m_loadingAnimation.setEndValue(1.);
+    m_loadingAnimation.setLoopCount(-1);
+    connect(&m_loadingAnimation, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
     connect(ETheme::instance(), &ETheme::changed, this, QOverload<>::of(&QWidget::update));
     connect(this, &QAbstractButton::clicked, this, &EButton::activateForm);
     connect(this, &QAbstractButton::toggled, this, [this]
@@ -654,9 +656,10 @@ EButton::EButton(const QString &text, QWidget *parent) : QPushButton(text, paren
                        [this]
                        {
                            const QPointer<EButton> guard(this);
-                           if (!inherits("EUI::ECheckBoxButton") && !property("euiLink").toBool() && !graphicsEffect())
+                           if (!inherits("EUI::ECheckBoxButton") && !property("euiLink").toBool() &&
+                               !property("euiCustomButtonPainting").toBool() && !graphicsEffect())
                            {
-                               auto *effect = new ButtonOverflowEffect(this, [this](QPainter &painter) { paintButton(painter); });
+                               auto *effect = new ButtonOverflowEffect(this, [this](QPainter &painter) { paintWithChildren(painter); });
                                setGraphicsEffect(effect);
                                if (!guard)
                                    return;
@@ -765,6 +768,8 @@ void EButton::setDuration(int duration)
     if (m_loadingDuration == duration)
         return;
     m_loadingDuration = duration;
+    if (loading())
+        m_loadingAnimation.setDuration(qMax(1, duration));
     update();
     emit durationChanged();
 }
@@ -844,11 +849,13 @@ void EButton::setLoading(bool loading)
         return;
     if (loading)
     {
-        m_loadingClock.restart();
-        m_loadingTimer.start();
+        m_loadingAnimation.setDuration(qMax(1, duration()));
+        m_loadingAnimation.start();
     }
     else
-        m_loadingTimer.stop();
+        m_loadingAnimation.stop();
+    if (!guard || m_loading != loading)
+        return;
     updateGeometry();
     if (!guard || m_loading != loading)
         return;
@@ -1315,7 +1322,34 @@ void EButton::paintEvent(QPaintEvent *)
     QPainter painter(this);
     paintButton(painter);
 }
-void EButton::paintButton(QPainter &painter)
+QRectF EButton::overflowBounds() const
+{
+    return buttonContentBounds(this);
+}
+void EButton::paintWithChildren(QPainter &painter, const std::function<void()> &overlay)
+{
+    const QPointer<EButton> guard(this);
+    painter.save();
+    paintButton(painter, overlay);
+    painter.restore();
+    if (!guard)
+        return;
+    QList<QPointer<QWidget>> children;
+    for (auto *child : findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        children.append(child);
+    for (const auto &child : children)
+    {
+        if (!guard)
+            return;
+        if (!child || child->isHidden() || child->isWindow())
+            continue;
+        painter.save();
+        painter.translate(child->pos());
+        child->render(&painter, QPoint(), QRegion(child->rect()), QWidget::DrawChildren);
+        painter.restore();
+    }
+}
+void EButton::paintButton(QPainter &painter, const std::function<void()> &overlay)
 {
     const auto toolbarArea = property("euiToolbarRect").toRectF();
     if (toolbarArea.isValid())
@@ -1329,10 +1363,12 @@ void EButton::paintButton(QPainter &painter)
     if (specializedText || textButton())
     {
         const auto theme  = EControlStyle::tokens();
-        colors.background = !isEnabled()                     ? openBackground ? theme.surface : QColor(Qt::transparent)
-                                                : isDown() ? theme.surfacePressed
-                            : underMouse() || openBackground ? theme.surfaceHover
-                                                             : QColor(Qt::transparent);
+        if (!isEnabled())
+            colors.background = openBackground ? ETheme::instance()->background() : QColor(Qt::transparent);
+        else
+            colors.background = isDown()                       ? theme.surfacePressed
+                                : underMouse() || openBackground ? theme.surfaceHover
+                                                                 : QColor(Qt::transparent);
         colors.border     = colors.background;
     }
     const auto background = property("euiButtonBackground").value<QColor>();
@@ -1354,7 +1390,8 @@ void EButton::paintButton(QPainter &painter)
         path.lineTo(.5, corner + .5);
         path.quadTo(.5, .5, corner + .5, .5);
         path.closeSubpath();
-        QPen border(colors.border, 1);
+        QPen border(QColor::fromRgba(colors.border.rgba()), 1, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+        border.setMiterLimit(10);
         border.setDashPattern({4, 3});
         const qreal ratio = devicePixelRatioF();
         QImage stroke(size() * ratio, QImage::Format_ARGB32_Premultiplied);
@@ -1367,7 +1404,11 @@ void EButton::paintButton(QPainter &painter)
             outline.setBrush(Qt::NoBrush);
             outline.drawPath(path);
         }
-        painter.drawImage(QPoint(), stroke);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawPixmap(rect(), QPixmap::fromImage(stroke), stroke.rect());
+        painter.restore();
     }
     else
         EControlStyle::drawSurface(painter,
@@ -1375,6 +1416,13 @@ void EButton::paintButton(QPainter &painter)
                                    radius,
                                    colors.background,
                                    textButton() || specializedText ? colors.background : colors.border);
+    if (!specializedText && qIsFinite(m_progress) && m_progress >= 0)
+        EControlStyle::drawSurface(painter,
+                                   QRectF(0, height() - 2, width() * qBound(qreal(0), m_progress, qreal(1)), 2),
+                                   1,
+                                   colors.text);
+    if (overlay)
+        overlay();
     const auto layoutArea = property("euiLayoutRect").toRectF();
     painter.translate(property("euiTextOffsetX").toDouble() +
                           (layoutArea.isValid() ? qFloor(layoutArea.x()) - qRound(layoutArea.x()) : 0),
@@ -1420,25 +1468,29 @@ void EButton::paintButton(QPainter &painter)
                                   qRound((textWidth + (glyph ? iconWidth : 0) + gap) / 2.);
     const QRectF iconRect(
         leftIcon() ? left : left + textWidth + gap, (height() - iconHeight) / 2., iconWidth, iconHeight);
-    if (glyph)
+    const auto paintIcon = [&]
     {
-        const qreal elapsed = loading() ? qreal(m_loadingClock.elapsed()) / qMax(1, m_loadingDuration) : 0;
-        const qreal angle   = (elapsed - qFloor(elapsed)) * 360;
+        const qreal position = m_loadingAnimation.currentValue().toReal();
+        const qreal angle    = position * 360;
         if (custom)
         {
-            const QPointer<EButton> guard(this);
             content->setGeometry(
                 QRect(qFloor(iconRect.x()), 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(iconHeight / 2.), iconWidth, iconHeight));
-            if (!guard || !content)
-                return;
         }
+        else if (!iconSize)
+            return;
         else if (loading() && m_loadingIconSource)
         {
+            QFont iconFont("EIcons");
+            iconFont.setPixelSize(iconSize);
+            const int glyphHeight = text().isEmpty() ? iconHeight : QFontMetrics(iconFont).height();
+            const qreal centerY = text().isEmpty() ? iconRect.center().y()
+                : 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(glyphHeight / 2.) + glyphHeight / 2.;
             painter.save();
-            painter.translate(iconRect.center());
+            painter.translate(iconRect.center().x(), centerY);
             painter.rotate(angle);
             EControlStyle::drawIcon(painter,
-                                    QRectF(-iconSize / 2., -iconSize / 2., iconSize, iconSize),
+                                    QRectF(-iconSize / 2., -glyphHeight / 2., iconSize, glyphHeight),
                                     m_loadingIconSource,
                                     colors.text,
                                     iconSize);
@@ -1446,16 +1498,33 @@ void EButton::paintButton(QPainter &painter)
         }
         else if (loading())
         {
-            const qreal phase = 1 - qPow(1 - (elapsed - qFloor(elapsed)), 2);
+            const qreal phase = 1 - qPow(1 - position, 2);
             const qreal tail  = phase > .5 ? (phase - .5) * 2 : 0;
             const qreal sweep = phase <= .5 ? 15 + 255 * phase * 2 : 270 - 255 * tail;
-            const qreal start = qFloor(elapsed) * 255 + 255 * tail + angle;
+            const qreal start = m_loadingAnimation.currentLoop() * 255. + 255 * tail;
             const qreal inset = m_strokeWidth / 2.;
-            painter.setPen(QPen(colors.text, m_strokeWidth, Qt::SolidLine, Qt::RoundCap));
-            painter.setBrush(Qt::NoBrush);
-            if (m_strokeWidth > 0)
-                painter.drawArc(
-                    iconRect.adjusted(inset, inset, -inset, -inset), qRound((90 - start) * 16), qRound(-sweep * 16));
+            if (m_strokeWidth <= 0 || m_strokeWidth >= iconSize)
+                return;
+            const auto ratio = painter.device()->devicePixelRatioF();
+            QImage canvas(QSize(iconSize, iconSize) * ratio, QImage::Format_ARGB32_Premultiplied);
+            canvas.setDevicePixelRatio(ratio);
+            canvas.fill(Qt::transparent);
+            QPainter drawing(&canvas);
+            drawing.setRenderHint(QPainter::Antialiasing);
+            drawing.setPen(QPen(colors.text, m_strokeWidth, Qt::SolidLine, Qt::RoundCap));
+            const QRectF ring(inset, inset, iconSize - m_strokeWidth, iconSize - m_strokeWidth);
+            QPainterPath path;
+            path.arcMoveTo(ring, 90 - start);
+            path.arcTo(ring, 90 - start, -sweep);
+            drawing.drawPath(path);
+            drawing.end();
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing, false);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            painter.translate(iconRect.center());
+            painter.rotate(qRound(angle));
+            painter.drawPixmap(QRectF(-iconSize / 2., -iconSize / 2., iconSize, iconSize), QPixmap::fromImage(canvas), canvas.rect());
+            painter.restore();
         }
         else if (m_iconSource)
         {
@@ -1472,7 +1541,11 @@ void EButton::paintButton(QPainter &painter)
         }
         else
             icon().paint(&painter, iconRect.toRect(), Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
-    }
+    };
+    if (glyph && leftIcon())
+        paintIcon();
+    if (!guard || custom && !content)
+        return;
     const bool underline = labelFont.underline();
     labelFont.setUnderline(false);
     painter.setFont(labelFont);
@@ -1527,14 +1600,9 @@ void EButton::paintButton(QPainter &painter)
         label.layoutText(&painter, labelHint.width());
         painter.restore();
     }
-    if (!specializedText && qIsFinite(m_progress) && m_progress >= 0)
-    {
-        EControlStyle::drawSurface(painter,
-                                   QRectF(0, height() - 2, width() * qBound(qreal(0), m_progress, qreal(1)), 2),
-                                   1,
-                                   colors.text);
-    }
-    if (custom && content)
+    if (glyph && !leftIcon())
+        paintIcon();
+    if (guard && custom && content)
         for (auto *text : content->findChildren<EText *>())
             EControlStyle::drawTextOverflow(painter, text, this);
 }
@@ -2687,9 +2755,10 @@ EFloatButton::EFloatButton(QWidget *parent) : EButton(parent)
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setStyleType(EStyle::Default);
     setCircle(true);
-    auto *shadow = new EShadow(this);
-    shadow->setRadius(24);
-    shadow->attach(this);
+    m_shadow = new EShadow(this);
+    m_shadow->setRadius(height() / 2.);
+    m_shadow->attach(this);
+    connect(this, &EButton::circleChanged, m_shadow, [this] { m_shadow->setRadius(circle() ? height() / 2. : 4); });
 }
 EFloatButton::~EFloatButton()
 {
@@ -2713,8 +2782,6 @@ void EFloatButton::setShape(const QString &shape)
     setCircle(shape != "square");
     if (!guard || m_shape != shape)
         return;
-    if (auto *shadow = findChild<EShadow *>())
-        shadow->setRadius(circle() ? height() / 2. : 4);
     if (guard && m_shape == shape)
         emit shapeChanged();
 }
@@ -2811,6 +2878,8 @@ bool EFloatButton::event(QEvent *event)
 {
     const QPointer<EFloatButton> guard(this);
     const bool result = EButton::event(event);
+    if (guard && m_shadow && event->type() == QEvent::Resize)
+        m_shadow->setRadius(circle() ? height() / 2. : 4);
     if (guard && (event->type() == QEvent::Resize || event->type() == QEvent::Move || event->type() == QEvent::Show ||
                   event->type() == QEvent::Hide || event->type() == QEvent::ParentChange ||
                   event->type() == QEvent::EnabledChange))

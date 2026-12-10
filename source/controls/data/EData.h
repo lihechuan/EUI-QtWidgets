@@ -33,6 +33,7 @@ class QNetworkAccessManager;
 namespace EUI
 {
 using ETableTooltipFormatter = std::function<QString(const QVariantMap &)>;
+class EEmpty;
 class EAvatar;
 class ELoading;
 class EImageViewer;
@@ -702,6 +703,7 @@ public:
     QVariantList nodes() const;
     void setLazy(bool enabled);
     void setItemHeight(int height);
+    QSize sizeHint() const override;
     QVariantMap currentNode() const;
     void setAccordion(bool enabled);
     void setDraggable(bool enabled);
@@ -790,6 +792,7 @@ private:
     void syncExpanded();
     void refreshChecks();
     void refreshFilter();
+    int visibleRowCount(int limit) const;
     void checksEdited(QTreeWidgetItem *item);
     QTreeWidgetItem *find(const QVariant &key) const;
     QString dropPosition(const QPoint &position) const;
@@ -823,6 +826,7 @@ private:
     bool m_clickCheck    = false;
     bool m_rebuilding    = false;
     bool m_clickExpand   = false;
+    QPointer<EEmpty> m_emptyView;
     QHash<QString, QTreeWidgetItem *> m_items;
     std::function<bool(const QVariantMap &)> m_allowDrag;
     QHash<QString, std::function<QVariant(const QVariantMap &)>> m_options;

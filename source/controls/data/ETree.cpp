@@ -1,5 +1,4 @@
 #include <memory>
-#include <QPainter>
 #include <QKeyEvent>
 #include <QDragMoveEvent>
 #include <QDragEnterEvent>
@@ -7,7 +6,7 @@
 #include <QTreeWidgetItemIterator>
 
 #include "EData.h"
-#include "../../style/ETheme.h"
+#include "EItemViewEmpty_p.h"
 #include "../effects/EEffects.h"
 #include "../form/EPickerFormats.h"
 #include "../form/EChoiceItemDelegate.h"
@@ -16,6 +15,7 @@ namespace EUI
 {
 ETree::ETree(QWidget *parent) : QTreeWidget(parent)
 {
+    setStyleSheet("EUI--ETree {border:0;border-radius:0;}");
     setHeaderHidden(true);
     setIndentation(18);
     setUniformRowHeights(true);
@@ -68,6 +68,25 @@ ETree::ETree(QWidget *parent) : QTreeWidget(parent)
 bool ETree::lazy() const
 {
     return m_lazy;
+}
+int ETree::visibleRowCount(int limit) const
+{
+    int count = 0;
+    for (int index = 0; index < topLevelItemCount(); ++index)
+    {
+        auto *item = topLevelItem(index);
+        if (item->isHidden())
+            continue;
+        while (item && ++count < limit)
+            item = itemBelow(item);
+        break;
+    }
+    return count;
+}
+QSize ETree::sizeHint() const
+{
+    const qint64 rowsHeight = qint64(visibleRowCount(10)) * m_itemHeight;
+    return QSize(260, int(qBound(qint64(120), rowsHeight, qint64(QWIDGETSIZE_MAX))));
 }
 bool ETree::checkStrictly() const
 {
@@ -577,6 +596,7 @@ void ETree::syncExpanded()
             if (auto *item = find(key))
                 for (auto *parent = item->parent(); parent; parent = parent->parent())
                     parent->setExpanded(true);
+    updateGeometry();
 }
 void ETree::setExpandedKeys(const QVariantList &keys)
 {
@@ -625,6 +645,7 @@ void ETree::expansionEdited(QTreeWidgetItem *item, bool expanded)
     }
     m_expandAll = false;
     m_expanded  = expandedKeys();
+    updateGeometry();
     if (expanded && m_autoExpand)
         for (auto *parent = item->parent(); parent; parent = parent->parent())
             parent->setExpanded(true);
@@ -641,6 +662,7 @@ void ETree::filter(const QString &value)
 void ETree::refreshFilter()
 {
     const QSignalBlocker blocker(this);
+    updateGeometry();
     if (m_filter.isEmpty())
     {
         for (auto *item : m_items)
@@ -963,12 +985,8 @@ void ETree::keyPressEvent(QKeyEvent *event)
 void ETree::paintEvent(QPaintEvent *event)
 {
     QTreeWidget::paintEvent(event);
-    if (!topLevelItemCount())
-    {
-        QPainter painter(viewport());
-        painter.setPen(ETheme::instance()->text());
-        painter.drawText(viewport()->rect(), Qt::AlignCenter, emptyText());
-    }
+    const bool empty = visibleRowCount(1) == 0;
+    updateItemViewEmpty(m_emptyView, viewport(), empty, empty ? emptyText() : QString());
 }
 QString ETree::emptyText() const
 {

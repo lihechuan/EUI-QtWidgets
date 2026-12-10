@@ -81,8 +81,9 @@ Qt::Alignment EToolBar::alignment() const
 }
 QSize EToolBar::sizeHint() const
 {
-    return m_state->mode ? QSize(m_state->natural + 16, EControlStyle::height(int(controlSize())) + 16)
-                         : QToolBar::sizeHint();
+    if (!m_state->mode && !actions().isEmpty())
+        return QToolBar::sizeHint();
+    return QSize(m_state->natural + 16, EControlStyle::height(int(controlSize())) + 16);
 }
 void EToolBar::setSize(ESize size)
 {
@@ -443,7 +444,7 @@ bool EToolBar::eventFilter(QObject *watched, QEvent *event)
 }
 void EToolBar::paintEvent(QPaintEvent *event)
 {
-    if (!m_state->mode)
+    if (!m_state->mode && !actions().isEmpty())
     {
         QToolBar::paintEvent(event);
         return;

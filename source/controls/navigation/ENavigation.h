@@ -792,6 +792,7 @@ public:
     bool setCurrent(int index);
     QWidget *currentPage() const;
     void setAllowJump(bool allow);
+    QSize sizeHint() const override;
     void setShowCancel(bool visible);
     void setNextText(const QString &text);
     void setFinishText(const QString &text);

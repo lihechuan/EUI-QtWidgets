@@ -14,12 +14,11 @@
 #include <QVariantAnimation>
 
 #include "EEffects.h"
+#include "../basic/EBasic.h"
 #include "../../style/ETheme.h"
 #include "../../style/EControlStyle.h"
 
 namespace EUI
-{
-namespace
 {
 class ShadowEffect : public QGraphicsEffect
 {
@@ -36,6 +35,8 @@ protected:
     QRectF boundingRectFor(const QRectF &source) const override;
 
 private:
+    EFloatButton *floatButton() const;
+
     QList<QPointer<EShadow>> m_shadows;
 };
 ShadowEffect::ShadowEffect(QObject *parent) : QGraphicsEffect(parent)
@@ -49,6 +50,14 @@ void ShadowEffect::refresh()
 bool ShadowEffect::empty() const
 {
     return m_shadows.isEmpty();
+}
+EFloatButton *ShadowEffect::floatButton() const
+{
+    auto *owner = parent();
+    if (!owner || typeid(*owner) != typeid(EFloatButton))
+        return nullptr;
+    auto *button = static_cast<EFloatButton *>(owner);
+    return button->m_shadow && button->m_shadow->target() == button ? button : nullptr;
 }
 void ShadowEffect::add(EShadow *shadow)
 {
@@ -67,18 +76,50 @@ QRectF ShadowEffect::boundingRectFor(const QRectF &source) const
     for (const auto &shadow : m_shadows)
         if (shadow)
             elevation = qMax(elevation, shadow->elevation());
-    return source.adjusted(-elevation, -elevation, elevation, elevation);
+    const auto bounds = source.adjusted(-elevation, -elevation, elevation, elevation);
+    if (const auto *button = floatButton())
+        return bounds.united(button->overflowBounds().translated(source.topLeft()));
+    return bounds;
 }
 void ShadowEffect::draw(QPainter *painter)
 {
+    const auto paintShadow = [&](const EShadow *shadow)
+    {
+        EControlStyle::drawShadow(*painter,
+                                  sourceBoundingRect(Qt::LogicalCoordinates),
+                                  shadow->radius(),
+                                  shadow->elevation(),
+                                  shadow->color(),
+                                  shadow->target()->devicePixelRatioF());
+    };
+    auto *button = floatButton();
+    const auto buttonShadow = button ? button->m_shadow : QPointer<EShadow>();
     for (const auto &shadow : m_shadows)
-        if (shadow && shadow->target())
-            EControlStyle::drawShadow(*painter,
-                                      sourceBoundingRect(Qt::LogicalCoordinates),
-                                      shadow->radius(),
-                                      shadow->elevation(),
-                                      shadow->color(),
-                                      shadow->target()->devicePixelRatioF());
+        if (shadow && shadow->target() && shadow != buttonShadow)
+            paintShadow(shadow);
+    if (button)
+    {
+        // The built-in shadow sits between the button surface and its unclipped label.
+        button->paintWithChildren(*painter, [&]
+        {
+            painter->save();
+            const auto *icon = button->loading() ? button->loadingContent() : button->iconContent();
+            if (icon && !icon->isHidden() && !icon->graphicsEffect() &&
+                (icon->testAttribute(Qt::WA_OpaquePaintEvent) ||
+                 icon->autoFillBackground() && icon->palette().brush(icon->backgroundRole()).isOpaque()))
+            {
+                // The software scene graph clips the shadow behind opaque content before sampling its texture.
+                const int elevation = buttonShadow->elevation();
+                const auto bounds = button->rect().adjusted(-elevation, -elevation, elevation, elevation);
+                const auto mask = icon->mask();
+                const auto opaque = mask.isEmpty() ? QRegion(icon->geometry()) : mask.translated(icon->pos());
+                painter->setClipRegion(QRegion(bounds).subtracted(opaque), Qt::IntersectClip);
+            }
+            paintShadow(buttonShadow);
+            painter->restore();
+        });
+        return;
+    }
     bool nested  = false;
     auto *target = qobject_cast<QWidget *>(parent());
     for (auto *ancestor = target ? target->parentWidget() : nullptr; ancestor; ancestor = ancestor->parentWidget())
@@ -97,6 +138,8 @@ void ShadowEffect::draw(QPainter *painter)
         painter->drawPixmap(offset, contents);
     }
 }
+namespace
+{
 class RippleSurface : public QWidget
 {
 public:

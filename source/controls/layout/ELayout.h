@@ -293,6 +293,7 @@ public:
     void setEdgeMask(bool enabled);
     void setWidget(QWidget *widget);
     void setScrollTop(int position);
+    QSize sizeHint() const override;
     void setDistance(qreal distance);
     void setScrollLeft(int position);
 

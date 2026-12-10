@@ -8,14 +8,15 @@
 #include <QPointer>
 #include <QMetaType>
 #include <QTextEdit>
+#include <functional>
 #include <QPushButton>
-#include <QElapsedTimer>
 #include <QVariantAnimation>
 
 namespace EUI
 {
 class EText;
 class EBadge;
+class EShadow;
 
 namespace EControlStyle
 {
@@ -180,15 +181,17 @@ protected:
 
 private:
     friend class EToolBar;
+    friend class ShadowEffect;
 
-    void paintButton(QPainter &painter);
+    QRectF overflowBounds() const;
     void setOption(int flag, bool value);
+    void paintButton(QPainter &painter, const std::function<void()> &overlay = {});
+    void paintWithChildren(QPainter &painter, const std::function<void()> &overlay = {});
 
     int m_options    = 0;
     int m_iconSize   = -1;
     int m_minHeight  = 0;
     int m_iconSource = 0;
-    QTimer m_loadingTimer;
     qreal m_progress  = -1;
     int m_strokeWidth = 3;
     bool m_loading    = false;
@@ -197,7 +200,6 @@ private:
     bool m_checkable        = false;
     int m_paddingSpacing    = 6;
     int m_loadingIconSource = 0;
-    QElapsedTimer m_loadingClock;
     int m_loadingDuration = 2600;
     ESize m_size          = ESize::Medium;
     bool m_pointerPressed = false;
@@ -208,6 +210,7 @@ private:
     EStyle m_style            = EStyle::Default;
     bool m_textButtonExplicit = false;
     QPointer<QWidget> m_loadingContent;
+    QVariantAnimation m_loadingAnimation;
     bool m_accessibleNameExplicit = false;
     QString m_nativeType          = QStringLiteral("button");
 };
@@ -509,9 +512,12 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    friend class ShadowEffect;
+
     void refreshBadge();
 
     QPointer<EBadge> m_badge;
+    QPointer<EShadow> m_shadow;
     QVariant m_badgeValue = QString();
     QString m_shape       = QStringLiteral("circle");
 };

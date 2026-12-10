@@ -191,10 +191,20 @@ void EMention::setPlacement(const QString &placement)
 void EMention::setType(const QString &type)
 {
     const bool multiline = type == "textarea";
+    setProperty("euiFieldRadius", multiline ? 0 : 4);
     setLineWrapMode(multiline ? QTextEdit::WidgetWidth : QTextEdit::NoWrap);
     setVerticalScrollBarPolicy(multiline ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
     setRows(multiline ? 3 : 1);
     setAdaptiveHeight(multiline);
+}
+QSize EMention::sizeHint() const
+{
+    auto size = ETextArea::sizeHint();
+    if (lineWrapMode() == QTextEdit::NoWrap)
+        size.setHeight(EControlStyle::height(int(controlSize())));
+    else
+        size.setHeight(qMax(80, size.height()));
+    return size;
 }
 void EMention::setOptionDelegate(QAbstractItemDelegate *delegate)
 {

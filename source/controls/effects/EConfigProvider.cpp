@@ -46,6 +46,8 @@ QVariantMap textsFor(const QString &language)
 }
 EConfigProvider::EConfigProvider(QWidget *parent) : EContainer(parent)
 {
+    contentLayout()->setContentsMargins(0, 0, 0, 0);
+    setSpacing(0);
     scheduleRefresh();
 }
 void EConfigProvider::setDisabled(bool disabled)

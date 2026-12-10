@@ -587,7 +587,7 @@ QWidget *ELoading::overlayWidget() const
 }
 QSize ELoading::sizeHint() const
 {
-    return QSize(32, 32);
+    return QSize(0, 0);
 }
 void ELoading::setRunning(bool value)
 {

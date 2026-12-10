@@ -7,6 +7,7 @@
 #include "EFormControls.h"
 #include "EPickerFormats.h"
 #include "../../style/ETheme.h"
+#include "../effects/EEffects.h"
 #include "EChoiceItemDelegate.h"
 #include "../../style/EControlStyle.h"
 
@@ -24,7 +25,7 @@ ECascader::ECascader(QWidget *parent) : ETreeSelect(parent), m_columns(new QWidg
     setProperty("euiOwnEmptyValues", false);
     setProperty("euiOwnValueOnClear", false);
     setValue(QVariantList());
-    setPlaceholderText(tr("Select a path"));
+    setPlaceholderText(EConfigProvider::textFor(this, "SelectACascadingOption"));
     connect(this,
             &ETreeSelect::nodesChanged,
             this,
@@ -57,6 +58,10 @@ ECascader::ECascader(QWidget *parent) : ETreeSelect(parent), m_columns(new QWidg
 bool ECascader::emitPath() const
 {
     return m_emitPath;
+}
+QSize ECascader::sizeHint() const
+{
+    return QSize(280, heightForWidth(280));
 }
 QVariantList ECascader::expandedPath() const
 {
