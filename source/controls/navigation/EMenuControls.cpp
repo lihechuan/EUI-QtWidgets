@@ -201,10 +201,18 @@ EDropdown::EDropdown(QWidget *parent) : EButton(parent), m_state(new State)
 }
 EDropdown::~EDropdown()
 {
+    // EButton's animation sends a child event while the base class is being destroyed.
+    removeEventFilter(this);
     for (auto *child : findChildren<QObject *>())
+    {
+        child->removeEventFilter(this);
         disconnect(child, nullptr, this, nullptr);
-    if (reference())
-        reference()->removeEventFilter(this);
+    }
+    if (auto *anchor = reference())
+    {
+        anchor->removeEventFilter(this);
+        disconnect(anchor, nullptr, this, nullptr);
+    }
 }
 EMenu *EDropdown::popupMenu() const
 {

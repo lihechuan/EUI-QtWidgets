@@ -1,6 +1,6 @@
 # EUI-QtWidgets
 
-[English](../README.md) | 简体中文
+[English](../README.md) | 简体中文 | [更新记录](../CHANGELOG.md)
 
 EUI-QtWidgets 是面向 Qt Widgets 桌面应用的 C++17 组件库，提供表单、数据表格、导航、图表、图片对比、事件排程、任务看板、富文本编辑和统一的明暗主题。Gallery 包含交互示例、可复制的 C++ 源码和 C++ 接口声明。
 

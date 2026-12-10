@@ -3299,7 +3299,8 @@ widget->setModel(nodes);)EUI"),
          QString::fromUtf8("feedback"),
          QString::fromUtf8("加载"),
          QString::fromUtf8("Loading"),
-         QString::fromUtf8("#include <ELoading.h>\n\nauto *control = new EUI::ELoading(parent);"),
+         QString::fromUtf8("#include <ELoading.h>\n\nauto *control = new EUI::ELoading(parent);\n"
+                           "control->setFixedSize(32, 32);"),
          QString::fromUtf8("class ELoading : public QWidget\n{\n    Q_OBJECT\npublic:\n    explicit ELoading(QWidget "
                            "*parent = nullptr);\n\n    void setRunning(bool running);\n};"),
          [](QWidget *parent) -> QWidget * { return new ELoading(parent); }},

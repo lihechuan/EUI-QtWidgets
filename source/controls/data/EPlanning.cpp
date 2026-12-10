@@ -1,12 +1,14 @@
 #include <QDrag>
 #include <cmath>
 #include <QTimer>
+#include <QPainter>
 #include <QMimeData>
 #include <QDataStream>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
 
 #include "EData.h"
+#include "../../EIcons.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
 #include "../../style/EControlStyle.h"
@@ -26,6 +28,21 @@ bool containsKey(const QVariantList &values, const QVariant &value)
             return true;
     return false;
 }
+class TaskPanel : public EContainer
+{
+public:
+    using EContainer::EContainer;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QPainter painter(this);
+        const auto tokens = EControlStyle::tokens();
+        EControlStyle::drawSurface(painter, rect(), 8, tokens.surfaceHover, tokens.border);
+        painter.end();
+        EContainer::paintEvent(event);
+    }
+};
 class TaskColumn : public QListWidget
 {
 public:
@@ -104,7 +121,8 @@ ETaskBoard::ETaskBoard(QWidget *parent) : QWidget(parent), m_search(new EInput(t
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(12);
-    m_search->setPlaceholderText(EConfigProvider::textFor(this, "Search"));
+    m_search->setPrefixIcon(int(EIcons::IconType::MAGNIFIER));
+    m_search->setPlaceholderText(EConfigProvider::textFor(this, "Search2"));
     m_search->setClearable(true);
     m_search->hide();
     column->addWidget(m_search);
@@ -315,22 +333,43 @@ void ETaskBoard::rebuild()
     {
         const auto definition = column.toMap();
         const auto entries    = tasksFor(definition.value("key"));
-        auto *panel           = new EContainer(body);
+        auto *panel           = new TaskPanel(body);
         panel->setFixedWidth(m_columnWidth);
         panel->setObjectName("taskBoardPanel");
-        panel->setStyleSheet(QString("QFrame#taskBoardPanel{background:%1;border:1px solid %2;border-radius:8px;}")
-                                 .arg(tokens.surfaceHover.name(), tokens.border.name()));
-        auto *header = new ESpace(panel);
-        header->contentLayout()->setContentsMargins(4, 4, 4, 0);
+        panel->contentLayout()->setContentsMargins(12, 16, 12, 12);
+        auto *header = new QWidget(panel);
+        header->setFixedHeight(24);
+        auto *heading = new QHBoxLayout(header);
+        heading->setContentsMargins(18, 0, 0, 0);
+        heading->setSpacing(8);
+        const EStyle styles[] = {EStyle::Info, EStyle::Primary, EStyle::Success};
+        auto *dot = new ERectangle(header);
+        dot->setFixedSize(6, 6);
+        dot->setRadius(3);
+        dot->setBorderWidth(0);
+        dot->setColor(EControlStyle::seed(int(styles[row->count() % 3])));
+        dot->move(4, 8);
         auto *title = new EText(definition.value("title").toString(), header);
         auto font   = title->font();
         font.setBold(true);
         title->setFont(font);
-        header->addWidget(title, 1);
-        auto *count = new EText(QString::number(entries.size()), header);
+        title->setTruncated(true);
+        title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        heading->addWidget(title, 1);
+        auto *badge = new ERectangle(header);
+        badge->setColor(tokens.surface);
+        badge->setRadius(12);
+        badge->setBorderWidth(0);
+        auto *count = new EText(QString::number(entries.size()), badge);
+        count->setFont(EControlStyle::font(int(ESize::Small)));
         count->setColor(tokens.textSecondary);
-        count->setMargin(4);
-        header->addWidget(count);
+        const auto countSize = count->sizeHint();
+        badge->setFixedSize(qMax(24, countSize.width() + 12), 24);
+        count->resize(countSize);
+        count->move(qRound(badge->width() / 2.) - qRound(countSize.width() / 2.),
+                    qRound(badge->height() / 2.) - qRound(countSize.height() / 2.));
+        heading->addWidget(badge);
         panel->addWidget(header);
         auto *list = new TaskColumn(panel);
         list->setObjectName("taskBoardColumn");

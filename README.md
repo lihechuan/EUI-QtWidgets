@@ -1,6 +1,6 @@
 # EUI-QtWidgets
 
-English | [简体中文](docs/README.zh-CN.md)
+English | [简体中文](docs/README.zh-CN.md) | [Changelog](CHANGELOG.md)
 
 EUI-QtWidgets is a C++17 component library for Qt Widgets desktop applications. It provides forms, tables, navigation, charts, image comparison, scheduling, task boards, rich text editing, and light and dark themes. The Gallery contains interactive examples, copyable C++ source, and C++ API declarations.
 

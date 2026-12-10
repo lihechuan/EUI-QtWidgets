@@ -11,7 +11,13 @@ int main(int argc, char **argv)
 {
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen")
+    {
         QApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
+#ifdef Q_OS_WIN
+        if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR"))
+            qputenv("QT_QPA_FONTDIR", qgetenv("WINDIR") + "/Fonts");
+#endif
+    }
     QApplication app(argc, argv);
     app.setApplicationName("EUI Qt Widgets Gallery");
     app.setApplicationVersion(EUI_VERSION);

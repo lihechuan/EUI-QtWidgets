@@ -14,8 +14,8 @@
 #include <QQmlComponent>
 #include <QQuickItemGrabResult>
 
-#include "EDropdown.h"
 #include "EIcons.h"
+#include "EDropdown.h"
 #include "style/ETheme.h"
 
 int main(int argc, char **argv)
@@ -26,6 +26,26 @@ int main(int argc, char **argv)
     if (argc != 3 && argc != 4)
         qFatal("Usage: menu_parity original-import-directory output-directory [case-filter]");
     EUI::ETheme::instance()->apply();
+    if (argc == 4 && QString::fromLocal8Bit(argv[3]) == "teardown")
+    {
+        for (const auto *mode : {"click", "hover", "contextmenu"})
+        {
+            QPointer<EUI::EDropdown> dropdown;
+            {
+                QWidget owner;
+                dropdown = new EUI::EDropdown(&owner);
+                dropdown->setModel({QStringLiteral("Action")});
+                dropdown->setTrigger(QString::fromLatin1(mode));
+                if (dropdown->trigger() == "contextmenu")
+                    dropdown->setReference(&owner);
+                QApplication::processEvents();
+            }
+            if (dropdown)
+                qFatal("Owner did not destroy its dropdown");
+        }
+        qInfo("Click, hover and context menu dropdowns passed owner teardown");
+        return 0;
+    }
     QDir output(QString::fromLocal8Bit(argv[2]));
     QDir().mkpath(output.absolutePath());
     QJsonArray samples;

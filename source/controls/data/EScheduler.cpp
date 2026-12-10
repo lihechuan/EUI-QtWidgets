@@ -1,4 +1,5 @@
 ﻿#include <QDrag>
+#include <cmath>
 #include <QPainter>
 #include <QMimeData>
 #include <algorithm>
@@ -10,7 +11,9 @@
 #include <QDragEnterEvent>
 
 #include "EData.h"
+#include "../../EIcons.h"
 #include "../../style/ETheme.h"
+#include "../effects/EEffects.h"
 #include "../../style/EControlStyle.h"
 
 namespace EUI
@@ -90,19 +93,48 @@ class DayCell : public QFrame
 {
 public:
     explicit DayCell(QWidget *parent) : QFrame(parent) { setAcceptDrops(true); }
+    QColor surface;
+    QSize cellSize;
+    qreal textOffset = 0;
     std::function<void()> clicked;
     std::function<bool(const QVariant &)> dropped;
 
 protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        if (!surface.isValid())
+            return QFrame::paintEvent(event);
+        QPainter painter(this);
+        const auto border = EControlStyle::tokens().border;
+        painter.fillRect(rect(), surface);
+        painter.fillRect(cellSize.width() - 1, 0, 1, height(), border);
+        painter.fillRect(0, cellSize.height() - 1, width(), 1, border);
+    }
     void mousePressEvent(QMouseEvent *event) override
     {
         if (event->button() == Qt::LeftButton && clicked)
         {
-            clicked();
+            m_press   = event->pos();
+            m_pressed = true;
             event->accept();
         }
         else
             QFrame::mousePressEvent(event);
+    }
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if ((event->pos() - m_press).manhattanLength() > QApplication::startDragDistance())
+            m_pressed = false;
+        QFrame::mouseMoveEvent(event);
+    }
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !m_pressed)
+            return QFrame::mouseReleaseEvent(event);
+        m_pressed = false;
+        event->accept();
+        if (rect().contains(event->pos()) && clicked)
+            clicked();
     }
     void dragEnterEvent(QDragEnterEvent *event) override
     {
@@ -124,6 +156,108 @@ protected:
         if (stream.status() == QDataStream::Ok && dropped(key))
             event->acceptProposedAction();
     }
+
+private:
+    QPoint m_press;
+    bool m_pressed = false;
+};
+class SchedulerLayout : public QGridLayout
+{
+public:
+    using QGridLayout::QGridLayout;
+    QSize days{7, 6};
+
+    void setGeometry(const QRect &area) override
+    {
+        QGridLayout::setGeometry(area);
+        const QRect calendar = contentsRect();
+        const qreal dayWidth = qreal(calendar.width()) / days.width();
+        const int headingHeight = days.height() == 1 ? 0 : cellRect(0, 0).height();
+        const qreal dayHeight = qreal(calendar.height() - headingHeight) / days.height();
+        for (int i = 0; i < count(); ++i)
+        {
+            int row, column, rows, columns;
+            getItemPosition(i, &row, &column, &rows, &columns);
+            auto *child = itemAt(i)->widget();
+            const QRect bounds = cellRect(row, column);
+            const int visualColumn = parentWidget()->isRightToLeft() ? days.width() - 1 - column : column;
+            if (auto *day = dynamic_cast<DayCell *>(child))
+            {
+                const qreal left = calendar.x() + dayWidth * visualColumn;
+                const QRect cell(child->x(), bounds.y(), bounds.width(), bounds.height());
+                day->textOffset = left - qRound(left);
+                day->cellSize   = cell.size();
+                // The last tile may extend past its grid line when its logical size rounds up.
+                const bool extendRight = cell.right() == calendar.right() && cell.width() < std::ceil(dayWidth);
+                const bool extendBottom = cell.bottom() == calendar.bottom() && cell.height() < std::ceil(dayHeight);
+                day->setGeometry(cell.adjusted(0, 0, extendRight, extendBottom));
+            }
+            else
+            {
+                const qreal width = qreal(area.width()) / days.width();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+                // QTextLayout uses a fixed-point line width for Qt 6 Quick's centered weekday.
+                const qreal center = area.x() + width * visualColumn + std::floor(width * 64) / 128;
+#else
+                // Qt 5 stores its scene-graph item positions as floats.
+                const qreal center = float(area.x() + width * visualColumn) + width / 2;
+#endif
+                child->setProperty("euiTextOffsetX", center - child->x() - child->width() / 2.);
+            }
+        }
+    }
+};
+class ViewButton : public ETextButton
+{
+public:
+    using ETextButton::ETextButton;
+
+    QSize sizeHint() const override
+    {
+        return QSize(EControlStyle::textSize(displayText(), font()).width() + 24, minHeight());
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QColor background(Qt::transparent);
+        if (isChecked())
+        {
+            background = ETheme::instance()->primary();
+            background.setAlphaF(ETheme::instance()->dark() ? .2 : .1);
+        }
+        else if (underMouse())
+            background = EControlStyle::tokens().surfaceHover;
+        QPainter painter(this);
+        EControlStyle::drawSurface(painter, rect(), 4, background);
+        const auto colors = EControlStyle::colors(int(styleType()), true, true, underMouse(), isDown(), isEnabled(), color());
+        painter.setPen(QColor::fromRgb(colors.text.rgb()));
+        painter.setFont(font());
+        EControlStyle::drawCenteredText(painter, rect(), displayText());
+    }
+};
+class DayLabel : public ETextButton
+{
+public:
+    explicit DayLabel(QWidget *parent) : ETextButton(parent) {}
+
+    bool today = false;
+    bool currentMonth = true;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        const auto tokens = EControlStyle::tokens();
+        EControlStyle::drawSurface(painter, rect(), 12, today ? ETheme::instance()->primary() : Qt::transparent,
+                                   hasFocus() ? ETheme::instance()->primary() : Qt::transparent);
+        painter.setFont(font());
+        painter.setPen(!isEnabled() ? tokens.textDisabled
+                       : today ? QColor(Qt::white)
+                       : currentMonth ? tokens.textRegular : tokens.textDisabled);
+        painter.translate(static_cast<DayCell *>(parentWidget())->textOffset, 0);
+        EControlStyle::drawCenteredText(painter, rect(), text());
+    }
 };
 }
 EScheduler::EScheduler(QWidget *parent)
@@ -139,8 +273,9 @@ EScheduler::EScheduler(QWidget *parent)
     for (int delta : {-1, 1})
     {
         auto *button = new ETextButton(m_toolbar);
-        button->setText(delta < 0 ? QStringLiteral("‹") : QStringLiteral("›"));
-        button->setFixedWidth(32);
+        button->setIconSource(int(delta < 0 ? EIcons::IconType::CHEVRON_LEFT : EIcons::IconType::CHEVRON_RIGHT));
+        button->setIconSize(18);
+        button->setAccessibleName(EConfigProvider::textFor(this, delta < 0 ? "Previous" : "Next"));
         m_toolbar->addWidget(button);
         connect(button, &ETextButton::clicked, this, [this, delta] { navigate(delta); });
     }
@@ -148,19 +283,25 @@ EScheduler::EScheduler(QWidget *parent)
     font.setPixelSize(16);
     font.setBold(true);
     m_title->setFont(font);
+    m_title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_title->setTruncated(true);
     m_toolbar->addWidget(m_title, 1);
+    auto *views = new ESpace(m_toolbar);
+    views->setSize(2);
     for (const auto &view : QStringList{"day", "week", "month"})
     {
-        auto *button = new ETextButton(m_toolbar);
+        auto *button = new ViewButton(views);
         button->setCheckable(true);
+        button->setAutoExclusive(true);
         button->setObjectName("schedulerView-" + view);
         button->setProperty("schedulerView", view);
-        m_toolbar->addWidget(button);
+        views->addWidget(button);
         connect(button, &ETextButton::clicked, this, [this, view] { setView(view); });
     }
+    m_toolbar->addWidget(views);
     addWidget(m_toolbar);
     addWidget(m_grid, 1);
-    new QGridLayout(m_grid);
+    new SchedulerLayout(m_grid);
     connect(ETheme::instance(), &ETheme::changed, this, &EScheduler::rebuild);
     rebuild();
 }
@@ -292,6 +433,7 @@ bool EScheduler::setEvents(const QVariantList &events)
             !end.isValid() || end <= start)
         {
             m_error = "invalid-event";
+            rebuild();
             return false;
         }
         keys.append(key);
@@ -385,7 +527,7 @@ void EScheduler::rebuild()
         button->setChecked(view == m_view);
         button->setStyleType(view == m_view ? EStyle::Primary : EStyle::Default);
     }
-    auto *grid = qobject_cast<QGridLayout *>(m_grid->layout());
+    auto *grid = static_cast<SchedulerLayout *>(m_grid->layout());
     while (auto *item = grid->takeAt(0))
     {
         if (item->widget())
@@ -399,9 +541,10 @@ void EScheduler::rebuild()
         grid->setRowStretch(row, 0);
     for (int column = 0; column < grid->columnCount(); ++column)
         grid->setColumnStretch(column, 0);
-    grid->setContentsMargins(1, 1, 1, 1);
-    grid->setSpacing(1);
+    grid->setContentsMargins(1, 0, 1, 1);
+    grid->setSpacing(0);
     const int columns = m_view == "day" ? 1 : 7, offset = m_view == "month" ? 1 : 0;
+    grid->days = QSize(columns, m_view == "month" ? 6 : 1);
     const auto days = visibleDays();
     for (int column = 0; column < columns; ++column)
     {
@@ -411,6 +554,8 @@ void EScheduler::rebuild()
             auto *weekday =
                 new EText(locale().standaloneDayName((column + m_firstDay + 6) % 7 + 1, QLocale::ShortFormat), m_grid);
             weekday->setAlignment(Qt::AlignCenter);
+            weekday->setFont(EControlStyle::font(int(ESize::Small)));
+            weekday->setColor(EControlStyle::tokens().textSecondary);
             weekday->setFixedHeight(32);
             grid->addWidget(weekday, 0, column);
         }
@@ -422,23 +567,24 @@ void EScheduler::rebuild()
         cell->setObjectName("schedulerDay");
         cell->setProperty("date", day);
         const auto tokens = EControlStyle::tokens();
-        cell->setStyleSheet(QString("EUI--EScheduler QFrame#schedulerDay {background:%1;border-right:1px solid "
-                                    "%2;border-bottom:1px solid %2;}")
-                                .arg(day.month() == m_date.month() ? tokens.surface.name() : tokens.surfaceHover.name(),
-                                     tokens.border.name()));
+        cell->surface = day.month() == m_date.month() ? tokens.surface : tokens.surfaceHover;
         auto *column = new QVBoxLayout(cell);
         column->setContentsMargins(6, 6, 6, 3);
         column->setSpacing(4);
-        auto *label = new ETextButton(cell);
+        auto *label = new DayLabel(cell);
         label->setObjectName("schedulerDayLabel");
         label->setText(m_view == "month" ? QString::number(day.day())
                                          : locale().standaloneDayName(day.dayOfWeek(), QLocale::ShortFormat) + " " +
                                                day.toString("M/d"));
-        label->setFixedHeight(24);
-        label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-        if (day == QDate::currentDate())
-            label->setStyleType(EStyle::Primary);
-        column->addWidget(label);
+        label->today = day == QDate::currentDate();
+        label->currentMonth = day.month() == m_date.month();
+        label->setFont(EControlStyle::font(int(ESize::Small), label->today));
+        label->setFixedSize(qMax(24, EControlStyle::textSize(label->text(), label->font()).width() + 12), 24);
+        auto *dayHeader = new QHBoxLayout;
+        dayHeader->setContentsMargins(2, 0, 0, 0);
+        dayHeader->addWidget(label);
+        dayHeader->addStretch();
+        column->addLayout(dayHeader);
         cell->clicked = [this, day]
         {
             if (isEnabled())
@@ -456,6 +602,7 @@ void EScheduler::rebuild()
             cell->dropped = [this, day](const QVariant &key) { return dropEvent(key, day); };
         auto *scroll = new QScrollArea(cell);
         scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         scroll->setWidgetResizable(true);
         scroll->setStyleSheet("QScrollArea {background:transparent;border:0;}");
         scroll->viewport()->setAutoFillBackground(false);
