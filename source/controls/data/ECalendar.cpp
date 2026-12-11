@@ -92,6 +92,7 @@ ECalendar::ECalendar(QWidget *parent) : EDatePickerPanel(parent)
 {
     setFont(QApplication::font());
     setAutoFillBackground(false);
+    setAttribute(Qt::WA_StyledBackground, false);
     layout()->setEnabled(false);
     m_heading        = new EText(this);
     m_year           = new ESelect(this);
@@ -101,6 +102,8 @@ ECalendar::ECalendar(QWidget *parent) : EDatePickerPanel(parent)
     m_originalHeader = findChild<ETextButton *>("datePanelTitle")->parentWidget();
     setShowFooter(false);
     m_originalHeader->hide();
+    for (auto *divider : findChildren<QWidget *>("datePanelDivider", Qt::FindDirectChildrenOnly))
+        divider->hide();
     m_controller->setSize(4);
     m_controller->contentLayout()->setEnabled(false);
     m_heading->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);

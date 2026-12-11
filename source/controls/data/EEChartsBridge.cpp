@@ -135,12 +135,11 @@ void EEChartsBridge::setOption(const QVariantMap &option, const QVariantMap &set
 void EEChartsBridge::clear()
 {
     m_option.clear();
-    m_optionDirty = false;
-    m_timer.stop();
+    m_optionDirty = true;
     QPointer<EEChartsBridge> guard(this);
-    emit optionChanged();
-    if (guard && m_ready)
-        emit commandRequested(QStringLiteral("clear"), QStringLiteral("{}"));
+    publish();
+    if (guard)
+        emit optionChanged();
 }
 
 void EEChartsBridge::resize()
