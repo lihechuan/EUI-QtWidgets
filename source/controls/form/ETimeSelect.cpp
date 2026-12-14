@@ -9,6 +9,7 @@ namespace EUI
 {
 ETimeSelect::ETimeSelect(QWidget *parent) : ESelect(parent), m_end(18, 30), m_start(8, 30)
 {
+    setInsertPolicy(QComboBox::NoInsert);
     setPrefixIcon(int(EIcons::IconType::CLOCK));
     setPlaceholderText(EConfigProvider::textFor(this, "SelectATimeSlot"));
     refreshOptions();
@@ -91,11 +92,19 @@ bool ETimeSelect::commitInput(const QString &text)
 }
 void ETimeSelect::setEditable(bool editable)
 {
+    if (isEditable() == editable)
+        return;
     QComboBox::setEditable(editable);
     if (lineEdit())
     {
-        connect(
-            lineEdit(), &QLineEdit::editingFinished, this, [this] { commitInput(currentText()); }, Qt::AutoConnection);
+        connect(lineEdit(),
+                &QLineEdit::editingFinished,
+                this,
+                [this]
+                {
+                    if (currentText() != itemText(currentIndex()))
+                        commitInput(currentText());
+                });
         setEditText(value().isValid() ? optionLabel(value().toString()) : QString());
     }
 }

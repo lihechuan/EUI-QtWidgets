@@ -23,11 +23,13 @@ Outputs include the `EUIWidgets` static library, the Gallery at `bin/Release/exa
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `EUI_BUILD_EXAMPLES` | ON | Build the Gallery |
+| `EUI_BUILD_EXAMPLES` | ON standalone, OFF with `add_subdirectory` | Build the Gallery |
 | `EUI_WITH_WEBENGINE` | ON | Build Apache ECharts; disabled builds show a module notice in that widget |
 | `EUI_WITH_MULTIMEDIA` | ON | Build the media player; disabled builds show a module notice in that widget |
 
 Ordinary Widgets controls do not require WebEngine. Disable the two optional modules when only forms, tables, and similar controls are needed.
+
+For an `EECharts` widget, `available()` reports whether this build includes WebEngine. Wait for `ready()` before dispatching chart actions. If ECharts rejects an option, `failed(message)` reports the error. Call `clear()` to recover with an empty chart or `setOption(validOption)` to supply a replacement.
 
 ## 3. Application integration
 
@@ -37,7 +39,6 @@ Integrate the source directly:
 cmake_minimum_required(VERSION 3.20)
 project(MyApp LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
-set(EUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(path/to/EUI-QtWidgets eui)
 add_executable(MyApp main.cpp)
 target_link_libraries(MyApp PRIVATE EUI::Widgets)
@@ -47,10 +48,26 @@ Alternatively, install the library and consume its CMake package:
 
 ```powershell
 cmake --install build/local --prefix D:/SDK/EUI-QtWidgets
-cmake -S example/integration -B build/consumer -G Ninja `
+cmake -S example/integration -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release `
     "-DCMAKE_PREFIX_PATH=$qtKit;D:/SDK/EUI-QtWidgets"
 cmake --build build/consumer
 ```
+
+To install Debug and Release together, choose one SDK prefix per Qt Kit. Use a Kit with Debug libraries for a Debug build.
+
+```powershell
+$sdk = 'D:/SDK/EUI-QtWidgets-your-kit'
+cmake -S . -B build/multi -G "Ninja Multi-Config" "-DCMAKE_PREFIX_PATH=$qtKit" -DEUI_BUILD_EXAMPLES=OFF
+foreach ($config in 'Release', 'Debug') {
+    cmake --build build/multi --config $config
+    cmake --install build/multi --config $config --prefix $sdk
+}
+cmake -S example/integration -B build/consumer-multi -G "Ninja Multi-Config" `
+    "-DCMAKE_PREFIX_PATH=$qtKit;$sdk"
+cmake --build build/consumer-multi --config Debug
+```
+
+The imported target `EUI::Widgets` selects the archive for the consumer configuration. The Release archive is installed directly in the library directory. Other named configurations use their own subdirectories. CMake uses Release when the requested configuration has no installed archive and Release is available. With MSVC, the SDK installs the compiler-generated PDB alongside its archive when available.
 
 Include `<EUI.h>` for all components, or individual headers such as `<EButton.h>`. Types use the `EUI` namespace and QWidget ownership and Qt signals. Let layouts manage widget geometry rather than changing positions manually.
 
@@ -71,7 +88,33 @@ QObject::connect(form, &EUI::EForm::submitted, form,
 
 `ETable` accepts column keys and `QVariantList` rows, with native selection, sorting, and cell editing. Task boards use `{key,title,status}` records. Scheduling uses `{key,title,start,end}` records with `QDateTime` values. Duplicate keys, invalid statuses, and invalid time ranges are rejected.
 
-For `EUpload`, call `addFiles()`, set an HTTP/HTTPS destination with `setAction()`, and call `submit()`. Signals report progress, success, and failure. The example does not upload automatically to a public service.
+When you configure a row key with `ETable::setRowKey()`, `insertRows()` and imports in `append` mode require a unique key for each new row, including children. A missing key or a duplicate within the batch or existing rows rejects the entire batch.
+
+`ETable::removeRows(keys)` removes each matching row once per call. Duplicate or unknown keys leave other rows untouched. Selecting both a parent and its children removes the entire parent subtree. One `undo()` restores the batch.
+
+`ETable::exportData(url, options)` exports to a local file. Supported `type` values are `csv` (default), `tsv`, `txt`, `json`, `matrix`, `html`, and `xml`. An unsupported format returns `false` and preserves the destination. A successful export of an empty table can produce a zero-byte file.
+
+For table imports, exports, and PDF output, build the local file URL with `QUrl::fromLocalFile(path)`. This encodes a literal `#` in the file name. A `file:` URL with a query or fragment is rejected, leaving the file and table data unchanged.
+
+Call `ETimeSelect::setEditable(true)` to allow typing. Press Enter or move focus away to confirm a time in `timeOptions()`. An unavailable time restores the previous value and leaves the list unchanged. Use `setFormat()` to change the label. Selected values from `value()` use `HH:mm`.
+
+Use `ESwitch::setActiveValue()` and `setInactiveValue()` to map the on and off states to your model's values. Changing the mapping preserves the checked state. The switch emits `valueChanged` only when the current `value()` changes.
+
+Use `setBeforeChange()` for a synchronous check. Returning `false` keeps the previous value. For an asynchronous check, use `setAsyncBeforeChange()` and call the supplied `done(bool)` when the check finishes. Only the first result is applied. Changing the state with `setValue()` or `setChecked()`, changing either mapping, replacing the callback, disabling the switch, or calling `setLoading(false)` cancels the request. Late results are ignored. If the callback throws, the switch clears its loading state and emits `changeRejected(message)` so the user can retry.
+
+Give each row a unique key in `ETransfer::setData()`. The number `1` and the string `"1"` are different keys. Refreshing rows or calling `setValue()` keeps check marks only for enabled rows that remain on the same side. Reordering keeps selected keys that have yet to load in their original positions. The `moved` signal lists each key that actually moved once. An empty move emits neither `moved` nor `changed`.
+
+For custom fields, call `setProps({{"key", "id"}, {"label", "name"}, {"disabled", "locked"}})` before or after passing the rows. Changing the mapping applies the new key to the original data. Rows without that key stay hidden and only the first row for each key appears. Call `setProps({})` to restore the default fields.
+
+Use `setFilterMethod()` to filter both lists by the search text and the original row. A predicate that throws hides that row. Pass `{}` to restore the default case-insensitive label search. If the predicate changes the data or replaces itself, both lists refresh once. Further changes during that pass take effect on the next refresh. Titles set with `setTitles()` survive language changes.
+
+For `EUpload`, set the HTTP(S) endpoint with `setAction()` and add local files with `addFiles()`. Use `submit()` to send all pending and failed files or `upload(index)` to retry one file. The `succeeded` and `failed` signals provide the local path and result.
+
+With `setAutoUpload(true)`, files added during an upload join the queue. If the callback installed by `setBeforeUpload()` returns `false`, that file stays in the list and subsequent files proceed. Use `abortFile(index)` to cancel one file or `abort()` to stop the entire queue.
+
+Call `clearFiles({"success"})` in a `succeeded` handler to remove completed files while the remaining uploads continue. If a custom request's cancellation callback adds or removes files, the upload control preserves those changes.
+
+With `addDirectories()`, `relativePath` is relative to the selected directory. Selecting `photos` gives `2026/a.jpg` for `photos/2026/a.jpg`. Local file and directory URLs must omit queries and fragments.
 
 `EAnimation::effects()` returns 83 preset names. Use `play(widget, "fadeIn", 450)` and `stop(widget)`. Drawing transforms leave layout geometry intact. QWidget allows one graphics effect at a time; animation returns a null pointer and preserves an existing effect such as a shadow.
 
@@ -113,6 +156,10 @@ button->setLoading(true);
 ```
 
 Loading blocks pointer and keyboard activation; `setLoading(false)` restores custom icon content. The default spinner follows the original arc-growth and rotation curves; `setStrokeWidth()` adjusts its stroke. `setProgress()` controls the bottom progress bar, hidden for negative values.
+
+### Save the original image
+
+For `EImage` and `EImageViewer`, pass a local path or `QUrl::fromLocalFile(path).toString()` to `downloadPreview(destination)`. Check `downloadBusy()` during a network download. The file is ready to read when `downloaded` is emitted. A failed download emits `downloadFailed`, preserves the existing file, and allows a retry.
 
 ### Inherited configuration and application services
 

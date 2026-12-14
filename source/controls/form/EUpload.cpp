@@ -27,19 +27,28 @@
 
 namespace EUI
 {
+namespace
+{
+bool isLocalFileUrl(const QUrl &url)
+{
+    return url.isValid() && url.isLocalFile() && !url.hasQuery() && !url.hasFragment();
+}
+}
+
 EUpload::EUpload(QWidget *parent)
-    : QWidget(parent), m_tip(new QLabel(this)), m_error(new QLabel(this)), m_send(new EButton(this)),
+    : QWidget(parent), m_tip(new EText(this)), m_error(new QLabel(this)), m_send(new EButton(this)),
       m_cancel(new EButton(this)), m_choose(new EButton(this)), m_actions(new QWidget(this)),
       m_list(new QListWidget(this)), m_network(new QNetworkAccessManager(this))
 {
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(8);
     auto *actions = new QHBoxLayout(m_actions);
     actions->setContentsMargins(0, 0, 0, 0);
-    actions->addWidget(m_choose);
+    actions->addWidget(m_choose, 1);
     actions->addWidget(m_send);
     actions->addWidget(m_cancel);
-    actions->addStretch();
+    m_choose->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_choose->setStyleType(EStyle::Primary);
     m_choose->setObjectName("uploadSelectButton");
     m_list->setObjectName("uploadFileList");
@@ -87,6 +96,13 @@ QVariantList EUpload::fileList() const
 QString EUpload::lastError() const
 {
     return m_lastError;
+}
+QSize EUpload::sizeHint() const
+{
+    constexpr int naturalWidth = 360;
+    const int height = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(naturalWidth)
+                                                     : layout()->sizeHint().height();
+    return QSize(naturalWidth, height);
 }
 QStringList EUpload::files() const
 {
@@ -266,7 +282,7 @@ void EUpload::notifyFiles(const QVariantMap &file)
     refreshFiles();
     emit fileListChanged(m_files);
     emit changed();
-    if (!file.isEmpty())
+    if (!file.isEmpty() && m_files.contains(file))
         emit fileChanged(file, m_files);
 }
 void EUpload::setFileList(const QVariantList &files)
@@ -307,7 +323,7 @@ QVariantMap EUpload::localFile(const QVariant &entry) const
     QUrl url(input);
     if (QFileInfo(input).isAbsolute() && !input.startsWith("file:", Qt::CaseInsensitive))
         url = QUrl::fromLocalFile(input);
-    if (!url.isLocalFile() || url.hasQuery() || url.hasFragment())
+    if (!isLocalFileUrl(url))
         return {};
     const QFileInfo info(url.toLocalFile());
     if (!info.isFile() || !info.isReadable())
@@ -390,11 +406,18 @@ bool EUpload::addFileEntries(const QVariantList &entries)
     notifyFiles();
     emit selected(added);
     for (const auto &file : added)
-        emit fileChanged(file.toMap(), m_files);
-    if (m_autoUpload && !busy())
+        if (m_files.contains(file))
+            emit fileChanged(file.toMap(), m_files);
+    if (m_autoUpload)
     {
         for (const auto &file : added)
-            m_queue.append(file.toMap().value("uid").toULongLong());
+        {
+            const quint64 uid = file.toMap().value("uid").toULongLong();
+            const int index   = fileIndex(uid);
+            if (index >= 0 && uid != m_activeUid && !m_queue.contains(uid) &&
+                m_files.at(index).toMap().value("status") == "ready")
+                m_queue.append(uid);
+        }
         uploadNext();
     }
     return true;
@@ -407,6 +430,8 @@ bool EUpload::addDirectories(const QStringList &paths)
     for (const auto &input : paths)
     {
         const QUrl url(input);
+        if (url.isLocalFile() && !isLocalFileUrl(url))
+            continue;
         const QFileInfo root(url.isLocalFile() ? url.toLocalFile() : input);
         if (!root.isDir() || !root.isReadable() || root.isSymLink())
             continue;
@@ -456,10 +481,22 @@ bool EUpload::clearFiles(const QStringList &statuses)
 {
     if (busy())
         return false;
-    for (int index = m_files.size() - 1; index >= 0; --index)
-        if (statuses.isEmpty() || statuses.contains(m_files.at(index).toMap().value("status").toString()))
+    if (statuses.isEmpty())
+    {
+        m_files.clear();
+        m_queue.clear();
+    }
+    else
+    {
+        for (int index = m_files.size() - 1; index >= 0; --index)
+        {
+            const auto file = m_files.at(index).toMap();
+            if (!statuses.contains(file.value("status").toString()))
+                continue;
+            m_queue.removeAll(file.value("uid").toULongLong());
             m_files.removeAt(index);
-    m_queue.clear();
+        }
+    }
     notifyFiles();
     return true;
 }
@@ -550,14 +587,25 @@ bool EUpload::preview(int index)
 }
 void EUpload::abort()
 {
-    ++m_revision;
     m_queue.clear();
+    abortActive();
+}
+void EUpload::abortActive()
+{
+    const quint64 revision = ++m_revision;
+    const int index        = fileIndex(m_activeUid);
+    m_activeUid            = 0;
+    if (index >= 0)
+    {
+        auto file = m_files.at(index).toMap();
+        file.insert("status", "ready");
+        file.insert("percentage", 0);
+        m_files[index] = file;
+    }
     auto abort  = std::move(m_abort);
     m_abort     = {};
     auto *reply = m_reply.data();
     m_reply.clear();
-    const int index = fileIndex(m_activeUid);
-    m_activeUid     = 0;
     if (reply)
         reply->abort();
     if (abort)
@@ -570,31 +618,21 @@ void EUpload::abort()
         {
         }
     }
-    if (index >= 0)
-    {
-        auto file = m_files.at(index).toMap();
-        file.insert("status", "ready");
-        file.insert("percentage", 0);
-        m_files[index] = file;
-    }
+    if (revision != m_revision)
+        return;
     setBusy(false);
     notifyFiles();
+    if (!m_queue.isEmpty())
+        QTimer::singleShot(0, this, &EUpload::uploadNext);
 }
 bool EUpload::abortFile(int index)
 {
     if (index < 0 || index >= m_files.size())
         return false;
     const quint64 uid = m_files.at(index).toMap().value("uid").toULongLong();
-    auto pending      = m_queue;
-    pending.removeAll(uid);
+    m_queue.removeAll(uid);
     if (m_activeUid == uid)
-    {
-        abort();
-        m_queue = pending;
-        QTimer::singleShot(0, this, &EUpload::uploadNext);
-    }
-    else
-        m_queue = pending;
+        abortActive();
     return true;
 }
 bool EUpload::submit()
@@ -623,10 +661,6 @@ bool EUpload::uploadNext()
         if (index >= 0)
             return upload(index);
     }
-    if (m_autoUpload)
-        for (int index = 0; index < m_files.size(); ++index)
-            if (m_files.at(index).toMap().value("status") == "ready")
-                return upload(index);
     return false;
 }
 bool EUpload::upload(int index)
@@ -638,6 +672,8 @@ bool EUpload::upload(int index)
     const quint64 revision = ++m_revision;
     m_activeUid            = uid;
     setBusy(true);
+    if (revision != m_revision || uid != m_activeUid)
+        return false;
     setError(QString());
     if (m_beforeUploadAsync)
     {
@@ -789,7 +825,8 @@ void EUpload::updateProgress(quint64 uid, quint64 revision, qreal percentage)
     file.insert("status", "uploading");
     m_files[index] = file;
     notifyFiles(file);
-    emit uploadProgress(file, file.value("percentage").toReal());
+    if (revision == m_revision && uid == m_activeUid)
+        emit uploadProgress(file, file.value("percentage").toReal());
 }
 void EUpload::finishUpload(
     quint64 uid, quint64 revision, bool success, const QByteArray &response, const QString &error)
@@ -819,7 +856,7 @@ void EUpload::finishUpload(
         emit succeeded(path, response);
     else
         emit failed(path, error);
-    if (!m_queue.isEmpty() || m_autoUpload)
+    if (!m_queue.isEmpty())
         QTimer::singleShot(0, this, &EUpload::uploadNext);
 }
 bool EUpload::startRequest(quint64 uid, quint64 revision, const QVariantMap &fields)
@@ -838,6 +875,8 @@ bool EUpload::startRequest(quint64 uid, quint64 revision, const QVariantMap &fie
     file.insert("error", "");
     m_files[index] = file;
     notifyFiles(file);
+    if (revision != m_revision || uid != m_activeUid)
+        return false;
     if (m_httpRequest)
     {
         const QPointer<EUpload> guard(this);
@@ -926,7 +965,7 @@ bool EUpload::startRequest(quint64 uid, quint64 revision, const QVariantMap &fie
             it.value().contains('\r') || it.value().contains('\n') || it.value().contains('\0'))
             return reject(tr("Invalid request header"));
     const auto url = QUrl(file.value("url").toString());
-    if (!url.isLocalFile())
+    if (!isLocalFileUrl(url))
         return reject(tr("A readable local file is required"));
     auto *multipart = new QHttpMultiPart(QHttpMultiPart::FormDataType);
     auto *body      = new QFile(url.toLocalFile(), multipart);
@@ -957,6 +996,7 @@ bool EUpload::startRequest(quint64 uid, quint64 revision, const QVariantMap &fie
         multipart->append(field);
     }
     QNetworkRequest request(m_action);
+    request.setTransferTimeout(60000);
     if (!m_withCredentials)
     {
         request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
@@ -980,8 +1020,9 @@ bool EUpload::startRequest(quint64 uid, quint64 revision, const QVariantMap &fie
     connect(reply,
             &QNetworkReply::finished,
             this,
-            [this, reply, uid, revision]
+            [this, reply, body, uid, revision]
             {
+                body->close();
                 const int status          = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                 const bool success        = reply->error() == QNetworkReply::NoError && status >= 200 && status < 300;
                 const QByteArray response = reply->isReadable() ? reply->readAll() : QByteArray();
@@ -1109,8 +1150,9 @@ void EUpload::refreshFiles()
     m_list->setVisible(m_showFileList && !m_files.isEmpty() || card && canAdd && !m_trigger);
     m_choose->setEnabled(m_limit <= 0 || m_files.size() < m_limit);
     m_choose->setVisible(!m_trigger && !card);
-    m_send->setEnabled(!busy() && !m_files.isEmpty());
-    m_cancel->setEnabled(busy());
+    m_send->setVisible(!busy() && !m_files.isEmpty());
+    m_cancel->setVisible(busy());
+    m_actions->setVisible(!m_choose->isHidden() || !m_send->isHidden() || !m_cancel->isHidden());
     updateGeometry();
 }
 void EUpload::refreshAppearance()
@@ -1122,10 +1164,9 @@ void EUpload::refreshAppearance()
     m_cancel->setText(chinese ? QStringLiteral("中止") : QString("Abort"));
     m_tip->setText(m_drag ? (chinese ? QStringLiteral("将文件拖到此处或点击选择")
                                      : QString("Drop files here or click Select files"))
-                          : (chinese ? QStringLiteral("选择文件并配置上传地址或自定义请求")
-                                     : QString("Select files and configure an upload URL or custom request")));
+                          : EConfigProvider::textFor(this, "SelectFilesAndSetTheActionUpload"));
     m_tip->setVisible(!m_tipWidget && (m_drag || m_action.isEmpty() && !m_httpRequest));
-    m_tip->setStyleSheet("color:" + EControlStyle::tokens().textSecondary.name());
+    m_tip->setColor(EControlStyle::tokens().textSecondary);
     m_error->setStyleSheet("color:" + EControlStyle::seed(5).name());
     m_error->setVisible(!m_lastError.isEmpty());
     refreshFiles();
@@ -1156,7 +1197,7 @@ void EUpload::dropEvent(QDropEvent *event)
         return;
     QStringList paths;
     for (const auto &url : event->mimeData()->urls())
-        if (url.isLocalFile())
+        if (isLocalFileUrl(url))
             paths.append(url.toLocalFile());
     if (m_directory ? addDirectories(paths) : addFiles(paths))
         event->acceptProposedAction();

@@ -42,6 +42,11 @@ namespace EUI
 {
 namespace
 {
+bool sameSwitchValue(const QVariant &left, const QVariant &right)
+{
+    return left.userType() == right.userType() && left == right;
+}
+
 QRectF checkBoxContentBounds(const QAbstractButton *button)
 {
     EText label(button->text());
@@ -1761,34 +1766,10 @@ ESwitch::ESwitch(QWidget *parent) : QCheckBox(parent)
                 m_position = value.toReal();
                 update();
             });
-    connect(this,
-            &QCheckBox::toggled,
-            this,
-            [this](bool checked)
-            {
-                refreshColors();
-                m_animation.stop();
-                if (isVisible())
-                {
-                    m_animation.setStartValue(m_position);
-                    m_animation.setEndValue(checked ? 1. : 0.);
-                    m_animation.start();
-                }
-                else
-                {
-                    m_position = checked ? 1 : 0;
-                    update();
-                }
-            });
+    connect(this, &QCheckBox::pressed, this, [this] { m_pressRevision = m_guardRevision; });
+    connect(this, &QCheckBox::released, this, [this] { m_pressRevision = -1; });
+    connect(this, &QCheckBox::toggled, this, &ESwitch::syncChecked);
     connect(ETheme::instance(), &ETheme::changed, this, [this] { refreshColors(); });
-    connect(this,
-            &QCheckBox::toggled,
-            this,
-            [this]
-            {
-                refreshText();
-                emit valueChanged(value());
-            });
     m_spinner = new ELoading(this);
     m_spinner->setObjectName("switchLoading");
     m_spinner->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1811,6 +1792,8 @@ bool ESwitch::loading() const
 }
 void ESwitch::setLoading(bool loading)
 {
+    if (!loading)
+        m_pending = false;
     m_loading = loading;
     m_spinner->setRunning(loading);
     m_spinner->setVisible(loading);
@@ -1822,17 +1805,26 @@ QVariant ESwitch::value() const
 }
 void ESwitch::setValue(const QVariant &value)
 {
-    setChecked(value == m_activeValue);
+    setChecked(sameSwitchValue(value, m_activeValue) ||
+               (!sameSwitchValue(value, m_inactiveValue) && value == m_activeValue));
 }
 void ESwitch::setActiveValue(const QVariant &value)
 {
+    if (sameSwitchValue(m_activeValue, value))
+        return;
+    cancelGuard();
     m_activeValue = value;
-    emit valueChanged(this->value());
+    if (isChecked())
+        emit valueChanged(this->value());
 }
 void ESwitch::setInactiveValue(const QVariant &value)
 {
+    if (sameSwitchValue(m_inactiveValue, value))
+        return;
+    cancelGuard();
     m_inactiveValue = value;
-    emit valueChanged(this->value());
+    if (!isChecked())
+        emit valueChanged(this->value());
 }
 void ESwitch::setActiveText(const QString &text)
 {
@@ -1863,32 +1855,74 @@ void ESwitch::setInactiveIcon(int source)
     m_inactiveIcon = source;
     update();
 }
-void ESwitch::setBeforeChange(std::function<bool()> guard)
+void ESwitch::checkStateSet()
+{
+    QCheckBox::checkStateSet();
+    if (signalsBlocked())
+        syncChecked(isChecked());
+}
+void ESwitch::syncChecked(bool checked)
+{
+    if (m_checked == checked)
+        return;
+    m_checked = checked;
+    cancelGuard();
+    refreshColors();
+    m_animation.stop();
+    if (isVisible())
+    {
+        m_animation.setStartValue(m_position);
+        m_animation.setEndValue(checked ? 1. : 0.);
+        m_animation.start();
+    }
+    else
+    {
+        m_position = checked ? 1 : 0;
+        update();
+    }
+    refreshText();
+    if (!sameSwitchValue(m_activeValue, m_inactiveValue))
+        emit valueChanged(value());
+}
+void ESwitch::cancelGuard()
 {
     ++m_guardRevision;
+    if (m_pending)
+        setLoading(false);
+}
+void ESwitch::setBeforeChange(std::function<bool()> guard)
+{
+    cancelGuard();
     m_guard      = std::move(guard);
     m_asyncGuard = {};
-    setLoading(false);
 }
 void ESwitch::setAsyncBeforeChange(std::function<void(std::function<void(bool)>)> guard)
 {
-    ++m_guardRevision;
+    cancelGuard();
     m_asyncGuard = std::move(guard);
     m_guard      = {};
-    setLoading(false);
 }
 void ESwitch::nextCheckState()
 {
-    if (!isEnabled() || m_loading)
+    if (!isEnabled() || m_loading || (m_pressRevision >= 0 && m_pressRevision != m_guardRevision))
         return;
     const int revision = ++m_guardRevision;
     const bool checked = !isChecked();
+    const QPointer<ESwitch> self(this);
+    const auto reject = [self, revision](const QString &reason)
+    {
+        if (self && revision == self->m_guardRevision)
+        {
+            self->setLoading(false);
+            emit self->changeRejected(reason);
+        }
+    };
     try
     {
         if (m_asyncGuard)
         {
+            m_pending = true;
             setLoading(true);
-            const QPointer<ESwitch> self(this);
             m_asyncGuard(
                 [self, revision, checked](bool allowed)
                 {
@@ -1898,7 +1932,8 @@ void ESwitch::nextCheckState()
                                        self,
                                        [self, revision, checked, allowed]
                                        {
-                                           if (!self || revision != self->m_guardRevision || !self->isEnabled())
+                                           if (!self || revision != self->m_guardRevision ||
+                                               !self->m_pending || !self->isEnabled())
                                                return;
                                            self->setLoading(false);
                                            if (allowed)
@@ -1906,18 +1941,16 @@ void ESwitch::nextCheckState()
                                        });
                 });
         }
-        else if (!m_guard || m_guard())
+        else if ((!m_guard || m_guard()) && self && revision == m_guardRevision && isEnabled())
             setChecked(checked);
     }
     catch (const std::exception &error)
     {
-        setLoading(false);
-        emit changeRejected(QString::fromUtf8(error.what()));
+        reject(QString::fromUtf8(error.what()));
     }
     catch (...)
     {
-        setLoading(false);
-        emit changeRejected(tr("Unable to change the switch"));
+        reject(tr("Unable to change the switch"));
     }
 }
 void ESwitch::changeEvent(QEvent *event)

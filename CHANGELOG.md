@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 2026-12-14
+
+1. 开关在禁用、重新赋值或更换校验回调后忽略过期结果。时间选择器仅接受列表内的输入，按回车后移走焦点不会重复确认。
+2. 穿梭框支持重新映射数据字段，刷新时保留仍有效的勾选项。上传队列在取消单个文件、重试或清理成功项后可继续处理其他文件。
+3. 表格批量插入时检查重复和缺失的行键。删除重复键或父子行时只处理一次，整批删除可一次撤销。文件操作拒绝带查询参数或片段的本地文件地址。
+
+English: Switches ignore stale validation callbacks. Editable time selectors accept listed times and avoid duplicate confirmations. Transfer lists keep valid checks when data changes and support field remapping. Upload queues continue after individual cancellations and cleanup. Tables validate row keys and undo batch removals in one step. Local file operations reject URLs with queries or fragments.
+
 ## 2026-12-11
 
 1. 支持通过 CMake 安装可迁移的 SDK。同一 Qt Kit 的 Debug 和 Release 库可以共存，缺少目标配置时可回退到 Release。通过 `add_subdirectory` 接入时默认只构建组件库。

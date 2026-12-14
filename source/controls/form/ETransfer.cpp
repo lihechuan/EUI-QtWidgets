@@ -1,9 +1,11 @@
 #include <QEvent>
 #include <QKeyEvent>
+#include <algorithm>
 #include <QMouseEvent>
 #include <QApplication>
 #include <QSignalBlocker>
 
+#include "../../EIcons.h"
 #include "EFormControls.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
@@ -19,29 +21,58 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
     row->setSpacing(12);
     for (int side = 0; side < 2; ++side)
     {
-        auto *panel = new QWidget(this);
+        auto *panel = new ERectangle(this);
         auto *box   = new QVBoxLayout(panel);
-        box->setContentsMargins(8, 8, 8, 8);
-        auto *head  = new QHBoxLayout;
-        auto *all   = new ECheckBox(panel);
-        auto *title = new QLabel(side ? EConfigProvider::textFor(this, "SelectedItems")
-                                      : EConfigProvider::textFor(this, "AvailableItems"),
-                                 panel);
+        panel->setRadius(4);
+        panel->setBorderWidth(1);
+        panel->setObjectName(QString("transferPanel%1").arg(side));
+        box->setContentsMargins(1, 1, 1, 7);
+        box->setSpacing(0);
+        auto *header = new QWidget(panel);
+        header->setObjectName("transferHeader");
+        header->setFixedHeight(40);
+        auto *head = new QHBoxLayout(header);
+        head->setContentsMargins(8, 0, 14, 0);
+        head->setSpacing(0);
+        auto *all = new ECheckBox(header);
+        auto *title = new EText(header);
+        title->setTruncated(true);
+        title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        auto *count = new EText(header);
+        QFont countFont = count->font();
+        countFont.setPixelSize(12);
+        count->setFont(countFont);
+        count->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         all->setBorderVisible(false);
-        all->setFixedWidth(32);
+        all->setFixedWidth(28);
         head->addWidget(all);
-        head->addWidget(title, 1);
-        box->addLayout(head);
-        auto *filter = new EInput(panel);
-        filter->setPlaceholderText(EConfigProvider::textFor(this, "Search"));
+        head->addSpacing(4);
+        head->addWidget(title, 1, Qt::AlignVCenter);
+        head->addSpacing(8);
+        head->addWidget(count, 0, Qt::AlignVCenter);
+        box->addWidget(header);
+        auto *search = new QWidget(panel);
+        auto *searchBox = new QHBoxLayout(search);
+        searchBox->setContentsMargins(12, 12, 12, 12);
+        auto *filter = new EInput(search);
+        filter->setObjectName("transferSearch");
+        filter->setPrefixIcon(int(EIcons::IconType::MAGNIFIER));
         filter->setClearable(true);
-        box->addWidget(filter);
+        searchBox->addWidget(filter);
+        box->addWidget(search);
         auto *list = new QListWidget(panel);
         list->setObjectName(side ? "transferTarget" : "transferSource");
         list->setFrameShape(QFrame::NoFrame);
         list->setItemDelegate(new EChoiceItemDelegate(list));
-        list->setSelectionMode(QAbstractItemView::ExtendedSelection);
-        list->setMinimumSize(160, 160);
+        list->setSelectionMode(QAbstractItemView::MultiSelection);
+        list->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        auto *empty = new EText(list->viewport());
+        empty->setAlignment(Qt::AlignCenter);
+        empty->setAttribute(Qt::WA_TransparentForMouseEvents);
+        auto *emptyBox = new QVBoxLayout(list->viewport());
+        emptyBox->setContentsMargins(0, 0, 0, 0);
+        emptyBox->addWidget(empty, 0, Qt::AlignCenter);
         box->addWidget(list, 1);
         list->installEventFilter(this);
         list->viewport()->installEventFilter(this);
@@ -55,6 +86,8 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         }
         box->addLayout(order);
         m_panels.append(panel);
+        m_counts.append(count);
+        m_emptyLabels.append(empty);
         m_titles.append(title);
         m_filters.append(filter);
         m_lists.append(list);
@@ -99,10 +132,13 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         if (side == 0)
         {
             auto *buttons = new QVBoxLayout;
+            buttons->setSpacing(12);
             buttons->addStretch();
             for (int direction : {1, 0})
             {
-                auto *button = new EButton(direction ? "→" : "←", this);
+                auto *button = new EButton(this);
+                button->setFixedWidth(48);
+                button->setIconSource(int(direction ? EIcons::IconType::CHEVRON_RIGHT : EIcons::IconType::CHEVRON_LEFT));
                 buttons->addWidget(button);
                 m_buttons.append(button);
                 connect(
@@ -112,8 +148,14 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
             row->addLayout(buttons);
         }
     }
-    connect(ETheme::instance(), &ETheme::changed, this, &ETransfer::refreshPanels);
+    connect(ETheme::instance(), &ETheme::changed, this, &ETransfer::refreshColors);
+    refreshTexts();
+    refreshColors();
     refreshPanels();
+}
+QSize ETransfer::sizeHint() const
+{
+    return QSize(520, 280);
 }
 bool ETransfer::sameKey(const QVariant &left, const QVariant &right) const
 {
@@ -132,9 +174,19 @@ bool ETransfer::containsKey(const QVariantList &keys, const QVariant &key) const
             return true;
     return false;
 }
+bool ETransfer::canCheck(const QVariant &key, bool right) const
+{
+    const auto node = itemFor(key);
+    return !node.isEmpty() && !node.value(m_props.value("disabled", "disabled").toString()).toBool() &&
+           containsKey(m_value, key) == right;
+}
 QVariantList ETransfer::data() const
 {
-    return m_data;
+    QVariantList rows;
+    rows.reserve(m_rowIndexes.size());
+    for (int index : m_rowIndexes)
+        rows.append(m_sourceData.at(index));
+    return rows;
 }
 QVariantList ETransfer::value() const
 {
@@ -153,9 +205,9 @@ QVariantList ETransfer::checkedKeys(bool right) const
 }
 QVariantMap ETransfer::itemFor(const QVariant &key) const
 {
-    for (const auto &raw : m_data)
+    for (int index : m_rowIndexes)
     {
-        const auto node = raw.toMap();
+        const auto node = m_sourceData.at(index).toMap();
         if (sameKey(node.value(m_props.value("key", "key").toString()), key))
             return node;
     }
@@ -164,9 +216,9 @@ QVariantMap ETransfer::itemFor(const QVariant &key) const
 QVariantList ETransfer::panelData(bool right) const
 {
     QVariantList result;
-    for (const auto &raw : m_data)
+    for (int index : m_rowIndexes)
     {
-        const auto node = raw.toMap();
+        const auto node = m_sourceData.at(index).toMap();
         const auto key  = node.value(m_props.value("key", "key").toString());
         if (containsKey(m_value, key) == right)
             result.append(
@@ -199,17 +251,22 @@ void ETransfer::setItems(const QStringList &items)
             keys.append(item);
             data.append(QVariantMap{{"key", item}, {"label", item}});
         }
-    setProps({{"key", "key"}, {"label", "label"}, {"disabled", "disabled"}});
+    m_checked = {QVariantList(), QVariantList()};
+    m_props = {{"key", "key"}, {"label", "label"}, {"disabled", "disabled"}};
+    const QPointer<ETransfer> guard(this);
     setData(data);
-    setValue({});
+    if (guard)
+        setValue({});
 }
 void ETransfer::setSelectedKeys(const QStringList &keys)
 {
     QVariantList values;
     for (const auto &key : keys)
         values.append(key);
+    const QPointer<ETransfer> guard(this);
     setValue(values);
-    emit changed(selectedKeys());
+    if (guard)
+        emit changed(selectedKeys());
 }
 void ETransfer::setValue(const QVariantList &value)
 {
@@ -217,32 +274,41 @@ void ETransfer::setValue(const QVariantList &value)
     for (const auto &key : value)
         if (!containsKey(next, key))
             next.append(key);
-    const bool changed = m_value != next;
-    m_value            = next;
+    const bool changed = !std::equal(m_value.cbegin(), m_value.cend(), next.cbegin(), next.cend(),
+                                     [this](const QVariant &a, const QVariant &b) { return sameKey(a, b); });
+    m_value = next;
+    const QPointer<ETransfer> guard(this);
     refreshPanels();
-    if (changed)
+    if (guard && changed)
         emit valueChanged(m_value);
 }
 void ETransfer::setData(const QVariantList &data)
 {
-    m_data.clear();
-    QVariantList keys;
-    for (const auto &raw : data)
-        if (raw.userType() == QMetaType::QVariantMap)
-        {
-            const auto key = raw.toMap().value(m_props.value("key", "key").toString());
-            if (key.isValid() && !containsKey(keys, key))
-            {
-                keys.append(key);
-                m_data.append(raw);
-            }
-        }
-    m_checked = {QVariantList(), QVariantList()};
-    refreshPanels();
+    m_sourceData = data;
+    updateRows();
 }
 void ETransfer::setProps(const QVariantMap &props)
 {
     m_props = props;
+    updateRows();
+}
+void ETransfer::updateRows()
+{
+    // A later role change can make an omitted or duplicate row usable again.
+    m_rowIndexes.clear();
+    const auto role = m_props.value("key", "key").toString();
+    QVariantList keys;
+    for (int index = 0; index < m_sourceData.size(); ++index)
+    {
+        const auto &raw = m_sourceData.at(index);
+        if (raw.userType() != QMetaType::QVariantMap)
+            continue;
+        const auto key = raw.toMap().value(role);
+        if (!key.isValid() || containsKey(keys, key))
+            continue;
+        keys.append(key);
+        m_rowIndexes.append(index);
+    }
     refreshPanels();
 }
 void ETransfer::setDraggable(bool enabled)
@@ -269,6 +335,7 @@ void ETransfer::setTargetOrder(const QString &order)
 }
 void ETransfer::setTitles(const QString &left, const QString &right)
 {
+    m_customTitles = true;
     m_titles[0]->setText(left);
     m_titles[1]->setText(right);
 }
@@ -305,9 +372,7 @@ void ETransfer::setFooterWidget(bool right, QWidget *widget)
 }
 void ETransfer::checkKey(const QVariant &key, bool checked, bool right)
 {
-    const auto node = itemFor(key);
-    if (!isEnabled() || node.isEmpty() || node.value(m_props.value("disabled", "disabled").toString()).toBool() ||
-        containsKey(m_value, key) != right)
+    if (!isEnabled() || !canCheck(key, right))
         return;
     auto &keys = m_checked[right];
     for (int index = keys.size() - 1; index >= 0; --index)
@@ -323,29 +388,24 @@ bool ETransfer::move(const QVariantList &keys, bool toRight)
         return false;
     QVariantList allowed;
     for (const auto &key : keys)
-    {
-        const auto node = itemFor(key);
-        if (!node.isEmpty() && !node.value(m_props.value("disabled", "disabled").toString()).toBool() &&
-            !containsKey(allowed, key))
+        if (canCheck(key, !toRight) && !containsKey(allowed, key))
             allowed.append(key);
-    }
+    if (allowed.isEmpty())
+        return true;
     auto next = m_value;
-    QVariantList fresh;
     if (toRight)
-    {
-        for (const auto &key : allowed)
-            if (!containsKey(next, key))
-                fresh.append(key);
-        next = m_targetOrder == "unshift" ? fresh + next : next + fresh;
-    }
+        next = m_targetOrder == "unshift" ? allowed + next : next + allowed;
     else
         for (int index = next.size() - 1; index >= 0; --index)
             if (containsKey(allowed, next.at(index)))
                 next.removeAt(index);
     m_checked = {QVariantList(), QVariantList()};
+    const QPointer<ETransfer> guard(this);
     setValue(next);
-    emit moved(m_value, toRight ? "right" : "left", allowed);
-    emit changed(selectedKeys());
+    if (guard)
+        emit moved(next, toRight ? "right" : "left", allowed);
+    if (guard)
+        emit changed(selectedKeys());
     return true;
 }
 bool ETransfer::reorder(bool right, int from, int to)
@@ -355,6 +415,7 @@ bool ETransfer::reorder(bool right, int from, int to)
         from == to || items.at(from).toMap().value("disabled").toBool() ||
         items.at(to).toMap().value("disabled").toBool())
         return false;
+    const QPointer<ETransfer> guard(this);
     items.move(from, to);
     if (right)
     {
@@ -362,20 +423,26 @@ bool ETransfer::reorder(bool right, int from, int to)
         QVariantList keys;
         for (const auto &item : items)
             keys.append(item.toMap().value("key"));
-        setValue(keys);
-        emit changed(selectedKeys());
+        auto next = m_value;
+        int position = 0;
+        for (auto &key : next)
+            if (containsKey(keys, key))
+                key = keys.at(position++);
+        setValue(next);
+        if (guard)
+            emit changed(selectedKeys());
     }
     else
     {
-        QList<int> positions;
-        for (int index = 0; index < m_data.size(); ++index)
-            if (!containsKey(m_value, m_data.at(index).toMap().value(m_props.value("key", "key").toString())))
-                positions.append(index);
-        for (int index = 0; index < positions.size(); ++index)
-            m_data[positions.at(index)] = items.at(index).toMap().value("raw");
+        int position = 0;
+        const auto role = m_props.value("key", "key").toString();
+        for (int index : m_rowIndexes)
+            if (!containsKey(m_value, m_sourceData.at(index).toMap().value(role)))
+                m_sourceData[index] = items.at(position++).toMap().value("raw");
         refreshPanels();
     }
-    emit reordered(right);
+    if (guard)
+        emit reordered(right);
     return true;
 }
 bool ETransfer::moveSelection(bool right, int delta)
@@ -385,11 +452,14 @@ bool ETransfer::moveSelection(bool right, int delta)
     auto items      = panelData(right);
     const auto keys = checkedKeys(right);
     bool moved      = false;
+    const QPointer<ETransfer> guard(this);
     for (int index = delta > 0 ? items.size() - 2 : 1; delta > 0 ? index >= 0 : index < items.size();
          index += delta > 0 ? -1 : 1)
         if (containsKey(keys, items.at(index).toMap().value("key")) &&
             !containsKey(keys, items.at(index + delta).toMap().value("key")) && reorder(right, index, index + delta))
         {
+            if (!guard)
+                return true;
             items.move(index, index + delta);
             moved = true;
         }
@@ -416,6 +486,7 @@ void ETransfer::refreshChecks()
             }
         }
         m_all[side]->setTristate(true);
+        m_all[side]->setEnabled(total > 0);
         m_all[side]->setCheckState(checked == 0       ? Qt::Unchecked
                                    : checked == total ? Qt::Checked
                                                       : Qt::PartiallyChecked);
@@ -423,32 +494,84 @@ void ETransfer::refreshChecks()
     }
     m_refreshing = was;
 }
-void ETransfer::refreshPanels()
+void ETransfer::refreshTexts()
 {
-    if (m_refreshing || m_lists.size() != 2)
-        return;
-    m_refreshing      = true;
+    for (int side = 0; side < 2; ++side)
+    {
+        const auto title = EConfigProvider::textFor(this, side ? "SelectedItems" : "AvailableItems");
+        if (!m_customTitles)
+            m_titles[side]->setText(title);
+        m_buttons[!side]->setAccessibleName(title);
+        m_filters[side]->setPlaceholderText(EConfigProvider::textFor(this, "Search2"));
+        m_emptyLabels[side]->setText(EConfigProvider::textFor(this, "NoOptions"));
+    }
+}
+void ETransfer::refreshColors()
+{
     const auto tokens = EControlStyle::tokens();
     for (int side = 0; side < 2; ++side)
     {
+        auto *panel = m_panels[side];
+        panel->setColor(isEnabled() ? tokens.surface : tokens.surfaceDisabled);
+        panel->setBorderColor(isEnabled() ? tokens.border : tokens.borderDisabled);
+        m_titles[side]->setColor(tokens.textPrimary);
+        m_counts[side]->setColor(tokens.textSecondary);
+        m_emptyLabels[side]->setColor(tokens.textSecondary);
+        panel->setStyleSheet(
+            QString("QWidget#transferHeader {background:%1;border-bottom:1px solid %2;} QListWidget "
+                    "{background:transparent;color:%3;border:0;}QListWidget::item "
+                    "{min-height:30px;}QListWidget::item:disabled {color:%4;}QListWidget::item:selected "
+                    "{background:%1;color:%3;}")
+                .arg(tokens.surfaceHover.name(), tokens.border.name(), tokens.textRegular.name(),
+                     tokens.textDisabled.name()));
+    }
+}
+void ETransfer::refreshPanels()
+{
+    if (m_lists.size() != 2)
+        return;
+    if (m_refreshing)
+    {
+        m_refreshPending = true;
+        return;
+    }
+    m_refreshing = true;
+    const QPointer<ETransfer> guard(this);
+    m_refreshPending = false;
+    populatePanels(true);
+    if (!guard)
+        return;
+    if (m_refreshPending)
+    {
+        // A predicate can replace itself or update the model. Replay at most once.
+        m_refreshPending = false;
+        populatePanels(false);
+        if (!guard)
+            return;
+    }
+    m_refreshing = false;
+    refreshChecks();
+}
+void ETransfer::populatePanels(bool restartOnChange)
+{
+    const QPointer<ETransfer> guard(this);
+    const auto filter = m_filter;
+    for (int side = 0; side < 2; ++side)
+    {
         auto *list = m_lists.at(side);
+        auto &keys = m_checked[side];
+        for (int index = keys.size() - 1; index >= 0; --index)
+            if (!canCheck(keys.at(index), side))
+                keys.removeAt(index);
         list->clear();
-        m_filters[side]->setVisible(m_filterable);
-        m_panels[side]->setStyleSheet(
-            QString("QWidget#transferPanel%1 {background:%2;border:1px solid %3;border-radius:4px;}QListWidget "
-                    "{background:transparent;color:%4;border:0;}QListWidget::item "
-                    "{min-height:30px;}QListWidget::item:disabled {color:%5;}QListWidget::item:selected "
-                    "{background:%6;color:%4;}")
-                .arg(side)
-                .arg(tokens.surface.name(),
-                     tokens.border.name(),
-                     tokens.textRegular.name(),
-                     tokens.textDisabled.name(),
-                     tokens.surfaceHover.name()));
-        m_panels[side]->setObjectName(QString("transferPanel%1").arg(side));
+        m_filters[side]->parentWidget()->setVisible(m_filterable);
         for (auto *button : m_panels[side]->findChildren<EButton *>("transferReorder"))
             button->setVisible(m_reorderable);
-        for (const auto &entry : panelData(side))
+        const auto entries = panelData(side);
+        const auto query = m_filters[side]->text();
+        m_counts[side]->setText(QString::number(entries.size()));
+        bool hasMatches = false;
+        for (const auto &entry : entries)
         {
             const auto node = entry.toMap();
             auto *item      = new QListWidgetItem(node.value("label").toString(), list);
@@ -457,29 +580,36 @@ void ETransfer::refreshPanels()
             item->setFlags(node.value("disabled").toBool()
                                ? Qt::NoItemFlags
                                : Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
-            bool matches = m_filters[side]->text().isEmpty();
+            bool matches;
             try
             {
-                if (!matches)
-                    matches = m_filter ? m_filter(m_filters[side]->text(), node.value("raw").toMap())
-                                       : node.value("label").toString().contains(m_filters[side]->text(),
-                                                                                 Qt::CaseInsensitive);
+                matches = filter ? filter(query, node.value("raw").toMap())
+                                 : node.value("label").toString().contains(query, Qt::CaseInsensitive);
             }
             catch (...)
             {
                 matches = false;
             }
+            if (!guard || (restartOnChange && m_refreshPending))
+                return;
             item->setHidden(!matches);
+            hasMatches |= matches;
         }
+        m_emptyLabels[side]->setVisible(!hasMatches);
     }
-    m_refreshing = false;
-    refreshChecks();
 }
 bool ETransfer::event(QEvent *event)
 {
     const bool result = QWidget::event(event);
+    if (m_lists.size() != 2)
+        return result;
+    if (event->type() == QEvent::LocaleChange || event->type() == QEvent::LanguageChange)
+        refreshTexts();
     if (event->type() == QEvent::EnabledChange)
+    {
+        refreshColors();
         refreshChecks();
+    }
     return result;
 }
 bool ETransfer::eventFilter(QObject *object, QEvent *event)

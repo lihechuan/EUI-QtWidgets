@@ -567,6 +567,7 @@ signals:
 
 protected:
     qreal visualPosition() const;
+    void checkStateSet() override;
     void nextCheckState() override;
     void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
@@ -575,8 +576,10 @@ protected:
 private:
     friend class EContainer;
 
+    void cancelGuard();
     void refreshText();
     void refreshColors();
+    void syncChecked(bool checked);
     void drawOverflow(QPainter &painter, QWidget *host) const;
 
     QColor m_iconColor;
@@ -589,9 +592,12 @@ private:
     QColor m_inactiveColor;
     int m_inactiveIcon = 0;
     QString m_inactiveText;
+    bool m_checked         = false;
     bool m_labeled         = false;
     bool m_loading         = false;
+    bool m_pending         = false;
     int m_guardRevision    = 0;
+    int m_pressRevision    = -1;
     ESize m_size           = ESize::Medium;
     QVariant m_activeValue = true;
     QVariantAnimation m_animation;
@@ -2130,18 +2136,19 @@ public:
     QVariantList data() const;
     QVariantList value() const;
     void setDraggable(bool enabled);
+    QSize sizeHint() const override;
     QStringList selectedKeys() const;
     void setFilterable(bool enabled);
     void setReorderable(bool enabled);
     void setData(const QVariantList &data);
     void setItems(const QStringList &items);
     void setProps(const QVariantMap &props);
-    bool moveSelection(bool right, int delta);
     QVariantList panelData(bool right) const;
-    bool reorder(bool right, int from, int to);
     void setValue(const QVariantList &value);
+    bool moveSelection(bool right, int delta);
     void setTargetOrder(const QString &order);
     QVariantList checkedKeys(bool right) const;
+    bool reorder(bool right, int from, int to);
     void setSelectedKeys(const QStringList &keys);
     bool move(const QVariantList &keys, bool toRight);
     void setFooterWidget(bool right, QWidget *widget);
@@ -2162,26 +2169,36 @@ protected:
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
+    void updateRows();
+    void refreshTexts();
     void refreshChecks();
+    void refreshColors();
     void refreshPanels();
+    void populatePanels(bool restartOnChange);
     QVariantMap itemFor(const QVariant &key) const;
+    bool canCheck(const QVariant &key, bool right) const;
     bool sameKey(const QVariant &left, const QVariant &right) const;
     bool containsKey(const QVariantList &keys, const QVariant &key) const;
 
     QPoint m_dragStart;
-    QVariantList m_data;
     QVariantList m_value;
+    QList<EText *> m_counts;
+    QList<int> m_rowIndexes;
+    QList<EText *> m_titles;
     QList<ECheckBox *> m_all;
     bool m_draggable  = false;
     bool m_filterable = true;
-    QList<QLabel *> m_titles;
     QList<EInput *> m_filters;
-    QList<QWidget *> m_panels;
     bool m_refreshing = false;
+    QVariantList m_sourceData;
     QList<EButton *> m_buttons;
     bool m_reorderable = false;
+    bool m_customTitles = false;
+    QList<EText *> m_emptyLabels;
     QList<QListWidget *> m_lists;
+    QList<ERectangle *> m_panels;
     QList<QVariantList> m_checked;
+    bool m_refreshPending = false;
     QList<QPointer<QWidget>> m_footers;
     QString m_targetOrder = "original";
     std::function<bool(const QString &, const QVariantMap &)> m_filter;
@@ -3027,6 +3044,7 @@ public:
     void setDrag(bool enabled);
     QVariantList fileList() const;
     void setMultiple(bool enabled);
+    QSize sizeHint() const override;
     void setAction(const QUrl &url);
     void setDirectory(bool enabled);
     void setAutoUpload(bool enabled);
@@ -3085,6 +3103,7 @@ protected:
 
 private:
     bool uploadNext();
+    void abortActive();
     void refreshFiles();
     void setBusy(bool busy);
     void refreshAppearance();
@@ -3103,7 +3122,7 @@ private:
     prepareUpload(quint64 uid, quint64 revision, bool allowed, const QVariantMap &replacement, const QString &error);
 
     QUrl m_action;
-    QLabel *m_tip;
+    EText *m_tip;
     QLabel *m_error;
     int m_limit = 0;
     EButton *m_send;
