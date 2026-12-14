@@ -92,6 +92,10 @@ int main(int argc, char **argv)
     CHECK(image.setSource("data:image/png;base64," + QString::fromLatin1(png.toBase64())) &&
           image.status() == EImage::Loading);
     CHECK(waitForStatus(image, EImage::Ready));
+    const QString escapedPng =
+        "data:image/png;BASE64," + QString::fromLatin1(png.toBase64().toPercentEncoding()) + "#preview";
+    CHECK(image.setSource(escapedPng) && waitForStatus(image, EImage::Ready));
+    CHECK(image.image().size() == red.size());
     CHECK(image.setSource(images.filePath("absent.png")) && image.status() == EImage::Loading);
     CHECK(waitForStatus(image, EImage::Error) && errors.count() == 1);
     auto *placeholder = new EText("Loading");
@@ -239,7 +243,7 @@ int main(int argc, char **argv)
     CHECK(viewer.currentIndex() == 1);
     QTest::keyClick(&viewer, Qt::Key_R);
     CHECK(viewer.rotation() == 90);
-    viewer.grab().save("D:/code/EUI-QtWidgets/build/fill-image-viewer-check.png");
+    CHECK(!viewer.grab().isNull());
     viewer.setCloseOnPressEscape(true);
     QTest::keyClick(&viewer, Qt::Key_Escape);
     CHECK(!viewer.isVisible());
@@ -250,6 +254,52 @@ int main(int argc, char **argv)
     QFile original(second);
     CHECK(original.open(QIODevice::ReadOnly));
     CHECK(copied.readAll() == original.readAll());
+    {
+        EImageViewer dataViewer;
+        QSignalSpy downloaded(&dataViewer, &EImageViewer::downloaded);
+        QSignalSpy rejected(&dataViewer, &EImageViewer::downloadFailed);
+        QFile output(images.filePath("preview.bin"));
+        dataViewer.setUrlList({escapedPng});
+        CHECK(dataViewer.downloadPreview(output.fileName()) && output.open(QIODevice::ReadOnly));
+        CHECK(output.readAll() == png);
+        output.close();
+        for (const auto &payload : {"YQ", "YWI", "Y%20%09%0A%0C%0DQ=="})
+        {
+            dataViewer.setUrlList({QStringLiteral("data:;base64,") + payload});
+            CHECK(dataViewer.downloadPreview(output.fileName()) && output.open(QIODevice::ReadOnly));
+            CHECK(output.readAll() == (QByteArray(payload) == "YWI" ? "ab" : "a"));
+            output.close();
+        }
+        dataViewer.setUrlList({"data:application/octet-stream,%00%FF+,%23#section"});
+        CHECK(dataViewer.downloadPreview(output.fileName()) && output.open(QIODevice::ReadOnly));
+        const auto binary = QByteArray::fromHex("00ff2b2c23");
+        CHECK(output.readAll() == binary);
+        output.close();
+        for (const auto &invalid :
+             {"data:image/png;base64,invalid!", "data:image/png;base64,YQ=", "data:image/png;base64",
+              "data:;base64,Y", "data:;base64,YQ===", "data:;base64,AA==AAAA", "data:;base64,Y%0BQ=="})
+        {
+            dataViewer.setUrlList({invalid});
+            CHECK(!dataViewer.downloadPreview(output.fileName()) && !dataViewer.downloadBusy());
+            CHECK(output.open(QIODevice::ReadOnly) && output.readAll() == binary);
+            output.close();
+        }
+        CHECK(downloaded.count() == 5 && rejected.count() == 7);
+        dataViewer.setUrlList({"data:,replacement"});
+        const auto destination = QUrl::fromLocalFile(output.fileName()).toString();
+        for (const auto &suffix : {"?version=2", "#copy"})
+        {
+            CHECK(!dataViewer.downloadPreview(destination + suffix) && !dataViewer.downloadBusy());
+            CHECK(output.open(QIODevice::ReadOnly) && output.readAll() == binary);
+            output.close();
+        }
+        CHECK(downloaded.count() == 5 && rejected.count() == 9);
+        QFile escaped(images.filePath("copy #1.png"));
+        CHECK(dataViewer.downloadPreview(QUrl::fromLocalFile(escaped.fileName()).toString()));
+        CHECK(escaped.open(QIODevice::ReadOnly) && escaped.readAll() == "replacement");
+        dataViewer.setUrlList({"data:;base64,"});
+        CHECK(dataViewer.downloadPreview(output.fileName()) && output.size() == 0);
+    }
     viewer.setUrlList({base + "/good"});
     CHECK(viewer.downloadPreview(images.filePath("remote.png")) && viewer.downloadBusy() &&
           !viewer.downloadPreview(images.filePath("duplicate.png")));

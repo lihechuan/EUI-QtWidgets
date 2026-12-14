@@ -36,14 +36,23 @@ QString localPath(const QString &source)
         return url.toLocalFile();
     return source.startsWith("qrc:/") ? ":" + source.mid(4) : source;
 }
-QByteArray dataBytes(const QString &source)
+bool dataBytes(const QUrl &source, QByteArray &bytes)
 {
-    const int separator = source.indexOf(',');
+    const auto encoded = source.toEncoded(QUrl::RemoveFragment);
+    const auto separator = encoded.indexOf(',');
     if (separator < 0)
-        return {};
-    const auto payload = source.mid(separator + 1).toLatin1();
-    return source.left(separator).endsWith(";base64", Qt::CaseInsensitive) ? QByteArray::fromBase64(payload)
-                                                                           : QByteArray::fromPercentEncoding(payload);
+        return false;
+    bytes = QByteArray::fromPercentEncoding(encoded.mid(separator + 1));
+    if (encoded.left(separator).toLower().endsWith(";base64"))
+    {
+        for (char space : QByteArrayLiteral(" \t\n\f\r"))
+            bytes.replace(space, "");
+        const auto decoded = QByteArray::fromBase64Encoding(bytes, QByteArray::AbortOnBase64DecodingErrors);
+        if (!decoded || bytes.size() % 4 == 1)
+            return false;
+        bytes = decoded.decoded;
+    }
+    return true;
 }
 class ImageLoadTask : public QObject, public QRunnable
 {
@@ -77,8 +86,12 @@ void ImageLoadTask::run()
     QImage image;
     if (m_source.isEmpty())
         image.loadFromData(m_data);
-    else if (QUrl(m_source).scheme() == "data")
-        image.loadFromData(dataBytes(m_source));
+    else if (const QUrl url(m_source); url.scheme() == "data")
+    {
+        QByteArray bytes;
+        if (dataBytes(url, bytes))
+            image.loadFromData(bytes);
+    }
     else
         image.load(localPath(m_source));
     emit finished(m_revision, image);
@@ -1356,6 +1369,11 @@ bool EImageViewer::downloadPreview(const QString &destination)
         return true;
     }
     const QUrl targetUrl(target);
+    if (targetUrl.isLocalFile() && (targetUrl.hasQuery() || targetUrl.hasFragment()))
+    {
+        emit downloadFailed(tr("The destination file URL cannot contain a query or fragment."));
+        return false;
+    }
     if (!targetUrl.scheme().isEmpty() && !targetUrl.isLocalFile() && !QDir::isAbsolutePath(target))
         return false;
     target            = localPath(target);
@@ -1386,8 +1404,12 @@ bool EImageViewer::downloadPreview(const QString &destination)
                 });
     }
     else if (url.scheme() == "data")
-        return completeDownload(
-            target, dataBytes(source), source.contains(',') ? QString() : QStringLiteral("invalid-data-url"));
+    {
+        QByteArray bytes;
+        if (!dataBytes(url, bytes))
+            return completeDownload(target, {}, QStringLiteral("invalid-data-url"));
+        return completeDownload(target, bytes, {});
+    }
     else
     {
         QFile file(localPath(source));

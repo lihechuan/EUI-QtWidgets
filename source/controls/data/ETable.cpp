@@ -26,6 +26,7 @@
 
 #include "EData.h"
 #include "../../EIcons.h"
+#include "EItemViewEmpty_p.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
 #include "../feedback/EFeedback.h"
@@ -38,6 +39,15 @@ namespace EUI
 {
 namespace
 {
+bool isTableFile(const QUrl &url)
+{
+    return url.isValid() && url.isLocalFile() && !url.hasQuery() && !url.hasFragment();
+}
+bool supportsTableFormat(const QString &type)
+{
+    static const QStringList formats{"csv", "tsv", "txt", "json", "matrix", "html", "xml"};
+    return formats.contains(type);
+}
 QVariant valueAt(const QVariant &source, const QString &path)
 {
     QVariant result = source;
@@ -94,15 +104,15 @@ QString identity(const QVariant &value)
     stream << value;
     return QString::fromLatin1(bytes.toBase64());
 }
+bool isNumber(const QVariant &value)
+{
+    const int type = value.userType();
+    return type == QMetaType::Int || type == QMetaType::UInt || type == QMetaType::LongLong ||
+           type == QMetaType::ULongLong || type == QMetaType::Float || type == QMetaType::Double;
+}
 bool same(const QVariant &left, const QVariant &right)
 {
-    const auto number = [](const QVariant &value)
-    {
-        const int type = value.userType();
-        return type == QMetaType::Int || type == QMetaType::UInt || type == QMetaType::LongLong ||
-               type == QMetaType::ULongLong || type == QMetaType::Float || type == QMetaType::Double;
-    };
-    return (left.userType() == right.userType() || number(left) && number(right)) && left == right;
+    return (left.userType() == right.userType() || isNumber(left) && isNumber(right)) && left == right;
 }
 bool contains(const QVariantList &values, const QVariant &value)
 {
@@ -110,6 +120,30 @@ bool contains(const QVariantList &values, const QVariant &value)
         if (same(candidate, value))
             return true;
     return false;
+}
+bool validRowKeys(const QVariantList &entries, const QVariantList &existing)
+{
+    QHash<double, QVariantList> numbers;
+    QHash<QString, QVariantList> keys;
+    const auto bucket = [&](const QVariant &key) -> QVariantList &
+    {
+        // JSON and native rows can use different numeric types. Keep exact values for large integer IDs.
+        return isNumber(key) ? numbers[key.toDouble()] : keys[identity(key)];
+    };
+    for (const auto &raw : existing)
+    {
+        const auto key = raw.toMap().value("key");
+        bucket(key).append(key);
+    }
+    for (const auto &raw : entries)
+    {
+        const auto key = raw.toMap().value("key");
+        auto &matches  = bucket(key);
+        if (!key.isValid() || contains(matches, key))
+            return false;
+        matches.append(key);
+    }
+    return true;
 }
 int compare(const QVariant &left, const QVariant &right)
 {
@@ -119,13 +153,7 @@ int compare(const QVariant &left, const QVariant &right)
         !right.isValid() || right.isNull() || right.userType() == QMetaType::Double && std::isnan(right.toDouble());
     if (lm || rm)
         return lm == rm ? 0 : lm ? 1 : -1;
-    const auto number = [](const QVariant &value)
-    {
-        const int type = value.userType();
-        return type == QMetaType::Int || type == QMetaType::UInt || type == QMetaType::LongLong ||
-               type == QMetaType::ULongLong || type == QMetaType::Float || type == QMetaType::Double;
-    };
-    const bool ln = number(left), rn = number(right);
+    const bool ln = isNumber(left), rn = isNumber(right);
     if (ln && rn)
         return left.toDouble() < right.toDouble() ? -1 : left.toDouble() > right.toDouble() ? 1 : 0;
     if (ln || rn)
@@ -196,7 +224,11 @@ public:
     int depth     = 1;
     QVariantList columns;
     QVariantList groups;
-    explicit TableHeader(QWidget *parent) : QHeaderView(Qt::Horizontal, parent) { setSectionsClickable(true); }
+    explicit TableHeader(QWidget *parent) : QHeaderView(Qt::Horizontal, parent)
+    {
+        setSectionsClickable(true);
+        viewport()->setAutoFillBackground(false);
+    }
     QSize sizeHint() const override
     {
         auto hint = QHeaderView::sizeHint();
@@ -264,6 +296,14 @@ protected:
     {
         QHeaderView::paintEvent(event);
         QPainter painter(viewport());
+        if (!count())
+        {
+            const auto tokens = EControlStyle::tokens();
+            const auto area   = viewport()->rect();
+            EControlStyle::drawSurface(painter, area, 7, tokens.surfaceHover);
+            painter.fillRect(0, area.height() / 2, area.width(), area.height() - area.height() / 2, tokens.surfaceHover);
+            painter.fillRect(0, area.height() - 1, area.width(), 1, tokens.border);
+        }
         for (const auto &raw : groups)
         {
             const auto group = raw.toMap();
@@ -378,6 +418,7 @@ ETable::ETable(QWidget *parent)
     : QTableWidget(parent), m_toolbar(new QWidget(this)), m_pager(new EPagination(this)),
       m_frozenLeft(new QTableView(this)), m_frozenRight(new QTableView(this))
 {
+    setStyleSheet("EUI--ETable {border:1px solid transparent;border-radius:8px;background:transparent;}");
     setAlternatingRowColors(false);
     setSelectionBehavior(QAbstractItemView::SelectRows);
     setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -386,6 +427,7 @@ ETable::ETable(QWidget *parent)
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     setHorizontalHeader(new TableHeader(this));
+    horizontalHeader()->setFixedHeight(m_headerHeight);
     horizontalHeader()->setStretchLastSection(true);
     verticalHeader()->hide();
     setItemDelegate(new TableDelegate(this));
@@ -707,6 +749,15 @@ int ETable::page() const
 int ETable::pageSize() const
 {
     return m_pageSize;
+}
+QSize ETable::sizeHint() const
+{
+    const int footers = m_showFooter || m_showSummary ? qMax(0, rowCount() - int(m_display.size())) : 0;
+    const qint64 body = qMax<qint64>(120, qint64(qMin(6, rowCount() - footers)) * m_rowHeight);
+    const int header  = horizontalHeader()->isHidden() ? 0 : horizontalHeader()->sizeHint().height();
+    const int toolbar = m_showToolbar || m_showSettings ? 42 : 0;
+    const qint64 height = toolbar + qint64(header) + body + qint64(footers) * m_rowHeight + (m_pagination ? 44 : 0) + 2;
+    return QSize(560, int(qMin<qint64>(QWIDGETSIZE_MAX, height)));
 }
 int ETable::total() const
 {
@@ -1260,6 +1311,7 @@ void ETable::render()
     horizontalScrollBar()->setValue(left);
     if (m_largeMode)
         materialize();
+    updateGeometry();
 }
 void ETable::populateCell(int row, int column)
 {
@@ -1949,6 +2001,9 @@ bool ETable::insertRows(const QVariantList &rows, int position)
     for (const auto &row : rows)
         if (row.userType() != QMetaType::QVariantMap)
             return false;
+    if (!m_rowKey.isEmpty() &&
+        !validRowKeys(flatRows(rows, m_treeProps.value("children", "children").toString(), m_rowKey), m_allRows))
+        return false;
     auto next = m_rows;
     for (int index = 0; index < rows.size(); ++index)
         next.insert(position + index, rows[index]);
@@ -1977,6 +2032,7 @@ bool ETable::removeRows(const QVariantList &keys)
                           return left[index].toInt() > right[index].toInt();
                   return left.size() > right.size();
               });
+    paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
     auto next        = m_rows;
     const auto field = m_treeProps.value("children", "children").toString();
     for (const auto &path : paths)
@@ -2596,6 +2652,7 @@ void ETable::setShowHeader(bool visible)
 {
     horizontalHeader()->setVisible(visible);
     arrange();
+    updateGeometry();
 }
 void ETable::setShowSummary(bool visible)
 {
@@ -2928,18 +2985,16 @@ void ETable::paintEvent(QPaintEvent *event)
 {
     materialize();
     QTableWidget::paintEvent(event);
-    if (m_loading || m_display.isEmpty())
+    const bool empty = !m_loading && m_display.isEmpty() && (rowCount() == 0 || m_showFooter || m_showSummary);
+    updateItemViewEmpty(m_emptyView, viewport(), empty, empty ? emptyText() : QString());
+    if (m_loading)
     {
         QPainter painter(viewport());
-        if (m_loading)
-        {
-            auto fill = ETheme::instance()->surface();
-            fill.setAlpha(220);
-            painter.fillRect(viewport()->rect(), fill);
-        }
+        auto fill = ETheme::instance()->surface();
+        fill.setAlpha(220);
+        painter.fillRect(viewport()->rect(), fill);
         painter.setPen(ETheme::instance()->text());
-        painter.drawText(
-            viewport()->rect(), Qt::AlignCenter, m_loading ? EConfigProvider::textFor(this, "Loading3") : emptyText());
+        painter.drawText(viewport()->rect(), Qt::AlignCenter, EConfigProvider::textFor(this, "Loading3"));
     }
 }
 void ETable::mouseMoveEvent(QMouseEvent *event)
@@ -3413,7 +3468,7 @@ QVariantList ETable::chartData(const QString &labelField, const QString &valueFi
 QString ETable::exportText(const QVariantMap &options) const
 {
     const auto type = options.value("type", "csv").toString();
-    if (!QStringList{"csv", "tsv", "txt", "json", "matrix", "html", "xml"}.contains(type))
+    if (!supportsTableFormat(type))
         return {};
     QVariantList columns = EPickerFormats::list(options.value("columns", m_visibleColumns));
     QVariantList outputColumns;
@@ -3530,7 +3585,7 @@ bool ETable::importText(const QString &text, const QVariantMap &options)
     QVariantList records;
     try
     {
-        if (!QStringList{"csv", "tsv", "txt", "json", "matrix", "html", "xml"}.contains(type))
+        if (!supportsTableFormat(type))
             throw std::runtime_error("Unsupported import format");
         if (type == "json")
         {
@@ -3626,15 +3681,10 @@ bool ETable::importText(const QString &text, const QVariantMap &options)
                 throw std::runtime_error("Expected row objects");
         if (!m_rowKey.isEmpty())
         {
-            QSet<QString> keys;
-            for (const auto &raw : flatRows(records, m_treeProps.value("children", "children").toString(), m_rowKey))
-            {
-                const auto key = raw.toMap().value("key");
-                const auto id  = identity(key);
-                if (!key.isValid() || keys.contains(id))
-                    throw std::runtime_error("Missing or duplicate row key");
-                keys.insert(id);
-            }
+            const auto entries = flatRows(records, m_treeProps.value("children", "children").toString(), m_rowKey);
+            const bool append  = options.value("mode").toString() == "append";
+            if (!validRowKeys(entries, append ? m_allRows : QVariantList{}))
+                throw std::runtime_error("Missing or duplicate row key");
         }
     }
     catch (const std::exception &error)
@@ -3675,7 +3725,7 @@ bool ETable::importText(const QString &text, const QVariantMap &options)
 }
 bool ETable::exportData(const QUrl &url, const QVariantMap &options) const
 {
-    if (!url.isLocalFile())
+    if (!isTableFile(url) || !supportsTableFormat(options.value("type", "csv").toString()))
         return false;
     QSaveFile file(url.toLocalFile());
     if (!file.open(QIODevice::WriteOnly))
@@ -3687,7 +3737,7 @@ bool ETable::exportData(const QUrl &url, const QVariantMap &options) const
 }
 bool ETable::importData(const QUrl &url, const QVariantMap &options)
 {
-    if (!url.isLocalFile())
+    if (!isTableFile(url))
         return false;
     QFile file(url.toLocalFile());
     if (!file.open(QIODevice::ReadOnly))
@@ -3700,7 +3750,7 @@ bool ETable::printData(const QUrl &url, const QVariantMap &options) const
     settings["type"] = "html";
     QTextDocument document;
     document.setHtml(exportText(settings));
-    if (url.isLocalFile())
+    if (isTableFile(url))
     {
         QSaveFile output(url.toLocalFile());
         if (!output.open(QIODevice::WriteOnly))
@@ -3833,6 +3883,15 @@ void ETable::hideCellTooltip()
 }
 bool ETable::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == this && event->type() == QEvent::Paint)
+    {
+        QPainter painter(this);
+        const auto tokens = EControlStyle::tokens();
+        const auto mode = horizontalHeader()->property("euiBorderMode").toString();
+        const bool border = frameShape() != QFrame::NoFrame && mode != "none" && mode != "inner";
+        EControlStyle::drawSurface(painter, rect(), 8, tokens.surface, border ? tokens.border : QColor());
+        return true;
+    }
     if (watched == this && event->type() == QEvent::KeyPress && isEnabled() && m_keyboard && m_editing.isEmpty())
     {
         auto *key = static_cast<QKeyEvent *>(event);

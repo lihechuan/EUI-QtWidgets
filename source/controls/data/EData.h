@@ -377,6 +377,7 @@ public:
     void setEditable(bool editable);
     void setHistoryLimit(int count);
     void setMultiSort(bool enabled);
+    QSize sizeHint() const override;
     QVariantList displayRows() const;
     QVariantMap getRecordset() const;
     void setHeaderHeight(int height);
@@ -639,6 +640,7 @@ private:
     QVariantMap m_proxyConfig;
     bool m_rebuilding = false;
     QList<QVariantMap> m_redo;
+    QPointer<EEmpty> m_emptyView;
     bool m_showFooter = false;
     QList<QVariantMap> m_undo;
     bool m_validating = false;
