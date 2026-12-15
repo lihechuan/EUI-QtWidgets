@@ -84,7 +84,17 @@ int EControlStyle::indicatorSize(int size)
 {
     return size == 0 ? 12 : size == 2 ? 16 : 14;
 }
+qreal EControlStyle::anchorCenter(qreal extent)
+{
+    // Qt Quick keeps the fractional part when aligning an odd-sized item to its center.
+    return (extent + int(extent) % 2) / 2;
+}
 QSize EControlStyle::textSize(const QString &text, const QFont &font)
+{
+    const auto size = textSizeF(text, font);
+    return QSize(qCeil(size.width()), qCeil(size.height()));
+}
+QSizeF EControlStyle::textSizeF(const QString &text, const QFont &font)
 {
     QTextLayout layout(text, font);
     QTextOption option;
@@ -92,9 +102,10 @@ QSize EControlStyle::textSize(const QString &text, const QFont &font)
     layout.setTextOption(option);
     layout.beginLayout();
     auto line = layout.createLine();
-    line.setLineWidth(1e9);
+    if (line.isValid())
+        line.setLineWidth(1e9);
     layout.endLayout();
-    return QSize(line.isValid() ? qCeil(line.naturalTextWidth()) : 0, QFontMetrics(font).height());
+    return QSizeF(line.isValid() ? line.naturalTextWidth() : 0, QFontMetrics(font).height());
 }
 void EControlStyle::drawText(QPainter &painter, const QRectF &rect, int alignment, const QString &text)
 {
@@ -109,8 +120,11 @@ void EControlStyle::drawText(QPainter &painter, const QRectF &rect, int alignmen
     layout.endLayout();
     if (!line.isValid())
         return;
-    const qreal x = alignment & Qt::AlignRight     ? rect.right() - qCeil(line.naturalTextWidth())
-                    : alignment & Qt::AlignHCenter ? rect.x() + (rect.width() - qCeil(line.naturalTextWidth())) / 2
+    // An icon can overhang its advance. Center the glyph on its advance, independent of font hinting.
+    const qreal width = painter.font().family() == QStringLiteral("EIcons") ? line.horizontalAdvance()
+                                                                           : qCeil(line.naturalTextWidth());
+    const qreal x = alignment & Qt::AlignRight     ? rect.right() - width
+                    : alignment & Qt::AlignHCenter ? rect.x() + (rect.width() - width) / 2
                                                    : rect.x();
     const qreal y = alignment & Qt::AlignBottom    ? rect.bottom() - qCeil(line.height())
                     : alignment & Qt::AlignVCenter ? rect.y() + (rect.height() - qCeil(line.height())) / 2
@@ -503,11 +517,21 @@ void EControlStyle::drawTextOverflow(QPainter &painter, const EText *text, QWidg
 
 void EControlStyle::drawCenteredText(QPainter &painter, const QRectF &rect, const QString &text)
 {
-    const auto size = textSize(text, painter.font());
-    // Qt Quick centers anchors after rounding each item's half size independently.
-    const QPointF origin(rect.x() + qRound(rect.width() / 2.) - qRound(size.width() / 2.),
-                         rect.y() + qRound(rect.height() / 2.) - qRound(size.height() / 2.));
+    const auto size = textSizeF(text, painter.font());
+    const QPointF origin(rect.x() + anchorCenter(rect.width()) - anchorCenter(size.width()),
+                         rect.y() + anchorCenter(rect.height()) - anchorCenter(size.height()));
     drawText(painter, QRectF(origin, size), Qt::AlignLeft | Qt::AlignTop, text);
+}
+void EControlStyle::centerLabel(EText *label, const QSize &hint)
+{
+    if (!label || !label->parentWidget())
+        return;
+    const auto area  = label->parentWidget()->size();
+    const auto width = textSizeF(label->text(), label->font()).width();
+    const int x      = qRound(area.width() / 2.) - qRound(hint.width() / 2.);
+    const int y      = qRound(area.height() / 2.) - qRound(hint.height() / 2.);
+    label->setProperty("euiTextOffsetX", anchorCenter(qCeil(width)) - anchorCenter(width));
+    label->setGeometry(QRect(QPoint(x, y), hint));
 }
 QColor EControlStyle::seed(int style)
 {

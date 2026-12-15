@@ -879,15 +879,12 @@ EWizard::EWizard(QWidget *parent)
     m_stack->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     addWidget(m_steps);
     addWidget(m_stack, 1);
-    auto *row = new EContainer(this);
-    row->setOrientation(Qt::Horizontal);
-    row->contentLayout()->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(8);
+    auto *row = EControlStyle::buttonRow(nullptr, 8);
     row->addWidget(m_cancel);
-    row->contentLayout()->addStretch(1);
+    row->addStretch(1);
     row->addWidget(m_previous);
     row->addWidget(m_next);
-    addWidget(row);
+    contentLayout()->addLayout(row);
     connect(m_cancel, &EButton::clicked, this, &EWizard::cancel);
     connect(m_previous, &EButton::clicked, this, &EWizard::previous);
     connect(m_next, &EButton::clicked, this, &EWizard::next);
@@ -900,7 +897,7 @@ bool EWizard::busy() const
 }
 QSize EWizard::sizeHint() const
 {
-    auto *page = currentPage();
+    auto *page           = currentPage();
     const int pageHeight = qMax(160, page ? page->sizeHint().height() : 0);
     return QSize(560, m_steps->sizeHint().height() + pageHeight + m_next->sizeHint().height() + 64);
 }

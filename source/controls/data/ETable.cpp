@@ -301,7 +301,8 @@ protected:
             const auto tokens = EControlStyle::tokens();
             const auto area   = viewport()->rect();
             EControlStyle::drawSurface(painter, area, 7, tokens.surfaceHover);
-            painter.fillRect(0, area.height() / 2, area.width(), area.height() - area.height() / 2, tokens.surfaceHover);
+            painter.fillRect(
+                0, area.height() / 2, area.width(), area.height() - area.height() / 2, tokens.surfaceHover);
             painter.fillRect(0, area.height() - 1, area.width(), 1, tokens.border);
         }
         for (const auto &raw : groups)
@@ -752,10 +753,10 @@ int ETable::pageSize() const
 }
 QSize ETable::sizeHint() const
 {
-    const int footers = m_showFooter || m_showSummary ? qMax(0, rowCount() - int(m_display.size())) : 0;
-    const qint64 body = qMax<qint64>(120, qint64(qMin(6, rowCount() - footers)) * m_rowHeight);
-    const int header  = horizontalHeader()->isHidden() ? 0 : horizontalHeader()->sizeHint().height();
-    const int toolbar = m_showToolbar || m_showSettings ? 42 : 0;
+    const int footers   = m_showFooter || m_showSummary ? qMax(0, rowCount() - int(m_display.size())) : 0;
+    const qint64 body   = qMax<qint64>(120, qint64(qMin(6, rowCount() - footers)) * m_rowHeight);
+    const int header    = horizontalHeader()->isHidden() ? 0 : horizontalHeader()->sizeHint().height();
+    const int toolbar   = m_showToolbar || m_showSettings ? 42 : 0;
     const qint64 height = toolbar + qint64(header) + body + qint64(footers) * m_rowHeight + (m_pagination ? 44 : 0) + 2;
     return QSize(560, int(qMin<qint64>(QWIDGETSIZE_MAX, height)));
 }
@@ -3887,7 +3888,7 @@ bool ETable::eventFilter(QObject *watched, QEvent *event)
     {
         QPainter painter(this);
         const auto tokens = EControlStyle::tokens();
-        const auto mode = horizontalHeader()->property("euiBorderMode").toString();
+        const auto mode   = horizontalHeader()->property("euiBorderMode").toString();
         const bool border = frameShape() != QFrame::NoFrame && mode != "none" && mode != "inner";
         EControlStyle::drawSurface(painter, rect(), 8, tokens.surface, border ? tokens.border : QColor());
         return true;

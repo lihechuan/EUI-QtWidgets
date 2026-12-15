@@ -9,6 +9,7 @@
 #include "../../EIcons.h"
 #include "EFormControls.h"
 #include "../../style/ETheme.h"
+#include "../effects/EEffects.h"
 #include "../../style/EControlStyle.h"
 
 namespace EUI
@@ -21,7 +22,8 @@ ETextEditor::ETextEditor(QWidget *parent)
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(16);
     m_toolbar->setSize(4);
-    m_toolbar->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_toolbar->setWrap(true);
+    m_toolbar->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_toolbar);
     layout->addWidget(m_editor, 1);
     m_editor->setFrameStyle(QFrame::NoFrame);
@@ -68,6 +70,7 @@ ETextEditor::ETextEditor(QWidget *parent)
     {
         auto *button = new ETextButton(this);
         button->setFixedSize(32, 32);
+        button->setIconSize(18);
         button->setIconSource(icons[index]);
         button->setCheckable(index < 4);
         button->setObjectName("textEditorFormat_" + operations.at(index));
@@ -87,9 +90,14 @@ ETextEditor::ETextEditor(QWidget *parent)
         m_actions.append(button);
         m_toolbar->addWidget(button);
     }
+    auto *separator = new EDivider(m_toolbar);
+    separator->setVertical(true);
+    separator->setVerticalHeight(20);
+    m_toolbar->addWidget(separator);
     for (auto *button : {m_undo, m_redo})
     {
         button->setFixedSize(32, 32);
+        button->setIconSize(18);
         button->setFocusPolicy(Qt::NoFocus);
         m_toolbar->addWidget(button);
     }
@@ -348,9 +356,9 @@ void ETextEditor::paintEvent(QPaintEvent *)
     EControlStyle::drawSurface(painter, rect(), 6, tokens.surface, tokens.border);
     if (m_showToolbar)
     {
-        painter.fillRect(QRect(1, 1, width() - 2, m_toolbar->geometry().bottom() + 8), tokens.surfaceHover);
-        painter.setPen(tokens.border);
-        painter.drawLine(1, m_toolbar->geometry().bottom() + 8, width() - 2, m_toolbar->geometry().bottom() + 8);
+        EControlStyle::drawSurface(
+            painter, QRectF(1, 1, width() - 2, m_toolbar->height() + 16), 5, tokens.surfaceHover);
+        painter.fillRect(QRect(1, m_toolbar->geometry().bottom() + 9, width() - 2, 1), tokens.border);
     }
 }
 }

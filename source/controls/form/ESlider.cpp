@@ -636,7 +636,7 @@ void ESlider::paintEvent(QPaintEvent *)
     drawHandle(painter, numberValue(), m_handleScale);
 }
 
-ERangeSlider::ERangeSlider(QWidget *parent) : ESlider(parent)
+ERangeSlider::ERangeSlider(QWidget *parent) : ESlider(parent), m_lower(numberMinimum()), m_upper(numberMaximum())
 {
     connect(this, &ESlider::settingsChanged, this, [this] { setNumberValues(m_lower, m_upper); });
 }

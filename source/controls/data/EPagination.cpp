@@ -248,7 +248,9 @@ QSize EPagination::sizeHint() const
 bool EPagination::event(QEvent *event)
 {
     const bool result = QWidget::event(event);
-    if ((event->type() == QEvent::LocaleChange || event->type() == QEvent::Show) && m_row)
+    if ((event->type() == QEvent::LocaleChange || event->type() == QEvent::FontChange ||
+         event->type() == QEvent::Show) &&
+        m_row)
         refresh();
     return result;
 }
@@ -283,6 +285,7 @@ void EPagination::refresh()
     if (m_custom)
         m_custom->hide();
     qobject_cast<EText *>(m_totalLabel)->setColor(ETheme::instance()->text());
+    m_totalLabel->setFont(font());
     m_totalLabel->setText(EConfigProvider::textFor(this, "Total1Items").arg(m_total));
     auto *sizes = qobject_cast<ESelect *>(m_sizes);
     sizes->setSize(m_size);

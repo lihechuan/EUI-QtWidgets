@@ -1182,6 +1182,13 @@ void ESelect::updateEditor()
         lineEdit()->setGeometry(padding - 2 + prefix, 0, qMax(0, width() - 2 * padding - 28 - prefix), height());
     }
 }
+QRectF ESelect::indicatorRect() const
+{
+    const bool input = qobject_cast<const ECascader *>(this);
+    const int extent = input ? (m_size == ESize::Small ? 12 : 14) : 16;
+    const int inset  = EControlStyle::padding(int(m_size)) + (m_prefixIcon > 0 ? 22 : 0);
+    return QRectF(width() - inset - extent, (height() - extent) / 2., extent, extent);
+}
 void ESelect::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -1200,28 +1207,28 @@ void ESelect::paintEvent(QPaintEvent *)
         EControlStyle::drawIcon(painter,
                                 QRectF(padding, (height() - 16) / 2., 16, 16),
                                 m_prefixIcon,
-                                isEnabled() ? tokens.textSecondary : tokens.textDisabled,
+                                ETheme::instance()->dark() ? tokens.onDark : QColor("#141414"),
                                 16);
     if (!isEditable() && (!m_multiple || selectedValues().isEmpty()))
     {
         painter.setFont(EControlStyle::font(int(m_size)));
         painter.setPen(!isEnabled() ? tokens.textDisabled : empty() ? tokens.textSecondary : tokens.textRegular);
         const QString label = empty() ? placeholderText() : labelFor(value());
-        const int available = qMax(0, width() - padding * 2 - 28 - prefix);
+        const int textInset = qobject_cast<const ETimeSelect *>(this) ? 4 : 0;
+        const int available = qMax(0, width() - padding * 2 - 28 - prefix - textInset);
         const int top       = qMax(0, property("euiLabelPadding").toInt());
         EControlStyle::drawText(painter,
-                                QRect(padding + prefix, top, available, height() - top),
+                                QRect(padding + prefix + textInset, top, available, height() - top),
                                 Qt::AlignVCenter | Qt::AlignLeft,
                                 painter.fontMetrics().elidedText(label, Qt::ElideRight, available));
     }
-    const bool clear = isEnabled() && m_clearable && !empty() && underMouse();
-    EControlStyle::drawIcon(painter,
-                            QRectF(width() - padding - 16, (height() - 16) / 2., 16, 16),
-                            int(clear         ? EIcons::IconType::CIRCLE_XMARK
-                                : m_popupOpen ? EIcons::IconType::CHEVRON_UP
-                                              : EIcons::IconType::CHEVRON_DOWN),
-                            isEnabled() ? tokens.textSecondary : tokens.textDisabled,
-                            14);
+    const bool input = qobject_cast<const ECascader *>(this);
+    const bool clear = isEnabled() && m_clearable && !empty() && (input || underMouse());
+    const QRectF indicator = indicatorRect();
+    const auto arrow       = m_popupOpen && !input ? EIcons::IconType::CHEVRON_UP : EIcons::IconType::CHEVRON_DOWN;
+    const auto icon        = clear ? EIcons::IconType::CIRCLE_XMARK : arrow;
+    const auto color       = !isEnabled() ? tokens.textDisabled : input ? tokens.textRegular : tokens.textSecondary;
+    EControlStyle::drawIcon(painter, indicator, int(icon), color, input ? int(indicator.width()) : 14);
 }
 void ESelect::resizeEvent(QResizeEvent *event)
 {
@@ -1290,7 +1297,7 @@ void ESelect::hidePopup()
 void ESelect::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton && m_clearable && !empty() && isEnabled() &&
-        event->pos().x() >= width() - EControlStyle::padding(int(m_size)) - 16)
+        indicatorRect().contains(event->pos()))
     {
         clearValue();
         return;

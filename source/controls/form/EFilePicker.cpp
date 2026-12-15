@@ -57,6 +57,7 @@ EFilePicker::EFilePicker(QWidget *parent) : EInput(parent)
     browse->setIconSource(int(EIcons::IconType::ELLIPSIS));
     browse->setMinHeight(0);
     browse->setFixedWidth(34);
+    browse->setProperty("euiButtonBackground", QColor(Qt::transparent));
     browse->setAccessibleName(EConfigProvider::textFor(this, "PickerBrowse"));
     setAppendWidget(browse);
     connect(browse, &EButton::clicked, this, &EFilePicker::browse);

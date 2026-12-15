@@ -100,8 +100,8 @@ QString EUpload::lastError() const
 QSize EUpload::sizeHint() const
 {
     constexpr int naturalWidth = 360;
-    const int height = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(naturalWidth)
-                                                     : layout()->sizeHint().height();
+    const int height =
+        layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(naturalWidth) : layout()->sizeHint().height();
     return QSize(naturalWidth, height);
 }
 QStringList EUpload::files() const

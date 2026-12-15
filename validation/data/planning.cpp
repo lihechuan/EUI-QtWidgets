@@ -1,4 +1,5 @@
 #include <QTest>
+#include <QLocale>
 #include <QSignalSpy>
 #include <QApplication>
 
@@ -13,6 +14,7 @@ int main(int argc, char **argv)
     const QDate chosen(2024, 2, 14);
     EUI::EScheduler calendar;
     calendar.setAttribute(Qt::WA_DontShowOnScreen);
+    calendar.setLocale(QLocale(QLocale::English));
     calendar.setDate(chosen);
     calendar.resize(calendar.sizeHint());
     calendar.show();
@@ -37,10 +39,16 @@ int main(int argc, char **argv)
     for (const auto &activation : selected)
         if (activation.at(0).toDate() != chosen)
             qFatal("Pointer and keyboard must select the same day");
-    auto *week = calendar.findChild<EUI::ETextButton *>("schedulerView-week");
+    auto *day   = calendar.findChild<EUI::ETextButton *>("schedulerView-day");
+    auto *week  = calendar.findChild<EUI::ETextButton *>("schedulerView-week");
     auto *month = calendar.findChild<EUI::ETextButton *>("schedulerView-month");
-    if (!week || !month || week->isChecked() || !month->isChecked())
+    if (!day || !week || !month || week->isChecked() || !month->isChecked())
         qFatal("The initial view must be indicated in the toolbar");
+    calendar.resize(338, 460);
+    QApplication::processEvents();
+    if (day->y() != week->y() || week->y() != month->y() || day->geometry().intersects(week->geometry()) ||
+        week->geometry().intersects(month->geometry()))
+        qFatal("Narrow toolbars must keep the three view buttons on one line without overlap");
     QTest::mouseClick(week, Qt::LeftButton);
     if (!week->isChecked() || month->isChecked())
         qFatal("Switching views must move the selection to the clicked button");

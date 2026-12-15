@@ -23,6 +23,7 @@
 
 #include "EData.h"
 #include "../../EIcons.h"
+#include "EItemViewEmpty_p.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
 #include "../../style/EControlStyle.h"
@@ -178,9 +179,14 @@ void ETag::setStyleType(EStyle style)
 }
 QSize ETag::sizeHint() const
 {
+    const auto size = implicitSize();
+    return QSize(qCeil(size.width()), int(size.height()));
+}
+QSizeF ETag::implicitSize() const
+{
     const int height    = m_size == ESize::Small ? 20 : m_size == ESize::Large ? 32 : 24;
     const auto textFont = EControlStyle::font(int(m_size));
-    int width           = 0;
+    qreal width         = 0;
     if (textFormat() == Qt::RichText || textFormat() == Qt::AutoText && Qt::mightBeRichText(text()))
     {
         QTextDocument document;
@@ -188,13 +194,13 @@ QSize ETag::sizeHint() const
         document.setDefaultFont(textFont);
         document.setUseDesignMetrics(true);
         document.setHtml(text());
-        width = qCeil(document.idealWidth());
+        width = document.idealWidth();
     }
     else
         for (const auto &line : text().split('\n'))
-            width = qMax(width, EControlStyle::textSize(line, textFont).width());
-    return QSize(width + 16 + (m_closable ? 20 : 0) + (!m_avatarSource.isEmpty() || m_iconSource > 0 ? height : 0),
-                 height);
+            width = qMax(width, EControlStyle::textSizeF(line, textFont).width());
+    return QSizeF(width + 16 + (m_closable ? 20 : 0) + (!m_avatarSource.isEmpty() || m_iconSource > 0 ? height : 0),
+                  height);
 }
 void ETag::paintEvent(QPaintEvent *)
 {
@@ -272,6 +278,7 @@ EBadge::EBadge(QWidget *parent) : QWidget(parent), m_indicator(new QWidget(paren
 {
     m_badgeHost    = new QWidget(m_indicator);
     m_badgeOpacity = new QGraphicsOpacityEffect(m_badgeHost);
+    m_badgeOpacity->setOpacity(.5);
     m_badgeHost->setGraphicsEffect(m_badgeOpacity);
     m_badgeHost->installEventFilter(this);
     m_badgeHost->hide();
@@ -419,7 +426,7 @@ void EBadge::refreshIndicator()
                              origin.y() + qFloor(y) + bounds.y(),
                              bounds.width() + qCeil(x - qFloor(x)),
                              bounds.height() + qCeil(y - qFloor(y)));
-    m_badgeOpacity->setOpacity(isEnabled() ? 1 : .5);
+    m_badgeOpacity->setEnabled(!isEnabled());
     m_badgeHost->setVisible(m_badgeWidget);
     if (m_badgeWidget)
     {
@@ -786,6 +793,30 @@ bool replaceStatusWidget(
         owner->updateGeometry();
     return owner && replacement && slot == replacement;
 }
+int statusItemHeight(QLayoutItem *item, int width)
+{
+    if (item->isEmpty())
+        return 0;
+    if (auto *text = qobject_cast<EText *>(item->widget()); text && text->wordWrap())
+        return text->heightForWidth(width);
+    return item->hasHeightForWidth() ? item->heightForWidth(width) : item->sizeHint().height();
+}
+QSize statusColumnHint(QVBoxLayout *column, int width)
+{
+    const auto margins  = column->contentsMargins();
+    const int available = qMax(0, width - margins.left() - margins.right());
+    int height          = 0;
+    for (int index = 0; index < column->count(); ++index)
+    {
+        auto *item = column->itemAt(index);
+        if (item->spacerItem())
+            continue;
+        const int itemHeight = statusItemHeight(item, available);
+        if (itemHeight > 0)
+            height += (height ? 16 : 0) + itemHeight;
+    }
+    return QSize(width, margins.top() + height + margins.bottom());
+}
 void arrangeStatusColumn(QVBoxLayout *column, QWidget *centered)
 {
     const int available =
@@ -804,9 +835,7 @@ void arrangeStatusColumn(QVBoxLayout *column, QWidget *centered)
         if (auto *text = qobject_cast<EText *>(item->widget()); text && text->wordWrap())
             text->setFixedHeight(text->heightForWidth(available));
         // Qt Quick Column omits zero-height items when applying spacing.
-        const int height = item->isEmpty()             ? 0
-                           : item->hasHeightForWidth() ? item->heightForWidth(available)
-                                                       : item->sizeHint().height();
+        const int height = statusItemHeight(item, available);
         if (gap)
         {
             const int spacing = previous && height > 0 ? 16 : 0;
@@ -867,9 +896,32 @@ QString EEmpty::description() const
 {
     return m_descriptionText;
 }
+void updateItemViewEmpty(QPointer<EEmpty> &empty, QWidget *viewport, bool visible, const QString &description)
+{
+    if (!visible)
+    {
+        if (empty)
+            empty->hide();
+        return;
+    }
+    if (!empty || empty->parentWidget() != viewport)
+    {
+        empty = new EEmpty(viewport);
+        empty->setAttribute(Qt::WA_TransparentForMouseEvents);
+        empty->setImageSize(40);
+    }
+    if (empty->description() != description)
+        empty->setDescription(description);
+    const QSize size = empty->sizeHint();
+    empty->setGeometry(qRound(viewport->width() / 2.0) - qRound(size.width() / 2.0),
+                       qRound(viewport->height() / 2.0) - qRound(size.height() / 2.0),
+                       size.width(),
+                       size.height());
+    empty->show();
+}
 QSize EEmpty::sizeHint() const
 {
-    return QSize(240, m_column->hasHeightForWidth() ? m_column->heightForWidth(240) : m_column->sizeHint().height());
+    return statusColumnHint(m_column, 240);
 }
 void EEmpty::setText(const QString &text)
 {
@@ -984,7 +1036,7 @@ EResult::EResult(QWidget *parent)
 }
 QSize EResult::sizeHint() const
 {
-    return QSize(360, m_column->hasHeightForWidth() ? m_column->heightForWidth(360) : m_column->sizeHint().height());
+    return statusColumnHint(m_column, 360);
 }
 void EResult::setTitle(const QString &title)
 {
@@ -2235,6 +2287,7 @@ private:
 ECollapseHeading::ECollapseHeading(const QVariantMap &entry, QWidget *parent)
     : ETextButton(parent), m_label(new EText(this)), m_entry(entry)
 {
+    setProperty("euiCustomButtonPainting", true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setText(collapseTruthy(entry.value("title")) ? entry.value("title").toString() : entry.value("name").toString());
     setEnabled(!collapseTruthy(entry.value("disabled")));

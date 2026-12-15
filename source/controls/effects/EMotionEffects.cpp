@@ -92,7 +92,7 @@ void ShadowEffect::draw(QPainter *painter)
                                   shadow->color(),
                                   shadow->target()->devicePixelRatioF());
     };
-    auto *button = floatButton();
+    auto *button            = floatButton();
     const auto buttonShadow = button ? button->m_shadow : QPointer<EShadow>();
     for (const auto &shadow : m_shadows)
         if (shadow && shadow->target() && shadow != buttonShadow)
@@ -100,24 +100,26 @@ void ShadowEffect::draw(QPainter *painter)
     if (button)
     {
         // The built-in shadow sits between the button surface and its unclipped label.
-        button->paintWithChildren(*painter, [&]
-        {
-            painter->save();
-            const auto *icon = button->loading() ? button->loadingContent() : button->iconContent();
-            if (icon && !icon->isHidden() && !icon->graphicsEffect() &&
-                (icon->testAttribute(Qt::WA_OpaquePaintEvent) ||
-                 icon->autoFillBackground() && icon->palette().brush(icon->backgroundRole()).isOpaque()))
+        button->paintWithChildren(
+            *painter,
+            [&]
             {
-                // The software scene graph clips the shadow behind opaque content before sampling its texture.
-                const int elevation = buttonShadow->elevation();
-                const auto bounds = button->rect().adjusted(-elevation, -elevation, elevation, elevation);
-                const auto mask = icon->mask();
-                const auto opaque = mask.isEmpty() ? QRegion(icon->geometry()) : mask.translated(icon->pos());
-                painter->setClipRegion(QRegion(bounds).subtracted(opaque), Qt::IntersectClip);
-            }
-            paintShadow(buttonShadow);
-            painter->restore();
-        });
+                painter->save();
+                const auto *icon = button->loading() ? button->loadingContent() : button->iconContent();
+                if (icon && !icon->isHidden() && !icon->graphicsEffect() &&
+                    (icon->testAttribute(Qt::WA_OpaquePaintEvent) ||
+                     icon->autoFillBackground() && icon->palette().brush(icon->backgroundRole()).isOpaque()))
+                {
+                    // The software scene graph clips the shadow behind opaque content before sampling its texture.
+                    const int elevation = buttonShadow->elevation();
+                    const auto bounds   = button->rect().adjusted(-elevation, -elevation, elevation, elevation);
+                    const auto mask     = icon->mask();
+                    const auto opaque   = mask.isEmpty() ? QRegion(icon->geometry()) : mask.translated(icon->pos());
+                    painter->setClipRegion(QRegion(bounds).subtracted(opaque), Qt::IntersectClip);
+                }
+                paintShadow(buttonShadow);
+                painter->restore();
+            });
         return;
     }
     bool nested  = false;

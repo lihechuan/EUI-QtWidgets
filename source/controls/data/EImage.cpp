@@ -38,7 +38,7 @@ QString localPath(const QString &source)
 }
 bool dataBytes(const QUrl &source, QByteArray &bytes)
 {
-    const auto encoded = source.toEncoded(QUrl::RemoveFragment);
+    const auto encoded   = source.toEncoded(QUrl::RemoveFragment);
     const auto separator = encoded.indexOf(',');
     if (separator < 0)
         return false;
@@ -285,11 +285,7 @@ void EImage::syncStatus()
         m_label->setFont(font());
         m_label->setColor(EControlStyle::tokens().textSecondary);
         m_label->setText(m_status == Error ? m_errorText : EConfigProvider::textFor(this, "Image"));
-        const auto hint = m_label->sizeHint();
-        m_label->setGeometry(qRound(width() / 2.) - qRound(hint.width() / 2.),
-                             qRound(height() / 2.) - qRound(hint.height() / 2.),
-                             hint.width(),
-                             hint.height());
+        EControlStyle::centerLabel(m_label, m_label->sizeHint());
         m_label->setVisible(!thumbnail && (m_status == Null && !m_placeholder || m_status == Error && !m_errorWidget));
     }
     const bool spinning = !thumbnail && m_status == Loading && !m_placeholder;

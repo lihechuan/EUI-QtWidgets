@@ -3,6 +3,7 @@
 #include <QFont>
 #include <QList>
 #include <QColor>
+#include <QSizeF>
 
 class QRectF;
 class QPixmap;
@@ -12,6 +13,7 @@ class QPainter;
 class QPalette;
 class QGlyphRun;
 class QTextLine;
+class QBoxLayout;
 class QTextLayout;
 class QTextDocument;
 class QAbstractScrollArea;
@@ -52,10 +54,14 @@ QColor seed(int style);
 EControlTokens tokens();
 int switchHeight(int size);
 int indicatorSize(int size);
+qreal anchorCenter(qreal extent);
 QFont font(int size, bool bold = false);
 void applySize(QWidget *widget, int size);
+void centerLabel(EText *label, const QSize &hint);
+QBoxLayout *buttonRow(QWidget *parent, int spacing);
 void installScrollHandles(QAbstractScrollArea *area);
 QSize textSize(const QString &text, const QFont &font);
+QSizeF textSizeF(const QString &text, const QFont &font);
 QColor mix(const QColor &first, const QColor &second, qreal weight);
 void drawTextOverflow(QPainter &painter, const EText *text, QWidget *host);
 void drawTextDocument(QPainter &painter, QTextDocument &document, int width);

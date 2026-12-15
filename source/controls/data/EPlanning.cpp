@@ -343,7 +343,7 @@ void ETaskBoard::rebuild()
         heading->setContentsMargins(18, 0, 0, 0);
         heading->setSpacing(8);
         const EStyle styles[] = {EStyle::Info, EStyle::Primary, EStyle::Success};
-        auto *dot = new ERectangle(header);
+        auto *dot             = new ERectangle(header);
         dot->setFixedSize(6, 6);
         dot->setRadius(3);
         dot->setBorderWidth(0);
@@ -366,9 +366,7 @@ void ETaskBoard::rebuild()
         count->setColor(tokens.textSecondary);
         const auto countSize = count->sizeHint();
         badge->setFixedSize(qMax(24, countSize.width() + 12), 24);
-        count->resize(countSize);
-        count->move(qRound(badge->width() / 2.) - qRound(countSize.width() / 2.),
-                    qRound(badge->height() / 2.) - qRound(countSize.height() / 2.));
+        EControlStyle::centerLabel(count, countSize);
         heading->addWidget(badge);
         panel->addWidget(header);
         auto *list = new TaskColumn(panel);

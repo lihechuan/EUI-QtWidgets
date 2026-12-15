@@ -34,12 +34,12 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         auto *head = new QHBoxLayout(header);
         head->setContentsMargins(8, 0, 14, 0);
         head->setSpacing(0);
-        auto *all = new ECheckBox(header);
+        auto *all   = new ECheckBox(header);
         auto *title = new EText(header);
         title->setTruncated(true);
         title->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        auto *count = new EText(header);
+        auto *count     = new EText(header);
         QFont countFont = count->font();
         countFont.setPixelSize(12);
         count->setFont(countFont);
@@ -52,7 +52,7 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         head->addSpacing(8);
         head->addWidget(count, 0, Qt::AlignVCenter);
         box->addWidget(header);
-        auto *search = new QWidget(panel);
+        auto *search    = new QWidget(panel);
         auto *searchBox = new QHBoxLayout(search);
         searchBox->setContentsMargins(12, 12, 12, 12);
         auto *filter = new EInput(search);
@@ -72,7 +72,7 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         empty->setAttribute(Qt::WA_TransparentForMouseEvents);
         auto *emptyBox = new QVBoxLayout(list->viewport());
         emptyBox->setContentsMargins(0, 0, 0, 0);
-        emptyBox->addWidget(empty, 0, Qt::AlignCenter);
+        emptyBox->addWidget(empty, 0, Qt::AlignVCenter);
         box->addWidget(list, 1);
         list->installEventFilter(this);
         list->viewport()->installEventFilter(this);
@@ -138,7 +138,8 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
             {
                 auto *button = new EButton(this);
                 button->setFixedWidth(48);
-                button->setIconSource(int(direction ? EIcons::IconType::CHEVRON_RIGHT : EIcons::IconType::CHEVRON_LEFT));
+                button->setIconSource(
+                    int(direction ? EIcons::IconType::CHEVRON_RIGHT : EIcons::IconType::CHEVRON_LEFT));
                 buttons->addWidget(button);
                 m_buttons.append(button);
                 connect(
@@ -252,7 +253,7 @@ void ETransfer::setItems(const QStringList &items)
             data.append(QVariantMap{{"key", item}, {"label", item}});
         }
     m_checked = {QVariantList(), QVariantList()};
-    m_props = {{"key", "key"}, {"label", "label"}, {"disabled", "disabled"}};
+    m_props   = {{"key", "key"}, {"label", "label"}, {"disabled", "disabled"}};
     const QPointer<ETransfer> guard(this);
     setData(data);
     if (guard)
@@ -274,9 +275,12 @@ void ETransfer::setValue(const QVariantList &value)
     for (const auto &key : value)
         if (!containsKey(next, key))
             next.append(key);
-    const bool changed = !std::equal(m_value.cbegin(), m_value.cend(), next.cbegin(), next.cend(),
+    const bool changed = !std::equal(m_value.cbegin(),
+                                     m_value.cend(),
+                                     next.cbegin(),
+                                     next.cend(),
                                      [this](const QVariant &a, const QVariant &b) { return sameKey(a, b); });
-    m_value = next;
+    m_value            = next;
     const QPointer<ETransfer> guard(this);
     refreshPanels();
     if (guard && changed)
@@ -423,7 +427,7 @@ bool ETransfer::reorder(bool right, int from, int to)
         QVariantList keys;
         for (const auto &item : items)
             keys.append(item.toMap().value("key"));
-        auto next = m_value;
+        auto next    = m_value;
         int position = 0;
         for (auto &key : next)
             if (containsKey(keys, key))
@@ -434,7 +438,7 @@ bool ETransfer::reorder(bool right, int from, int to)
     }
     else
     {
-        int position = 0;
+        int position    = 0;
         const auto role = m_props.value("key", "key").toString();
         for (int index : m_rowIndexes)
             if (!containsKey(m_value, m_sourceData.at(index).toMap().value(role)))
@@ -522,7 +526,9 @@ void ETransfer::refreshColors()
                     "{background:transparent;color:%3;border:0;}QListWidget::item "
                     "{min-height:30px;}QListWidget::item:disabled {color:%4;}QListWidget::item:selected "
                     "{background:%1;color:%3;}")
-                .arg(tokens.surfaceHover.name(), tokens.border.name(), tokens.textRegular.name(),
+                .arg(tokens.surfaceHover.name(),
+                     tokens.border.name(),
+                     tokens.textRegular.name(),
                      tokens.textDisabled.name()));
     }
 }
@@ -568,7 +574,7 @@ void ETransfer::populatePanels(bool restartOnChange)
         for (auto *button : m_panels[side]->findChildren<EButton *>("transferReorder"))
             button->setVisible(m_reorderable);
         const auto entries = panelData(side);
-        const auto query = m_filters[side]->text();
+        const auto query   = m_filters[side]->text();
         m_counts[side]->setText(QString::number(entries.size()));
         bool hasMatches = false;
         for (const auto &entry : entries)

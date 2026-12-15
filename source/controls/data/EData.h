@@ -84,6 +84,10 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
+    friend class EInputTag;
+
+    QSizeF implicitSize() const;
+
     QColor m_color;
     EText *m_label;
     bool m_hit       = false;

@@ -534,13 +534,15 @@ QRectF buttonContentBounds(const EButton *owner)
     if (glyph)
     {
         QRectF iconBounds(owner->leftIcon() ? left : left + text.width() + gap,
-                          6 + qRound(qMax(0, owner->height() - 12) / 2.) - qRound(icon.height() / 2.), icon.width(), icon.height());
+                          6 + qRound(qMax(0, owner->height() - 12) / 2.) - qRound(icon.height() / 2.),
+                          icon.width(),
+                          icon.height());
         if (owner->loading() && !content)
         {
             // A rotated canvas can extend past the unrotated icon even when the button size stays fixed.
             const qreal diameter = std::hypot(icon.width(), icon.height());
-            const qreal dx = (diameter - icon.width()) / 2.;
-            const qreal dy = (diameter - icon.height()) / 2.;
+            const qreal dx       = (diameter - icon.width()) / 2.;
+            const qreal dy       = (diameter - icon.height()) / 2.;
             iconBounds.adjust(-dx, -dy, dx, dy);
         }
         bounds = bounds.united(iconBounds);
@@ -659,7 +661,8 @@ EButton::EButton(const QString &text, QWidget *parent) : QPushButton(text, paren
                            if (!inherits("EUI::ECheckBoxButton") && !property("euiLink").toBool() &&
                                !property("euiCustomButtonPainting").toBool() && !graphicsEffect())
                            {
-                               auto *effect = new ButtonOverflowEffect(this, [this](QPainter &painter) { paintWithChildren(painter); });
+                               auto *effect = new ButtonOverflowEffect(
+                                   this, [this](QPainter &painter) { paintWithChildren(painter); });
                                setGraphicsEffect(effect);
                                if (!guard)
                                    return;
@@ -1366,7 +1369,7 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
         if (!isEnabled())
             colors.background = openBackground ? ETheme::instance()->background() : QColor(Qt::transparent);
         else
-            colors.background = isDown()                       ? theme.surfacePressed
+            colors.background = isDown()                         ? theme.surfacePressed
                                 : underMouse() || openBackground ? theme.surfaceHover
                                                                  : QColor(Qt::transparent);
         colors.border     = colors.background;
@@ -1417,10 +1420,8 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
                                    colors.background,
                                    textButton() || specializedText ? colors.background : colors.border);
     if (!specializedText && qIsFinite(m_progress) && m_progress >= 0)
-        EControlStyle::drawSurface(painter,
-                                   QRectF(0, height() - 2, width() * qBound(qreal(0), m_progress, qreal(1)), 2),
-                                   1,
-                                   colors.text);
+        EControlStyle::drawSurface(
+            painter, QRectF(0, height() - 2, width() * qBound(qreal(0), m_progress, qreal(1)), 2), 1, colors.text);
     if (overlay)
         overlay();
     const auto layoutArea = property("euiLayoutRect").toRectF();
@@ -1459,13 +1460,13 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
     const auto richSize     = rich ? buttonRichText(nullptr, displayText(), labelFont, {}, richBounds) : QSizeF();
     EText label(displayText());
     label.setFont(labelFont);
-    const auto labelHint = label.sizeHint();
-    const int textWidth =
+    const auto labelHint = label.layoutText(nullptr, 1000000);
+    const qreal textWidth =
         link ? rich ? qCeil(richSize.width()) : EControlStyle::textSize(displayText(), labelFont).width()
              : labelHint.width();
-    const qreal left = link ? padding
-                            : padding + qRound(qMax(0, width() - padding - right) / 2.) -
-                                  qRound((textWidth + (glyph ? iconWidth : 0) + gap) / 2.);
+    const qreal contentWidth = textWidth + (glyph ? iconWidth : 0) + gap;
+    const int available      = qMax(0, width() - padding - right);
+    const qreal left = link ? padding : padding + qRound(available / 2.) - EControlStyle::anchorCenter(contentWidth);
     const QRectF iconRect(
         leftIcon() ? left : left + textWidth + gap, (height() - iconHeight) / 2., iconWidth, iconHeight);
     const auto paintIcon = [&]
@@ -1474,8 +1475,12 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
         const qreal angle    = position * 360;
         if (custom)
         {
-            content->setGeometry(
-                QRect(qFloor(iconRect.x()), 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(iconHeight / 2.), iconWidth, iconHeight));
+            const int x = qRound(iconRect.x());
+            const int y = 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(iconHeight / 2.);
+            if (auto *icon = qobject_cast<EIcon *>(content.data()))
+                icon->setProperty("euiTextOffsetX", iconRect.x() - x);
+            if (guard && content)
+                content->setGeometry(x, y, iconWidth, iconHeight);
         }
         else if (!iconSize)
             return;
@@ -1483,9 +1488,14 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
         {
             QFont iconFont("EIcons");
             iconFont.setPixelSize(iconSize);
-            const int glyphHeight = text().isEmpty() ? iconHeight : QFontMetrics(iconFont).height();
-            const qreal centerY = text().isEmpty() ? iconRect.center().y()
-                : 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(glyphHeight / 2.) + glyphHeight / 2.;
+            const bool iconOnly   = text().isEmpty();
+            const int glyphHeight = iconOnly ? iconHeight : QFontMetrics(iconFont).height();
+            qreal centerY         = iconRect.center().y();
+            if (!iconOnly)
+            {
+                const int textCenter = 6 + qRound(qMax(0, height() - 12) / 2.);
+                centerY              = textCenter - qRound(glyphHeight / 2.) + glyphHeight / 2.;
+            }
             painter.save();
             painter.translate(iconRect.center().x(), centerY);
             painter.rotate(angle);
@@ -1523,7 +1533,8 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
             painter.setRenderHint(QPainter::SmoothPixmapTransform);
             painter.translate(iconRect.center());
             painter.rotate(qRound(angle));
-            painter.drawPixmap(QRectF(-iconSize / 2., -iconSize / 2., iconSize, iconSize), QPixmap::fromImage(canvas), canvas.rect());
+            painter.drawPixmap(
+                QRectF(-iconSize / 2., -iconSize / 2., iconSize, iconSize), QPixmap::fromImage(canvas), canvas.rect());
             painter.restore();
         }
         else if (m_iconSource)
@@ -1534,8 +1545,8 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
                 QFont iconFont("EIcons");
                 iconFont.setPixelSize(qMax(1, iconSize));
                 const int glyphHeight = QFontMetrics(iconFont).height();
-                glyphRect             = QRectF(
-                    qFloor(iconRect.x()), 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(glyphHeight / 2.), iconSize, glyphHeight);
+                const int top         = 6 + qRound(qMax(0, height() - 12) / 2.) - qRound(glyphHeight / 2.);
+                glyphRect             = QRectF(iconRect.x(), top, iconSize, glyphHeight);
             }
             EControlStyle::drawIcon(painter, glyphRect, m_iconSource, colors.text, iconSize);
         }
@@ -1553,7 +1564,6 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
     painter.setRenderHint(QPainter::Antialiasing, false);
     if (link && !rich)
     {
-        const int available = width() - padding - right;
         const auto value = available > 0 ? QFontMetrics(labelFont).elidedText(displayText(), Qt::ElideRight, available)
                                          : displayText();
         QTextLayout layout(value, labelFont);
@@ -1597,7 +1607,7 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
         painter.save();
         painter.translate(left + (leftIcon() && glyph ? iconWidth + gap : 0),
                           6 + qRound(qMax(0, height() - 12) / 2.) - qRound(labelHint.height() / 2.));
-        label.layoutText(&painter, labelHint.width());
+        label.layoutText(&painter, qCeil(labelHint.width()));
         painter.restore();
     }
     if (glyph && !leftIcon())

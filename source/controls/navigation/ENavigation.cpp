@@ -412,8 +412,9 @@ void ESteps::paintEvent(QPaintEvent *)
         else if (!m_icons.value(i))
         {
             painter.setPen(color);
-            painter.setFont(EControlStyle::font(1, true));
-            EControlStyle::drawText(painter, marker, Qt::AlignCenter, QString::number(i + 1));
+            const auto font = EControlStyle::font(1, true);
+            const auto top  = marker.y() + (marker.height() - qCeil(QFontMetricsF(font).height())) / 2;
+            stepText(&painter, QString::number(i + 1), font, marker.width(), QPointF(marker.x(), top), true);
         }
         const qreal labelX     = vertical() || m_simple ? 40 : 0;
         const qreal labelY     = vertical() || m_simple ? 4 : 36;

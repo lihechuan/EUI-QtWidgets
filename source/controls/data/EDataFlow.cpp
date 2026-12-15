@@ -1452,8 +1452,9 @@ void EDeferred::watchAncestors()
     m_watched.clear();
     for (auto *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget())
         m_watched.append(ancestor);
-    if (m_viewport && !m_watched.contains(m_viewport))
-        m_watched.append(m_viewport);
+    for (auto *ancestor = m_viewport.data(); ancestor && ancestor != this && !m_watched.contains(ancestor);
+         ancestor       = ancestor->parentWidget())
+        m_watched.append(ancestor);
     for (const auto &widget : m_watched)
         widget->installEventFilter(this);
 }

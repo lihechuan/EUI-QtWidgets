@@ -1028,6 +1028,7 @@ private:
     void updateEditor();
     bool advanced() const;
     void rebuildOptions();
+    QRectF indicatorRect() const;
     QVariantList sourceOptions() const;
     int arrangeTags(int width, bool apply) const;
 
@@ -1281,8 +1282,8 @@ signals:
 
 protected:
     bool event(QEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     void paintCell(QPainter *painter, const QRect &rect, QDate date) const override;
@@ -1292,8 +1293,10 @@ protected:
 
 private:
     void refreshPanel();
-    void arrangePeriods();
     void rebuildPeriods();
+    void updateGridSections();
+    QString periodMode() const;
+    bool handleCalendarKey(QKeyEvent *event);
 
     QDate m_maximum;
     QDate m_minimum;
@@ -1304,6 +1307,7 @@ private:
     QDate m_focusedDate;
     QString m_hoverValue;
     QString m_rangeStart;
+    QWidget *m_periodFocus;
     QString m_type     = "date";
     bool m_fixedView   = false;
     QString m_viewMode = "date";
@@ -1404,7 +1408,7 @@ private:
     EButton *m_confirm  = nullptr;
     QList<QListWidget *> m_columns;
     QString m_placement        = "bottom-start";
-    QString m_rangeSeparator   = QString::fromUtf8(" — ");
+    QString m_rangeSeparator   = QStringLiteral(" \u2014 ");
     QStringList m_fallbacks    = {"top-start", "bottom-start"};
     QVariantList m_emptyValues = {QVariant(), QVariant(QString())};
     std::function<QList<int>(const QString &, const QVariant &)> m_disabledHours;
@@ -1536,7 +1540,7 @@ private:
     QString m_timeFormat       = "HH:mm:ss";
     QString m_dateFormat       = "YYYY-MM-DD";
     QString m_placement        = "bottom-start";
-    QString m_rangeSeparator   = QString::fromUtf8(" — ");
+    QString m_rangeSeparator   = QStringLiteral(" \u2014 ");
     QStringList m_fallbacks    = {"top-start", "bottom-start"};
     QVariantList m_emptyValues = {QVariant(), QVariant(QString())};
 };
@@ -1672,6 +1676,7 @@ signals:
 
 protected:
     bool event(QEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
@@ -1949,8 +1954,8 @@ protected:
 private:
     void moveHandle(const QPoint &point);
 
-    double m_lower     = 20;
-    double m_upper     = 80;
+    double m_lower;
+    double m_upper;
     bool m_upperActive = false;
 };
 class EInputTag : public QWidget

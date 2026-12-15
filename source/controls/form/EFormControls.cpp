@@ -1923,23 +1923,23 @@ void ESwitch::nextCheckState()
         {
             m_pending = true;
             setLoading(true);
-            m_asyncGuard(
-                [self, revision, checked](bool allowed)
+            const auto resolve = [self, revision, checked](bool allowed)
+            {
+                if (!self)
+                    return;
+
+                const auto apply = [self, revision, checked, allowed]
                 {
-                    if (!self)
+                    if (!self || revision != self->m_guardRevision || !self->m_pending || !self->isEnabled())
                         return;
-                    QTimer::singleShot(0,
-                                       self,
-                                       [self, revision, checked, allowed]
-                                       {
-                                           if (!self || revision != self->m_guardRevision ||
-                                               !self->m_pending || !self->isEnabled())
-                                               return;
-                                           self->setLoading(false);
-                                           if (allowed)
-                                               self->setChecked(checked);
-                                       });
-                });
+
+                    self->setLoading(false);
+                    if (allowed)
+                        self->setChecked(checked);
+                };
+                QTimer::singleShot(0, self, apply);
+            };
+            m_asyncGuard(resolve);
         }
         else if ((!m_guard || m_guard()) && self && revision == m_guardRevision && isEnabled())
             setChecked(checked);

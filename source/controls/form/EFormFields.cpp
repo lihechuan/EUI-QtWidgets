@@ -7,6 +7,7 @@
 #include <QLocale>
 #include <QWindow>
 #include <QPainter>
+#include <typeinfo>
 #include <QKeyEvent>
 #include <algorithm>
 #include <QScrollBar>
@@ -295,7 +296,7 @@ qreal ETextArea::automaticHeight() const
     const auto labelPadding = property("euiLabelPadding");
     const int padding = labelPadding.isValid() ? qMax(0, labelPadding.toInt()) * 2
                                                : m_size == ESize::Small ? 8 : m_size == ESize::Large ? 20 : 14;
-    const qreal content = document()->documentLayout()->documentSize().height();
+    const qreal content     = document()->isEmpty() ? 0 : document()->documentLayout()->documentSize().height();
     return qMax(qreal(EControlStyle::height(int(m_size))),
                 qMin(maximumRows() * lineHeight(), qMax(minimumRows() * lineHeight(), content))
                     + padding + (m_wordLimit ? 22 : 0));
@@ -492,7 +493,11 @@ bool ETextArea::event(QEvent *event)
                               : testAttribute(Qt::WA_Hover) && underMouse() ? tokens.borderHover
                                                            : tokens.border;
         QPainter painter(this);
-        EControlStyle::drawSurface(painter, rect(), 0, isEnabled() ? tokens.surface : tokens.surfaceDisabled, border);
+        EControlStyle::drawSurface(painter,
+                                   rect(),
+                                   property("euiFieldRadius").toInt(),
+                                   isEnabled() ? tokens.surface : tokens.surfaceDisabled,
+                                   border);
         if (m_wordLimit)
         {
             QFont font = EControlStyle::font(1);
@@ -1492,6 +1497,7 @@ EInputTag::EInputTag(QWidget *parent) : QWidget(parent), m_input(new EInput(this
     m_clear->setIconSource(int(EIcons::IconType::XMARK));
     m_clear->setIconSize(12);
     m_clear->setFixedSize(24, 24);
+    m_clear->setProperty("euiButtonBackground", QColor(Qt::transparent));
     m_clear->setAccessibleName(EConfigProvider::textFor(this, "ClearAll"));
     connect(m_clear, &QPushButton::clicked, this, [this] { clear(); });
     connect(m_input,
@@ -1858,21 +1864,23 @@ int EInputTag::arrange(int width, bool apply) const
     const auto revision = m_tagRevision;
     const auto flow     = m_flow;
     const auto stale    = [&] { return !guard || revision != m_tagRevision; };
-    int x               = 0;
+    qreal x             = 0;
     int y               = 0;
     int height          = 0;
     for (const auto &widget : flow)
     {
         if (!widget)
             continue;
-        const QSize hint = widget->sizeHint();
+        // Keep the unrounded tag width through wrapping. Custom delegates retain their own size hints.
+        auto *tag       = typeid(*widget.data()) == typeid(ETag) ? static_cast<ETag *>(widget.data()) : nullptr;
+        const auto hint = tag ? tag->implicitSize() : QSizeF(widget->sizeHint());
         if (stale())
             return 0;
         if (!widget)
             continue;
-        const int w = widget == m_input ? qMin(120, available) : qMin(available, qMax(0, hint.width()));
+        const qreal w = widget == m_input ? qMin(120, available) : qBound<qreal>(0, hint.width(), available);
         const int h =
-            widget == m_input || widget == m_prefix || widget == m_suffix ? rowHeight : qMax(0, hint.height());
+            widget == m_input || widget == m_prefix || widget == m_suffix ? rowHeight : qMax(0, int(hint.height()));
         if (x > 0 && x + w > available)
         {
             x = 0;
@@ -1881,7 +1889,16 @@ int EInputTag::arrange(int width, bool apply) const
         }
         if (apply)
         {
-            widget->setGeometry(x + 4, y + 4, w, h);
+            if (tag)
+            {
+                tag->m_label->setProperty("euiTextOffsetX", x - qRound(x));
+                if (stale() || !widget)
+                    return 0;
+                tag->m_close->setProperty("euiTextOffsetX", x - qRound(x) + w - qCeil(w));
+                if (stale() || !widget)
+                    return 0;
+            }
+            widget->setGeometry(qRound(x) + 4, y + 4, qCeil(w), h);
             if (stale())
                 return 0;
             if (widget)

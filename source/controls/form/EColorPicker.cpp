@@ -17,18 +17,19 @@ namespace EUI
 EColorPickerPanel::EColorPickerPanel(QWidget *parent)
     : QWidget(parent), m_hex(new EInput(this)), m_clear(new ETextButton(this)), m_cancel(new ETextButton(this)),
       m_footer(new QWidget(this)), m_square(new QWidget(this)), m_confirm(new EButton(this)),
-      m_presets(new QWidget(this)), m_hueSlider(new QSlider(Qt::Horizontal, this)),
+      m_presets(new ESpace(this)), m_hueSlider(new QSlider(Qt::Horizontal, this)),
       m_alphaSlider(new QSlider(Qt::Horizontal, this))
 {
     setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(12, 12, 12, 12);
-    column->setSpacing(10);
-    m_square->setMinimumSize(180, 150);
-    m_square->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    column->setSpacing(12);
+    column->setAlignment(Qt::AlignTop);
+    m_square->setFixedHeight(150);
+    m_square->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_square->setObjectName("colorSquare");
     m_square->setFocusPolicy(Qt::StrongFocus);
-    column->addWidget(m_square, 1);
+    column->addWidget(m_square);
     m_hueSlider->setObjectName("colorHueSlider");
     m_alphaSlider->setObjectName("colorAlphaSlider");
     for (auto *slider : {m_hueSlider, m_alphaSlider})
@@ -50,14 +51,12 @@ EColorPickerPanel::EColorPickerPanel(QWidget *parent)
                 });
     }
     m_square->installEventFilter(this);
-    m_presets->setLayout(new QGridLayout);
-    m_presets->layout()->setContentsMargins(0, 0, 0, 0);
     m_presets->layout()->setSpacing(6);
-    qobject_cast<QGridLayout *>(m_presets->layout())->setColumnStretch(9, 1);
     column->addWidget(m_presets);
     column->addWidget(m_hex);
     auto *footer = new QHBoxLayout(m_footer);
     footer->setContentsMargins(0, 0, 0, 0);
+    footer->setSpacing(8);
     footer->addStretch();
     footer->addWidget(m_clear);
     footer->addWidget(m_cancel);
@@ -220,7 +219,7 @@ QString EColorPickerPanel::colorFormat() const
 }
 QSize EColorPickerPanel::sizeHint() const
 {
-    return QSize(300, m_showAlpha ? 340 : 306);
+    return QSize(300, layout()->sizeHint().height());
 }
 void EColorPickerPanel::setValue(const QVariant &value)
 {
@@ -412,7 +411,6 @@ void EColorPickerPanel::refreshPresets()
         delete item->widget();
         delete item;
     }
-    int index = 0;
     for (const auto &value : m_predefine)
     {
         const auto color = parseColor(value);
@@ -424,17 +422,16 @@ void EColorPickerPanel::refreshPresets()
         swatch->setAccessibleName(value);
         swatch->setToolTip(value);
         swatch->installEventFilter(this);
-        qobject_cast<QGridLayout *>(m_presets->layout())->addWidget(swatch, index / 9, index % 9);
+        m_presets->layout()->addWidget(swatch);
         connect(swatch, &EButton::clicked, this, [this, value] { selectColor(value); });
-        ++index;
     }
-    m_presets->setVisible(index > 0);
+    m_presets->setVisible(m_presets->layout()->count() > 0);
     updateGeometry();
 }
 void EColorPickerPanel::refreshAppearance()
 {
     const auto text = [this](const char *source) { return EPickerFormats::text(this, source); };
-    m_clear->setText(text("Clear"));
+    m_clear->setText(EConfigProvider::textFor(this, "ClearAll"));
     m_cancel->setText(text("Cancel"));
     m_confirm->setText(text("Confirm"));
     m_hueSlider->setAccessibleName(locale().language() == QLocale::Chinese ? QStringLiteral("色相") : QString("Hue"));
@@ -456,8 +453,8 @@ void EColorPickerPanel::setChannel(QObject *object, const QPoint &point)
     const qreal position = qBound(qreal(0), (point.x() - 3.) / qMax(1, widget->width() - 6), qreal(1));
     if (object == m_square)
     {
-        m_saturation = qBound(qreal(0), point.x() / qreal(qMax(1, widget->width() - 1)), qreal(1));
-        m_brightness = 1 - qBound(qreal(0), point.y() / qreal(qMax(1, widget->height() - 1)), qreal(1));
+        m_saturation = qBound(qreal(0), point.x() / qreal(qMax(1, widget->width())), qreal(1));
+        m_brightness = 1 - qBound(qreal(0), point.y() / qreal(qMax(1, widget->height())), qreal(1));
     }
     else if (object == m_hueSlider)
         m_hue = position;
@@ -475,59 +472,79 @@ bool EColorPickerPanel::eventFilter(QObject *object, QEvent *event)
     {
         QPainter painter(widget);
         painter.setRenderHint(QPainter::Antialiasing);
-        const auto checker = [&](const QRect &rect)
-        {
-            for (int y = rect.top(); y <= rect.bottom(); y += 6)
-                for (int x = rect.left(); x <= rect.right(); x += 6)
-                    painter.fillRect(QRect(x, y, qMin(6, rect.right() - x + 1), qMin(6, rect.bottom() - y + 1)),
-                                     (x / 6 + y / 6) % 2 ? QColor("#bbbbbb") : QColor("#eeeeee"));
-        };
         if (swatch.isValid())
         {
-            const QRect rect = widget->rect().adjusted(1, 1, -1, -1);
-            checker(rect);
-            painter.fillRect(rect, swatch);
-            EControlStyle::drawSurface(painter, rect, 3, Qt::transparent, EControlStyle::tokens().border);
+            EControlStyle::drawSurface(painter, widget->rect(), 3, swatch, EControlStyle::tokens().border);
             return true;
         }
         if (object == m_square)
         {
             painter.fillRect(widget->rect(), QColor::fromHsvF(m_hue == 1 ? 0 : m_hue, 1, 1));
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+            QLinearGradient white(0, 0, 1, 0);
+            white.setCoordinateMode(QGradient::ObjectBoundingMode);
+#else
             QLinearGradient white(0, 0, widget->width(), 0);
+#endif
             white.setColorAt(0, Qt::white);
             white.setColorAt(1, Qt::transparent);
             painter.fillRect(widget->rect(), white);
-            QLinearGradient black(0, 0, 0, widget->height());
+            QLinearGradient black(0, 0, 0, 1);
+            black.setCoordinateMode(QGradient::ObjectBoundingMode);
             black.setColorAt(0, Qt::transparent);
-            black.setColorAt(1, Qt::black);
+            black.setColorAt(1, QColor("#141414"));
             painter.fillRect(widget->rect(), black);
-            const QPointF point(m_saturation * (widget->width() - 1), (1 - m_brightness) * (widget->height() - 1));
-            painter.setPen(QPen(Qt::black, 3));
-            painter.drawEllipse(point, 5, 5);
-            painter.setPen(QPen(Qt::white, 2));
-            painter.drawEllipse(point, 5, 5);
+            const qreal x = qBound(0., m_saturation * widget->width() - 5, qreal(qMax(0, widget->width() - 10)));
+            const qreal y =
+                qBound(0., (1 - m_brightness) * widget->height() - 5, qreal(qMax(0, widget->height() - 10)));
+            EControlStyle::drawSurface(painter, QRectF(x, y, 10, 10), 5, Qt::transparent, Qt::white, 2);
             return true;
         }
         const QRect track(3, (widget->height() - 12) / 2, widget->width() - 6, 12);
-        QLinearGradient gradient(track.topLeft(), track.topRight());
         const bool hue = object == m_hueSlider;
+        QLinearGradient gradient(track.x(), track.y(), track.x() + track.width(), track.y());
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        if (hue)
+        {
+            gradient = QLinearGradient(0, 0, 1, 0);
+            gradient.setCoordinateMode(QGradient::ObjectBoundingMode);
+        }
+#endif
         if (hue)
             for (int step = 0; step <= 6; ++step)
                 gradient.setColorAt(step / 6., QColor::fromHsvF(step == 6 ? 0 : step / 6., 1, 1));
         else
         {
-            checker(track);
+            const auto tokens = EControlStyle::tokens();
+            const int columns = qBound(1, (track.width() + 7) / 8, 64);
+            for (int column = 0; column < columns; ++column)
+            {
+                const int left  = track.x() + qRound(qreal(column) * track.width() / columns);
+                const int right = track.x() + qRound(qreal(column + 1) * track.width() / columns);
+                painter.fillRect(QRect(left, track.y(), right - left, 6),
+                                 column % 2 ? tokens.surfacePressed : tokens.surface);
+                painter.fillRect(QRect(left, track.y() + 6, right - left, 6),
+                                 column % 2 ? tokens.surface : tokens.surfacePressed);
+            }
             gradient.setColorAt(0, QColor::fromHsvF(m_hue == 1 ? 0 : m_hue, m_saturation, m_brightness, 0));
             gradient.setColorAt(1, QColor::fromHsvF(m_hue == 1 ? 0 : m_hue, m_saturation, m_brightness, 1));
         }
-        painter.fillRect(track, gradient);
+        if (hue)
+        {
+            painter.setRenderHint(QPainter::Antialiasing, false);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(gradient);
+            painter.drawRoundedRect(QRectF(track), 4, 4);
+        }
+        else
+            painter.fillRect(track, gradient);
         const qreal x = track.left() + (hue ? m_hue : m_alpha) * track.width();
         EControlStyle::drawSurface(painter,
                                    QRectF(x - 3, 3, 6, 18),
                                    2,
                                    hue ? QColor::fromHsvF(m_hue == 1 ? 0 : m_hue, 1, 1)
                                        : EControlStyle::tokens().surface,
-                                   widget->hasFocus() ? EControlStyle::seed(1) : QColor(Qt::white),
+                                   hue ? QColor(Qt::white) : EControlStyle::tokens().textRegular,
                                    2);
         return true;
     }
@@ -556,6 +573,16 @@ bool EColorPickerPanel::eventFilter(QObject *object, QEvent *event)
         return true;
     }
     return QWidget::eventFilter(object, event);
+}
+void EColorPickerPanel::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    const auto tokens = EControlStyle::tokens();
+    EControlStyle::drawSurface(painter,
+                               rect(),
+                               4,
+                               isEnabled() ? tokens.surface : tokens.surfaceDisabled,
+                               isEnabled() ? tokens.border : tokens.borderDisabled);
 }
 bool EColorPickerPanel::event(QEvent *event)
 {
@@ -741,15 +768,15 @@ void EColorPicker::paintEvent(QPaintEvent *event)
 {
     EButton::paintEvent(event);
     QPainter painter(this);
-    const QRect rect = this->rect().adjusted(9, 7, -9, -7);
-    for (int y = rect.top(); y <= rect.bottom(); y += 5)
-        for (int x = rect.left(); x <= rect.right(); x += 5)
-            painter.fillRect(QRect(x, y, qMin(5, rect.right() - x + 1), qMin(5, rect.bottom() - y + 1)),
-                             (x / 5 + y / 5) % 2 ? QColor("#bbbbbb") : QColor("#eeeeee"));
+    const int left          = circle() ? 0 : EControlStyle::padding(int(controlSize()));
+    const auto rightPadding = property("euiRightPadding");
+    const int right         = circle() ? 0 : rightPadding.isValid() ? rightPadding.toInt() : left;
+    const auto swatch       = QRectF(rect()).adjusted(left, 6, -right, -6);
+    if (swatch.isEmpty())
+        return;
     painter.setOpacity(isEnabled() ? 1 : .4);
-    if (!empty())
-        painter.fillRect(rect, color());
-    EControlStyle::drawSurface(painter, rect, 2, Qt::transparent, EControlStyle::tokens().border);
+    EControlStyle::drawSurface(
+        painter, swatch, 2, empty() ? QColor(Qt::transparent) : color(), EControlStyle::tokens().border);
 }
 bool EColorPicker::eventFilter(QObject *object, QEvent *event)
 {

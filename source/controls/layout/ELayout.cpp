@@ -43,19 +43,64 @@ class ContainerLayout : public QBoxLayout
 public:
     ContainerLayout() : QBoxLayout(TopToBottom) {}
 
-    QSize sizeHint() const override
+    QSize sizeHint() const override { return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::sizeHint(); }
+    QSize minimumSize() const override { return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::minimumSize(); }
+
+private:
+    bool emptyWithDefaultMargins() const { return count() == 0 && contentsMargins() == containerMargins; }
+};
+
+// A Quick Row keeps the fractional advance between buttons until it places each child.
+class ButtonRow : public QHBoxLayout
+{
+public:
+    using QHBoxLayout::QHBoxLayout;
+
+    QSize minimumSize() const override { return sizeHint(); }
+    QSize sizeHint() const override { return QSize(qCeil(naturalWidth()), QHBoxLayout::sizeHint().height()); }
+    void setGeometry(const QRect &rect) override
     {
-        return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::sizeHint();
-    }
-    QSize minimumSize() const override
-    {
-        return emptyWithDefaultMargins() ? QSize(0, 0) : QBoxLayout::minimumSize();
+        QLayout::setGeometry(rect);
+        const auto area = contentsRect();
+        const bool rtl  = parentWidget() && parentWidget()->isRightToLeft();
+        qreal x         = 0;
+        for (int i = 0; i < count(); ++i)
+        {
+            auto *item = itemAt(i);
+            if (item->spacerItem())
+            {
+                x += qMax(qreal(0), area.width() - naturalWidth());
+                continue;
+            }
+            if (item->isEmpty())
+                continue;
+            const int width   = item->sizeHint().width();
+            const qreal exact = buttonWidth(item);
+            const qreal left  = area.x() + (rtl ? area.width() - x - exact : x);
+            const qreal shift = EControlStyle::anchorCenter(exact) - EControlStyle::anchorCenter(width);
+            if (auto *button = qobject_cast<EButton *>(item->widget()))
+                button->setProperty("euiTextOffsetX", left - qRound(left) + shift);
+            item->setGeometry(QRect(qRound(left), area.y(), width, area.height()));
+            x += exact + spacing();
+        }
     }
 
 private:
-    bool emptyWithDefaultMargins() const
+    qreal naturalWidth() const
     {
-        return count() == 0 && contentsMargins() == containerMargins;
+        qreal width = 0;
+        for (int i = 0; i < count(); ++i)
+            if (!itemAt(i)->isEmpty())
+                width += buttonWidth(itemAt(i)) + (width > 0 ? spacing() : 0);
+        return width;
+    }
+    qreal buttonWidth(QLayoutItem *item) const
+    {
+        const auto *button = qobject_cast<const EButton *>(item->widget());
+        if (!button)
+            return item->sizeHint().width();
+        const auto width = EControlStyle::textSizeF(button->displayText(), button->font()).width();
+        return item->sizeHint().width() - (qCeil(width) - width);
     }
 };
 
@@ -1323,6 +1368,13 @@ void ScrollEdgeMask::paintEvent(QPaintEvent *)
 }
 }
 
+QBoxLayout *EControlStyle::buttonRow(QWidget *parent, int spacing)
+{
+    auto *row = new ButtonRow(parent);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(spacing);
+    return row;
+}
 void EControlStyle::installScrollHandles(QAbstractScrollArea *area)
 {
     new OverlayScrollHandle(area, Qt::Vertical);
@@ -3121,8 +3173,8 @@ void EAppBar::updateLayout()
             button->setGeometry(x, 0, appBarButtonWidth, height());
         }
     const auto hint = actionsLayout()->sizeHint();
-    m_actions->setGeometry(x - appBarActionMargin - hint.width(), qRound((height() - hint.height()) / 2.),
-                           hint.width(), hint.height());
+    m_actions->setGeometry(
+        x - appBarActionMargin - hint.width(), qRound((height() - hint.height()) / 2.), hint.width(), hint.height());
     if (!m_overflow && parentWidget() && !rect().contains(childrenRect()))
         m_overflow = new LayoutOverflow(this);
     updateGeometry();
