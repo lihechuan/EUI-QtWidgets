@@ -76,9 +76,8 @@ preview->addWidget(slider);)CPP"), preview});
                 }
                 else
                 {
-                    if (i == 0)
-                    slider->setRange(0, 1);
-                slider->setValue(i == 0 ? 30 : 45);
+                    slider->setRange(0, 100);
+                    slider->setValue(i == 0 ? 30 : 45);
                     if (i == 2)
                     {
                         slider->setNumberStep(5);
@@ -89,7 +88,8 @@ preview->addWidget(slider);)CPP"), preview});
                 }
                 preview->addWidget(slider);
             }
-            cases.append({tr("BasicUsage"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append({tr("BasicUsage"),
+                          chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -110,9 +110,8 @@ for (int i = 0; i < 3; ++i)
     }
     else
     {
-        if (i == 0)
-                    slider->setRange(0, 1);
-                slider->setValue(i == 0 ? 30 : 45);
+        slider->setRange(0, 100);
+        slider->setValue(i == 0 ? 30 : 45);
         if (i == 2)
         {
             slider->setNumberStep(5);
@@ -123,7 +122,7 @@ for (int i = 0; i < 3; ++i)
     }
     preview->addWidget(slider);
 })CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
+                                  : QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -144,9 +143,8 @@ for (int i = 0; i < 3; ++i)
     }
     else
     {
-        if (i == 0)
-                    slider->setRange(0, 1);
-                slider->setValue(i == 0 ? 30 : 45);
+        slider->setRange(0, 100);
+        slider->setValue(i == 0 ? 30 : 45);
         if (i == 2)
         {
             slider->setNumberStep(5);
@@ -156,7 +154,8 @@ for (int i = 0; i < 3; ++i)
         }
     }
     preview->addWidget(slider);
-})CPP"), preview});
+})CPP"),
+                          preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -245,12 +244,13 @@ preview->addWidget(slider);)CPP"), preview});
             preview->setSpacing(16);
             auto *slider = new ESlider(preview);
             slider->setFixedWidth(480);
-            slider->setRange(0, 1);
+            slider->setRange(0, 100);
             slider->setValue(35);
             slider->setEnabled(false);
             slider->setShowTooltip(false);
             preview->addWidget(slider);
-            cases.append({tr("DisabledRange"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append({tr("DisabledRange"),
+                          chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -260,12 +260,12 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ESlider(preview);
 slider->setFixedWidth(480);
-slider->setRange(0, 1);
+slider->setRange(0, 100);
 slider->setValue(35);
 slider->setEnabled(false);
 slider->setShowTooltip(false);
 preview->addWidget(slider);)CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
+                                  : QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -275,11 +275,12 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ESlider(preview);
 slider->setFixedWidth(480);
-slider->setRange(0, 1);
+slider->setRange(0, 100);
 slider->setValue(35);
 slider->setEnabled(false);
 slider->setShowTooltip(false);
-preview->addWidget(slider);)CPP"), preview});
+preview->addWidget(slider);)CPP"),
+                          preview});
         }
         return cases;
     }
@@ -488,12 +489,13 @@ preview->addWidget(slider);
             preview->setSpacing(16);
             auto *slider = new ERangeSlider(preview);
             slider->setFixedWidth(480);
-            slider->setRange(0, 1);
+            slider->setRange(0, 100);
             slider->setValues(20, 70);
             slider->setEnabled(false);
             slider->setShowTooltip(false);
             preview->addWidget(slider);
-            cases.append({tr("DisabledRange"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append({tr("DisabledRange"),
+                          chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -503,13 +505,13 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ERangeSlider(preview);
 slider->setFixedWidth(480);
-slider->setRange(0, 1);
+slider->setRange(0, 100);
 slider->setValues(20, 70);
 slider->setEnabled(false);
 slider->setShowTooltip(false);
 preview->addWidget(slider);
 )CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
+                                  : QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -519,12 +521,13 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ERangeSlider(preview);
 slider->setFixedWidth(480);
-slider->setRange(0, 1);
+slider->setRange(0, 100);
 slider->setValues(20, 70);
 slider->setEnabled(false);
 slider->setShowTooltip(false);
 preview->addWidget(slider);
-)CPP"), preview});
+)CPP"),
+                          preview});
         }
         return cases;
     }
