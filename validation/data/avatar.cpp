@@ -208,6 +208,10 @@ int main(int argc, char **argv)
                                 capture->image().copy(40, 30, size, size).convertToFormat(QImage::Format_ARGB32);
                             const QImage actual =
                                 owner.grab(QRect(40, 30, size, size)).toImage().convertToFormat(QImage::Format_ARGB32);
+                            QImage rendered(owner.size(), QImage::Format_ARGB32_Premultiplied);
+                            owner.render(&rendered);
+                            const bool renderMatches =
+                                rendered.copy(widget.geometry()).convertToFormat(QImage::Format_ARGB32) == actual;
                             int different = 0;
                             int maximum   = 0;
                             for (int y = 0; y < size; ++y)
@@ -226,13 +230,14 @@ int main(int argc, char **argv)
                                 if (item->property("asynchronous").isValid() && item->objectName() != "eIconGraphic")
                                     sourceImage = item;
                             const bool matched =
-                                !different && reference->property("loaded").toBool() == widget.loaded() &&
-                                widget.loaded() == expectedLoaded && canvasReady &&
+                                !different && renderMatches && canvasReady && widget.loaded() == expectedLoaded &&
+                                reference->property("loaded").toBool() == widget.loaded() &&
                                 originalError.count() == error.count() && widget.sizeHint() == QSize(size, size);
                             failures += !matched;
                             samples.append(
                                 QJsonObject{{"case", name},
                                             {"matched", matched},
+                                            {"renderMatches", renderMatches},
                                             {"differentPixels", different},
                                             {"maxDelta", maximum},
                                             {"referenceLoaded", reference->property("loaded").toBool()},

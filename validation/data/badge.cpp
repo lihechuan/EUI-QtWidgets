@@ -284,6 +284,9 @@ int main(int argc, char **argv)
                     qFatal("Capture timed out");
                 const QImage original = capture->image().convertToFormat(QImage::Format_ARGB32),
                              actual   = owner.grab().toImage().convertToFormat(QImage::Format_ARGB32);
+                QImage rendered(owner.size(), QImage::Format_ARGB32_Premultiplied);
+                owner.render(&rendered);
+                const bool renderMatches = rendered.convertToFormat(QImage::Format_ARGB32) == actual;
                 int different = 0, maximum = 0;
                 for (int y = 0; y < 180; ++y)
                     for (int x = 0; x < 320; ++x)
@@ -296,13 +299,14 @@ int main(int argc, char **argv)
                     }
                 const bool geometry =
                     widget.sizeHint() == QSize(qRound(reference->implicitWidth()), qRound(reference->implicitHeight()));
-                const bool matched = !different && geometry &&
+                const bool matched = !different && geometry && renderMatches &&
                                      widget.badgeVisible() == reference->property("badgeVisible").toBool() &&
                                      widget.displayValue() == reference->property("displayValue").toString();
                 failures += !matched;
                 samples.append(QJsonObject{{"case", name},
                                            {"matched", matched},
                                            {"geometry", geometry},
+                                           {"renderMatches", renderMatches},
                                            {"differentPixels", different},
                                            {"maxDelta", maximum},
                                            {"referenceValue", reference->property("displayValue").toString()},

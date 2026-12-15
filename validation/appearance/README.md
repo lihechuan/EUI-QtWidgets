@@ -12,10 +12,9 @@ A separate Gallery header comparison captures the complete 40-pixel app bar in i
 
 另行对照 Gallery 完整的 40 像素顶部栏常态：两套 Qt、中英文、明暗主题及 820 / 1280 像素宽度共 16 组截图逐像素一致。此项独立于上述 2,408 个组件场景，不代表已验证顶部栏的全部交互或更新器行为。
 
-For image-backed `EIcon`, compare its resolved natural width: its text-based `implicitWidth` can be zero while the image still occupies space. Both images are captured at the same logical size; failing dimensions or pixels are not normalized away.
+Both controls are painted at the same position on equal-sized canvases. The comparison uses the same crop on both sides because the device origin can affect glyph antialiasing. Every pixel must match. The interaction tests compare the Widgets size hint with the QML natural width rounded up to preserve fractional text advances and the natural height rounded to the nearest pixel, as in `EText`. Image-backed `EIcon` uses its resolved width because its text-based `implicitWidth` can be zero. The report preserves the original unrounded dimensions.
 
-对于使用图像资源的 `EIcon`，比较实际解析的自然宽度：其文字 `implicitWidth` 可能为零，但图像仍占有宽度。两张图像使用相同逻辑尺寸捕获，不通过缩放消除尺寸或像素差异。
-
+两边在相同大小的画布上使用相同的绘制位置，再截取同一区域逐像素比较，避免绘制原点影响字形抗锯齿。交互测试要求所有像素一致。对照 Widgets 的 `sizeHint()` 时，QML 自然宽度向上取整，避免截断不足一个像素的文字宽度。自然高度沿用 `EText` 的四舍五入规则。图片型 `EIcon` 的文字 `implicitWidth` 可能为零，因此使用实际解析的宽度。报告保留取整前的原始尺寸。
 
 ## Run / 运行
 
@@ -46,6 +45,15 @@ The plugin's EUI import module must be available beside its directory or in `QML
 
 插件对应的 EUI 导入模块必须位于插件目录附近或 `QML2_IMPORT_PATH` 中。Windows 字体目录在 QApplication 创建前配置。输出包含成对的 `*-original.png` / `*-widgets.png` 与 `report.json`。最后可加组件名，例如 `EIcon`，只运行该组件。
 
+### PySide6
+
+Use a Python environment with EUI-PySide6 installed and the same Qt 6 patch version as the reference. Replay a locally generated report from the command above.
+
+```powershell
+python validation/appearance/compare_pyside6.py build/appearance-report
+```
+
+脚本在 Windows 离屏软件渲染、100% 缩放下重放同一份 QML、主题和鼠标操作。每个场景同时检查 Widgets 对照结果，以及 PySide6 的截图、自然尺寸和悬停/按下状态。结果写入报告目录下的 `pyside6-report.json`，像素差异会额外保存为 `*-pyside6.png`。三版均通过时退出码为 0。
 
 ## Inventory / 全部条目盘点
 
@@ -53,14 +61,23 @@ The inventory target captures the default state of every public Gallery entry in
 
 盘点目标捕获全部公开 Gallery 条目的明暗主题默认状态。默认画面一致仍需单独复核；非可视类型以及需要模型或宿主的类型需补充专用场景。盘点条目均保留 `verifiedEquivalent: false`。源码审计列出原类型直接声明的属性、信号和函数，继承接口仍需继续核对。
 
+Both natural sizes are read before applying the capture geometry. If the Widgets Gallery factory supplies a trigger or demonstration container, the report records its class and marks the pair `widgets-host-fixture-required`. The QML reference can still be compared with PySide6.
+
+两个控件的自然尺寸都在设置截图尺寸前读取。若 Widgets 示例工厂返回触发按钮或演示容器，报告记录实际类型，并将该对照标为 `widgets-host-fixture-required`。相应的 QML 原图仍可用于验证 PySide6。
+
 ```powershell
 & ./build/appearance/eui_appearance_inventory.exe $originalPlugin build/component-inventory
+python validation/appearance/inventory_pyside6.py build/component-inventory build/pyside-inventory
 python validation/component_audit.py D:/original-EUI --report build/appearance-qt5/report.json --qt6-report build/appearance-qt6/report.json
 ```
 
 See the generated [English inventory](../../docs/component-alignment.en.md), [中文清单](../../docs/component-alignment.zh-CN.md), and [JSON data](../component-coverage.json). Reports and paired images remain under the selected output directory.
 
 生成的中英文清单和 JSON 均覆盖 152 个公开条目；报告和成对图像保存在所选输出目录。
+
+Run the Python replay with the local EUI-PySide6 installation and the same Qt 6 version as the reference. Generate the reference with the offscreen platform, software rendering and scale factor 1. The replay saves each PySide6 image and records its exact pixel difference and natural size in `inventory-pyside.json`. A static mismatch, a geometry mismatch or a capture error exits nonzero. Captchas and active animations with different pixels stay visible as review cases. Entries that require a host or a model need a separate interaction test.
+
+使用已安装本地 EUI-PySide6 的 Python 环境，保持与原图相同的 Qt 6 版本。原图使用 offscreen 平台、软件渲染和 100% 缩放。回放保存 PySide6 截图，并在 `inventory-pyside.json` 中逐项记录不同像素数、最大通道差和自然尺寸。静态画面差异、自然尺寸差异或抓图错误返回非零。验证码和动画的逐帧差保留原始数值，标为待复核。需要宿主、模型或用户输入的行为另用专项场景检查。
 
 
 ## ERectangle / EAdvancedRectangle
@@ -73,7 +90,7 @@ See the generated [English inventory](../../docs/component-alignment.en.md), [�
 
 `eui_rectangle_input imports output` 通过真实 QWindow 输入对照原版 MouseArea，23 场景分别使用两类根矩形，共 46 项。覆盖内部/正负越界/嵌套命中、层叠遮挡、禁用/隐藏、普通父项裁剪、移动、按下后移入/移出、点击/按下/滚轮/悬停回调销毁、滚轮及悬停离开。两套四档每档 46/46。`eui_rectangle_safety output mode` 对 ERectangle 验证 11 个独立模式：delete、effect-delete、remove-child、move-inside、hide-child、release-delete、release-reenter、foreign-effect、foreign-remove、reparent、animation，两套全部通过。
 
-ERectangle 的实际动画另以普通、越界、嵌套越界三类内容覆盖 83 效果、两主题、六个时刻、四档 DPR，每套共 11,952 帧全部匹配，详见 [效果验证](../effects/README.md)。这些动画场景使用基础 ERectangle，不代表已经验证 EAdvancedRectangle 的全部变换。两套完整既有外观矩阵各 2408/2408，通过标准为零不同像素及原版自然尺寸四舍五入后相等。
+ERectangle 的实际动画另以普通、越界、嵌套越界三类内容覆盖 83 效果、两主题、六个时刻、四档 DPR，每套共 11,952 帧全部匹配，详见 [效果验证](../effects/README.md)。这些动画场景使用基础 ERectangle，不代表已经验证 EAdvancedRectangle 的全部变换。当时两套完整外观矩阵各通过 2,408 项，历史报告将原版自然宽高均四舍五入。当前的尺寸判定见本文开头。
 
 证据（N 为 5/6，S 为 1/1.25/1.5/2）：
 

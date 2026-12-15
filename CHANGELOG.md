@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 2026-12-15
+
+1. 修复消息和通知在创建内容期间再次打开、切换宿主窗口或销毁管理器后，队列上限和卡片位置不正确的问题。
+2. 修正窄窗口下日期面板、日程和向导的按钮对齐，调整颜色面板渐变和头像、徽标的绘制。文件选择和标签输入框内的图标按下时不再出现额外的矩形底色。
+3. Gallery 调整中英文属性说明、默认值和窄窗口布局，支持选中复制。修正滑块百分比示例和可复制代码的取值范围。
+
+English: Fixed message and notification limits and placement during nested creation, window changes and manager destruction. Improved button alignment in narrow date panels, schedulers and wizards, refined gradients and avatar and badge painting, and removed the extra pressed background from picker and tag input icons. The Gallery now provides selectable bilingual property descriptions and defaults in a responsive layout. Corrected percentage ranges in slider examples and their source snippets.
+
 ## 2026-12-14
 
 1. 开关在禁用、重新赋值或更换校验回调后忽略过期结果。时间选择器仅接受列表内的输入，按回车后移走焦点不会重复确认。

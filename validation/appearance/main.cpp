@@ -2,6 +2,8 @@
 #include <EUI.h>
 #include <QFile>
 #include <QTest>
+#include <QtMath>
+#include <QCursor>
 #include <QPainter>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -876,6 +878,9 @@ int main(int argc, char **argv)
                                              "%3 { objectName:'reference'; x:20; y:24; %4 } }")
                                          .arg(dark ? "#141414" : "#ffffff", dark ? "true" : "false", name, properties)
                                          .arg(canvasWidth);
+                    const QPoint pointer = state == "hover" || state == "pressed" ? QPoint(30, 30) : QPoint(380, 280);
+                    if (QGuiApplication::platformName() == "offscreen")
+                        QCursor::setPos(view.mapToGlobal(pointer));
                     QQmlComponent component(view.engine());
                     component.setData(qml.toUtf8(), QUrl());
                     QObject *root = component.create();
@@ -886,7 +891,7 @@ int main(int argc, char **argv)
                     view.show();
                     auto *reference = root->findChild<QQuickItem *>("reference");
                     reference->setProperty("hoverEnabled", true);
-                    QTest::mouseMove(&view, state == "hover" ? QPoint(30, 30) : QPoint(380, 280));
+                    QTest::mouseMove(&view, pointer);
                     if (state == "pressed")
                     {
                         QTest::mousePress(&view, Qt::LeftButton, Qt::NoModifier, QPoint(30, 30));
@@ -897,21 +902,26 @@ int main(int argc, char **argv)
                             reference->setProperty("cursorPosition", 0);
                         }
                     }
-                    QTest::qWait(name == "EThemeSwitch" || name == "ESwitch" ? 350
-                                  : name == "ESlider" || name == "EBacktop" ? 300 : 50);
+                    int settleMs = 50;
+                    if (name == "EThemeSwitch" || name == "ESwitch")
+                        settleMs = 350;
+                    else if (name == "ESlider" || name == "EBacktop")
+                        settleMs = 300;
+                    QTest::qWait(settleMs);
                     auto capture = view.rootObject()->grabToImage();
                     if (!capture)
                         qFatal("Cannot capture reference");
                     QSignalSpy ready(capture.data(), &QQuickItemGrabResult::ready);
                     if (capture->image().isNull() && !ready.wait(1000))
                         qFatal("Reference capture timed out");
-                    const int margin      = name == "EBadge" ? 20 : 0;
-                    const QImage original = capture->image()
-                                                .copy(qRound(reference->x()) - margin,
-                                                      qRound(reference->y()) - margin,
-                                                      qRound(reference->width()) + 2 * margin,
-                                                      qRound(reference->height()) + 2 * margin)
-                                                .convertToFormat(QImage::Format_ARGB32);
+                    const int margin = name == "EBadge" ? 20 : 0;
+                    const QRect captureRect(qRound(reference->x()) - margin,
+                                            qRound(reference->y()) - margin,
+                                            qRound(reference->width()) + 2 * margin,
+                                            qRound(reference->height()) + 2 * margin);
+                    if (!capture->image().rect().contains(captureRect))
+                        qFatal("Capture outside the canvas for %s (%s)", qPrintable(name), qPrintable(variant));
+                    const QImage original = capture->image().copy(captureRect).convertToFormat(QImage::Format_ARGB32);
                     const bool referenceHovered = reference->property("hovered").toBool();
                     const bool referencePressed = reference->property("pressed").toBool();
                     QWidget *widget             = nullptr;
@@ -1456,8 +1466,8 @@ int main(int argc, char **argv)
                         button->setRound(variant == "round");
                         button->setCircle(variant == "circle");
                         button->setDashed(variant == "dashed");
-                        button->setTextButton(variant == "text" || variant == "text-bg" || name == "ELink" ||
-                                              name == "ETextButton");
+                        if (variant == "text" || variant == "text-bg")
+                            button->setTextButton(true);
                         button->setBg(variant == "text-bg");
                         if (variant.startsWith("icon-"))
                             button->setIconSource(int(EUI::EIcons::IconType::CHECK));
@@ -1626,10 +1636,12 @@ int main(int argc, char **argv)
                     }
                     QApplication::processEvents();
                     widget->setAttribute(Qt::WA_UnderMouse, referenceHovered);
-                    QImage rendered(original.size(), QImage::Format_ARGB32_Premultiplied);
+                    // Match the device origin because it affects glyph antialiasing.
+                    QImage rendered(capture->image().size(), QImage::Format_ARGB32_Premultiplied);
                     rendered.fill(QColor(dark ? "#141414" : "#ffffff"));
-                    (name == "EBadge" ? &host : widget)->render(&rendered, QPoint(), QRegion(), QWidget::DrawChildren);
-                    const QImage actual  = rendered.convertToFormat(QImage::Format_ARGB32);
+                    (name == "EBadge" ? &host : widget)
+                        ->render(&rendered, captureRect.topLeft(), QRegion(), QWidget::DrawChildren);
+                    const QImage actual  = rendered.copy(captureRect).convertToFormat(QImage::Format_ARGB32);
                     const QString prefix = name + (dark ? "-dark-" : "-light-") + variant + "-" + state;
                     original.save(directory + "/" + prefix + "-original.png");
                     actual.save(directory + "/" + prefix + "-widgets.png");
@@ -1640,12 +1652,16 @@ int main(int argc, char **argv)
                                 ++different;
                     const double difference  = double(different) / (original.width() * original.height());
                     const qreal naturalWidth = name == "EIcon" ? reference->width() : reference->implicitWidth();
-                    const bool dimensions    = widget->sizeHint().height() == qRound(reference->implicitHeight()) &&
-                                            widget->sizeHint().width() == qRound(naturalWidth);
-                    const bool pass = difference == 0 && dimensions;
+                    const QSize naturalSize(qCeil(naturalWidth), qRound(reference->implicitHeight()));
+                    const bool dimensions = widget->sizeHint() == naturalSize;
+                    const bool pass       = difference == 0 && dimensions;
                     if (!pass)
                         ++failures;
                     results.append(QJsonObject{{"component", name},
+                                               {"qml", qml},
+                                               {"settleMs", settleMs},
+                                               {"qtVersion", qVersion()},
+                                               {"captureMargin", margin},
                                                {"dark", dark},
                                                {"state", state},
                                                {"variant", variant},
@@ -1664,7 +1680,11 @@ int main(int argc, char **argv)
                                                {"pressed", referencePressed},
                                                {"pass", pass}});
                     if (state == "pressed")
+                    {
+                        if (QGuiApplication::platformName() == "offscreen")
+                            QCursor::setPos(view.mapToGlobal(QPoint(380, 280)));
                         QTest::mouseRelease(&view, Qt::LeftButton, Qt::NoModifier, QPoint(380, 280));
+                    }
                     delete widget;
                 }
         }

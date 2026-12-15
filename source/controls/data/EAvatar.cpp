@@ -22,7 +22,9 @@ EAvatar::EAvatar(QWidget *parent) : QLabel(parent)
     m_label->setColor(Qt::white);
     m_label->setAlignment(Qt::AlignCenter);
     m_label->setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_label->setGraphicsEffect(new QGraphicsOpacityEffect(m_label));
+    auto *opacity = new QGraphicsOpacityEffect(m_label);
+    opacity->setOpacity(.5);
+    m_label->setGraphicsEffect(opacity);
     setAvatarSize(40);
     connect(ETheme::instance(), &ETheme::changed, this, QOverload<>::of(&QWidget::update));
 }
@@ -167,7 +169,9 @@ void EAvatar::setFallbackWidget(QWidget *widget)
     {
         auto *layer = new QWidget(this);
         layer->setAttribute(Qt::WA_TranslucentBackground);
-        layer->setGraphicsEffect(new QGraphicsOpacityEffect(layer));
+        auto *opacity = new QGraphicsOpacityEffect(layer);
+        opacity->setOpacity(.5);
+        layer->setGraphicsEffect(opacity);
         m_fallbackLayer = layer;
         connect(widget, &QObject::destroyed, this, [this] { QTimer::singleShot(0, this, &EAvatar::syncContents); });
         widget->setParent(layer);
@@ -306,8 +310,9 @@ void EAvatar::syncContents()
         m_label->setFont(label);
         m_label->setText(m_name.isEmpty() ? QString(QChar(0x25cf)) : m_name);
         m_label->setGeometry(rect());
+        // An active effect at full opacity can misplace children when a parent renders into a QImage.
         if (auto *opacity = qobject_cast<QGraphicsOpacityEffect *>(m_label->graphicsEffect()))
-            opacity->setOpacity(isEnabled() ? 1 : .5);
+            opacity->setEnabled(!isEnabled());
         m_label->setVisible(!loaded() && !m_fallback && !m_iconSource);
     }
     const QPointer<EAvatar> guard(this);
@@ -321,7 +326,7 @@ void EAvatar::syncContents()
     if (!guard || !layer || m_fallbackLayer != layer)
         return;
     if (auto *opacity = qobject_cast<QGraphicsOpacityEffect *>(layer->graphicsEffect()))
-        opacity->setOpacity(isEnabled() ? 1 : .5);
+        opacity->setEnabled(!isEnabled());
     layer->setVisible(m_fallback && !loaded());
 }
 bool EAvatar::event(QEvent *event)

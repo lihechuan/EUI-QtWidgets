@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QTest>
 #include <QtMath>
+#include <QLocale>
 #include <QPainter>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -14,9 +15,41 @@
 #include <QApplication>
 #include <QJsonDocument>
 #include <QQmlComponent>
+#include <QVariantAnimation>
 #include <QQuickItemGrabResult>
 
 #include "../../example/src/ExampleCatalog.h"
+
+namespace
+{
+void freezeAnimation(const QString &name, QQuickItem *item)
+{
+    if (name == "EBorderBeam")
+        item->setProperty("running", false);
+    if (name == "ELoading")
+    {
+        for (auto *child : item->findChildren<QObject *>())
+            if (child->inherits("QQuickNumberAnimation"))
+                child->setProperty("running", false);
+        if (item->property("angle").toInt() != 0)
+            qFatal("Loading reference moved before the first frame");
+    }
+}
+
+void freezeAnimation(QWidget *widget)
+{
+    if (auto *beam = qobject_cast<EUI::EBorderBeam *>(widget))
+        beam->setRunning(false);
+    if (auto *loading = qobject_cast<EUI::ELoading *>(widget))
+    {
+        auto *rotation = loading->findChild<QVariantAnimation *>("loadingRotation");
+        if (!rotation || rotation->state() != QAbstractAnimation::Running)
+            qFatal("Loading animation did not start");
+        rotation->pause();
+        rotation->setCurrentTime(0);
+    }
+}
+}
 
 int main(int argc, char **argv)
 {
@@ -29,6 +62,7 @@ int main(int argc, char **argv)
     qputenv("QT_QPA_FONTDIR", qgetenv("WINDIR") + "/Fonts");
 #endif
     QApplication app(argc, argv);
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
     if (argc != 3)
         qFatal("Usage: eui_appearance_inventory original-euiplugin.dll output-directory");
     const QFileInfo plugin(QString::fromLocal8Bit(argv[1]));
@@ -50,7 +84,10 @@ int main(int argc, char **argv)
         {
             qInfo("[inventory] %s %s", qPrintable(entry.name), dark ? "dark" : "light");
             const QString prefix = entry.name + (dark ? "-dark" : "-light");
-            QJsonObject result{{"component", entry.name}, {"dark", dark}, {"verifiedEquivalent", false}};
+            QJsonObject result{{"component", entry.name},
+                               {"dark", dark},
+                               {"qtVersion", QString::fromLatin1(qVersion())},
+                               {"verifiedEquivalent", false}};
             const auto qml = QString("import QtQuick 2.15\nimport EUI 1.0\nRectangle { width:640;height:480;"
                                      "color:'%1';Component.onCompleted:ETheme.setDark(%2);"
                                      "%3 { objectName:'reference'; } }")
@@ -80,6 +117,7 @@ int main(int argc, char **argv)
             const QSize natural(qCeil(reference->implicitWidth()), qCeil(reference->implicitHeight()));
             const QSize size(qBound(1, natural.width() > 0 ? natural.width() : 240, 600),
                              qBound(1, natural.height() > 0 ? natural.height() : 120, 440));
+            freezeAnimation(entry.name, reference);
             reference->setX(20);
             reference->setY(20);
             reference->setWidth(size.width());
@@ -97,21 +135,27 @@ int main(int argc, char **argv)
                 capture->image().copy(QRect(QPoint(20, 20), size)).convertToFormat(QImage::Format_ARGB32);
             QWidget host;
             host.setAttribute(Qt::WA_DontShowOnScreen);
+            QPalette palette = host.palette();
+            palette.setColor(QPalette::Window, dark ? QColor("#141414") : QColor(Qt::white));
+            host.setPalette(palette);
+            host.setAutoFillBackground(true);
             host.resize(640, 480);
             QWidget *widget = entry.create(&host);
+            widget->ensurePolished();
+            result.insert("widgetsClass", widget->metaObject()->className());
+            const QSize widgetHint = widget->sizeHint();
             widget->setAttribute(Qt::WA_DontShowOnScreen);
             widget->setGeometry(QRect(QPoint(20, 20), size));
             host.show();
             widget->show();
+            freezeAnimation(widget);
             widget->clearFocus();
             widget->setAttribute(Qt::WA_UnderMouse, false);
             QApplication::processEvents();
-            QImage rendered(host.size(), QImage::Format_ARGB32_Premultiplied);
-            rendered.fill(QColor(dark ? "#141414" : "#ffffff"));
-            host.render(&rendered, QPoint(), QRegion(), QWidget::DrawChildren);
-            QImage actual                  = rendered.copy(widget->geometry()).convertToFormat(QImage::Format_ARGB32);
+            // Use the same device origin for gradient rasterization on both sides.
+            const QImage actual = host.grab().toImage().copy(widget->geometry()).convertToFormat(QImage::Format_ARGB32);
             const bool renderedSizeMatches = actual.size() == original.size();
-            const bool implicitSizeMatches = widget->sizeHint() == natural;
+            const bool implicitSizeMatches = widgetHint == natural;
             result.insert("renderedSizeMatches", renderedSizeMatches);
             result.insert("implicitSizeMatches", implicitSizeMatches);
             original.save(output + "/" + prefix + "-original.png");
@@ -121,11 +165,15 @@ int main(int argc, char **argv)
                 for (int y = 0; y < original.height(); ++y)
                     for (int x = 0; x < original.width(); ++x)
                         different += original.pixel(x, y) != actual.pixel(x, y);
+            if (entry.name == "EBorderBeam" || entry.name == "ELoading")
+                result.insert("animationTimeMs", 0);
             result.insert("differentPixels", different);
-            result.insert("widgetsWidth", widget->sizeHint().width());
-            result.insert("widgetsHeight", widget->sizeHint().height());
-            result.insert("status",
-                          different == 0 && implicitSizeMatches ? "default-pixels-match-review-required" : "different");
+            result.insert("widgetsWidth", widgetHint.width());
+            result.insert("widgetsHeight", widgetHint.height());
+            const bool demoHost    = !widget->inherits(("EUI::" + entry.name).toLatin1().constData());
+            const bool pixelsMatch = different == 0 && implicitSizeMatches;
+            const auto status      = pixelsMatch ? "default-pixels-match-review-required" : "different";
+            result.insert("status", demoHost ? "widgets-host-fixture-required" : status);
             results.append(result);
         }
     }
