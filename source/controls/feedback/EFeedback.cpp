@@ -2,9 +2,9 @@
 #include <cmath>
 #include <QEvent>
 #include <QTimer>
+#include <QPixmap>
 #include <QScreen>
 #include <QPainter>
-#include <QPicture>
 #include <QMouseEvent>
 #include <QApplication>
 #include <QPropertyAnimation>
@@ -13,8 +13,8 @@
 #include <QAbstractTextDocumentLayout>
 
 #include "EFeedback.h"
-#include "../data/EData.h"
 #include "../../EIcons.h"
+#include "../data/EData.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
 #include "../../style/EControlStyle.h"
@@ -103,24 +103,6 @@ void ToastBadge::paintEvent(QPaintEvent *)
     painter.setPen(m_color);
     EControlStyle::drawCenteredText(painter, rect(), m_text);
 }
-class ToastButtonEffect : public QGraphicsEffect
-{
-public:
-    explicit ToastButtonEffect(QObject *parent);
-
-    bool suppressed = false;
-
-protected:
-    void draw(QPainter *painter) override;
-};
-ToastButtonEffect::ToastButtonEffect(QObject *parent) : QGraphicsEffect(parent)
-{
-}
-void ToastButtonEffect::draw(QPainter *painter)
-{
-    if (!suppressed)
-        drawSource(painter);
-}
 class ToastOpacityEffect : public QGraphicsOpacityEffect
 {
 public:
@@ -145,23 +127,13 @@ ToastOpacityEffect::ToastOpacityEffect(QObject *parent) : QGraphicsOpacityEffect
 void ToastOpacityEffect::setOffset(const QPointF &offset)
 {
     m_offset = offset;
-    if (m_badge)
-    {
-        m_badge->setVisible(m_badge->isActive() && qFuzzyIsNull(offset.x()));
-        if (auto *dismiss = m_badge->parentWidget()->findChild<ETextButton *>("toastCloseButton"))
-            dismiss->graphicsEffect()->setEnabled(m_badge->isActive() && !qFuzzyIsNull(offset.x()));
-    }
     update();
 }
 void ToastOpacityEffect::setBadge(ToastBadge *badge)
 {
     m_badge = badge;
     if (m_badge)
-    {
-        m_badge->setVisible(m_badge->isActive() && qFuzzyIsNull(m_offset.x()));
-        if (auto *dismiss = m_badge->parentWidget()->findChild<ETextButton *>("toastCloseButton"))
-            dismiss->graphicsEffect()->setEnabled(m_badge->isActive() && !qFuzzyIsNull(m_offset.x()));
-    }
+        m_badge->setVisible(m_badge->isActive());
     updateBoundingRect();
     update();
 }
@@ -190,49 +162,31 @@ void ToastOpacityEffect::draw(QPainter *painter)
     painter->save();
     painter->translate(m_offset);
     painter->setOpacity(opacity());
-    const bool badgeVisible = m_badge && m_badge->isActive();
-    auto *dismiss           = badgeVisible && m_badge->isHidden()
-                                  ? m_badge->parentWidget()->findChild<ETextButton *>("toastCloseButton")
-                                  : nullptr;
-    auto *dismissEffect     = dismiss ? static_cast<ToastButtonEffect *>(dismiss->graphicsEffect()) : nullptr;
-    if (dismissEffect)
-        dismissEffect->suppressed = true;
-    if (m_progress && m_progress->isVisible() || badgeVisible && qFuzzyIsNull(m_offset.x()))
+    if (qFuzzyIsNull(m_offset.x()) || (m_progress && m_progress->isVisible()))
     {
-        // 原生缓存保留子控件的系统裁剪，避免录制后重复合成溢出的内容。
         QPoint origin;
         const auto pixmap = sourcePixmap(Qt::LogicalCoordinates, &origin, QGraphicsEffect::NoPad);
         painter->drawPixmap(origin, pixmap);
     }
     else
     {
-        QPicture picture;
-        QPainter recording(&picture);
+        // Rasterize at the fractional position to preserve glyph hinting and both rounded edges.
+        const auto origin = m_offset + QPointF(1, 0);
+        const auto ratio  = painter->device()->devicePixelRatioF();
+        const auto size   = sourceBoundingRect().size().toSize() + QSize(2, 0);
+        QPixmap pixmap(size * ratio);
+        pixmap.setDevicePixelRatio(ratio);
+        pixmap.fill(Qt::transparent);
+        QPainter recording(&pixmap);
+        recording.translate(origin);
         drawSource(&recording);
         recording.end();
-        painter->drawPicture(0, 0, picture);
-    }
-    if (dismissEffect)
-        dismissEffect->suppressed = false;
-    if (badgeVisible)
-    {
-        painter->save();
-        if (m_badge->isVisible())
-            painter->setClipRegion(
-                QRegion(boundingRect().toAlignedRect()).subtracted(QRegion(sourceBoundingRect().toAlignedRect())));
-        painter->translate(m_badge->pos());
-        m_badge->render(painter, QPoint(), QRegion(), QWidget::DrawChildren);
-        painter->restore();
-    }
-    if (dismiss && dismiss->isVisible())
-    {
-        painter->save();
-        painter->translate(dismiss->pos());
-        dismiss->render(painter, QPoint(), QRegion(), QWidget::DrawChildren);
-        painter->restore();
+        painter->drawPixmap(-origin, pixmap);
     }
     painter->setClipRegion(
         QRegion(boundingRect().toAlignedRect()).subtracted(QRegion(sourceBoundingRect().toAlignedRect())));
+    if (m_badge && m_badge->isActive())
+        m_badge->render(painter, m_badge->pos(), QRegion(), QWidget::DrawChildren);
     if (m_progress)
         m_progress->drawOverflow(*painter, m_progress->parentWidget());
     painter->restore();
@@ -268,6 +222,7 @@ public:
     bool hovered = false;
     QPointer<QWidget> custom;
     bool notification = false;
+    QPointer<EMessage> manager;
     std::function<void()> onClick;
     std::function<void()> onClose;
 
@@ -320,10 +275,9 @@ ToastCard::ToastCard(QWidget *parent, const QVariantMap &values, bool isNotifica
     m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_dismiss->setAccessibleName(EConfigProvider::textFor(this, "Close"));
     m_dismiss->setObjectName("toastCloseButton");
-    m_dismiss->setGraphicsEffect(new ToastButtonEffect(m_dismiss));
     m_dismiss->setFixedSize(notification ? 24 : 20, notification ? 24 : 20);
     m_dismiss->setCircle(true);
-    m_dismiss->setBg(true);
+    m_dismiss->setOpenBackgroundColor(true);
     m_dismiss->setIconSize(notification ? 12 : 14);
     connect(m_dismiss,
             &QPushButton::clicked,
@@ -376,7 +330,6 @@ ToastCard::ToastCard(QWidget *parent, const QVariantMap &values, bool isNotifica
                 }
             });
     qApp->installEventFilter(this);
-    cards.append(this);
     refresh();
 }
 ToastCard::~ToastCard()
@@ -394,11 +347,7 @@ QSize ToastCard::sizeHint() const
     const bool dismiss = options.value("showClose").toBool();
     const int left     = notification ? (icon ? 52 : 16) : (icon ? 32 : 8);
     const int right    = notification ? (dismiss ? 32 : 16) : (dismiss ? 36 : 8);
-    int contentWidth   = custom ? custom->sizeHint().width() : m_text->sizeHint().width();
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    if (!custom)
-        ++contentWidth;
-#endif
+    const int contentWidth = custom ? custom->sizeHint().width() : m_text->sizeHint().width();
     int width = notification ? qRound(qBound(options.value("minimumWidth", 280).toDouble(),
                                              options.value("widthHint", 360).toDouble(),
                                              qMax(options.value("minimumWidth", 280).toDouble(),
@@ -728,6 +677,10 @@ struct ToastRecord
     std::function<void(const QString &)> onClose;
     std::function<void(const QString &)> onClick;
 };
+bool containsWidget(const QWidget *root, const QWidget *widget)
+{
+    return root && widget && (root == widget || root->isAncestorOf(widget));
+}
 void layoutToasts(QWidget *owner, ToastCard *newCard = nullptr)
 {
     QMap<QString, int> stacks;
@@ -811,6 +764,12 @@ EMessage::~EMessage()
             disconnect(record->card, nullptr, this, nullptr);
             delete record->card;
         }
+    if (!records.isEmpty() && !cards.isEmpty())
+    {
+        // The host may be destroying its children as well.
+        auto *target = appendTo();
+        QTimer::singleShot(0, target ? static_cast<QObject *>(target) : qApp, [target] { layoutToasts(target); });
+    }
 }
 void EMessage::setNotificationMode()
 {
@@ -884,11 +843,16 @@ void EMessage::setContentFactory(std::function<QWidget *(QWidget *)> factory)
 }
 void EMessage::setAppendTo(QWidget *target)
 {
+    // A factory can change the host while its card is still outside the queue.
+    for (auto *widget = target; widget; widget = widget->parentWidget())
+        if (auto *card = dynamic_cast<ToastCard *>(widget); card && card->manager == this)
+            return;
     setProperty("euiOwnAppendTo", true);
     if (target == appendTo())
         return;
-    if (appendTo())
-        appendTo()->removeEventFilter(this);
+    const auto previous = m_queue->target;
+    if (previous)
+        previous->removeEventFilter(this);
     m_queue->target = target;
     if (target)
         target->installEventFilter(this);
@@ -899,6 +863,8 @@ void EMessage::setAppendTo(QWidget *target)
             record->card->refresh();
             record->card->show();
         }
+    if (!m_queue->records.isEmpty())
+        layoutToasts(previous);
     relayout();
 }
 void EMessage::relayout()
@@ -977,22 +943,22 @@ QString EMessage::open(const QVariantMap &values,
             return record->key;
         }
     }
-    const int maximum = resolved.value("max").toInt();
-    if (maximum > 0)
+    const auto atCapacity = [this, &resolved]
     {
+        const int maximum = resolved.value("max").toInt();
+        if (maximum <= 0)
+            return false;
         int amount = 0;
         for (const auto &record : m_queue->records)
-            if (record->options.value("placement") == resolved.value("placement"))
-                ++amount;
-        if (amount >= maximum)
-            return {};
-    }
-    auto key = resolved.value("key").toString();
-    if (key.isEmpty() || keys().contains(key))
-        key = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    resolved["key"] = key;
+            if (record->options.value("placement") == resolved.value("placement") && ++amount >= maximum)
+                return true;
+        return false;
+    };
+    if (atCapacity())
+        return {};
     QPointer<EMessage> guard(this);
     QPointer<ToastCard> card(new ToastCard(appendTo(), resolved, m_queue->notification));
+    card->manager = this;
     if (factory)
     {
         QWidget *content = nullptr;
@@ -1012,17 +978,33 @@ QString EMessage::open(const QVariantMap &values,
             delete card;
             return {};
         }
-        if (!card || !content || content == card || content->isAncestorOf(card))
+        auto *target = appendTo();
+        if (!card || !content || containsWidget(content, card) || containsWidget(card, target) ||
+            containsWidget(content, target))
         {
             delete card;
-            emit callbackFailed(tr("Invalid message content"));
+            if (guard)
+                emit callbackFailed(tr("Invalid message content"));
             return {};
         }
+        if (card->parentWidget() != target)
+            card->setParent(target, target ? Qt::Widget : Qt::Tool | Qt::FramelessWindowHint);
         card->custom = content;
         content->setParent(card);
         content->show();
         card->refresh();
+        // The factory can open another toast before this card joins the queue.
+        if (!guard || !card || atCapacity())
+        {
+            delete card;
+            return {};
+        }
     }
+    auto key = resolved.value("key").toString();
+    if (key.isEmpty() || keys().contains(key))
+        key = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    resolved["key"] = key;
+    card->options   = resolved;
     auto record     = QSharedPointer<ToastRecord>::create();
     record->key     = key;
     record->options = resolved;
@@ -1083,6 +1065,7 @@ QString EMessage::open(const QVariantMap &values,
                 if (guard)
                     relayout();
             });
+    cards.append(card);
     layoutToasts(appendTo(), card);
     emit countChanged();
     if (guard)

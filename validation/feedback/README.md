@@ -36,19 +36,21 @@ Qt 5.15.2 / Qt 6.8.3 的对话框 44/44、抽屉 116/116 通过。仍需扩展�
 
 ## 消息与通知
 
-`toast_parity` 参数相同，可追加场景名过滤。默认 144 个静态场景：消息/通知、明暗主题、Primary/Success/Danger、三个方向、图标和关闭按钮开关。`EUI_TOAST_LONG=1` 使用中英文长文本，`EUI_TOAST_PLAIN=1` 使用 plain 背景；`EUI_TOAST_DYNAMIC=1` 将矩阵收敛至 6 条方向序列的 60 个进入/退出采样，`EUI_TOAST_STACK=1` 检查关闭首条后其余卡片重排，共 36 个采样。动态坐标允许 1px 整数取整差，opacity 容差为 0.001。
+`toast_queue` 无需参数，直接运行 `& ./build/feedback-qt5/toast_queue.exe`。它检查 `EMessage` 和 `ENotification` 在内容工厂内再次打开消息时的键值、各方向的数量上限和资源释放。测试还会在创建期间切换挂载窗口，检查无效的父子关系不会破坏已有队列，并验证窗口变更或管理器销毁后其余卡片会重新排列。
 
-Qt 5 / Qt 6 静态各 144/144、动态各 60/60、堆叠各 36/36 通过。消息正文沿用原版 13px TextEdit 的尺寸与换行路径；消息曲线为进入 OutCubic、退出 InCubic，通知进入/退出 InOutCubic，上方通知重排的纵向时长增加 100ms。仍需扩展分组计数徽标、自定义内容、进度条、多次中断和更多输入组合。
+`toast_parity` 依次接收 QML 模块导入目录、输出目录和可选的场景名过滤词。默认 144 个静态场景覆盖消息和通知、明暗主题、Primary/Success/Danger、三个方向、图标和关闭按钮开关。`EUI_TOAST_LONG=1` 使用中英文长文本，`EUI_TOAST_PLAIN=1` 使用 plain 背景。`EUI_TOAST_DYNAMIC=1` 检查 6 条方向序列的 60 个进入和退出采样，`EUI_TOAST_STACK=1` 检查关闭首条后其余卡片重排，共 36 个采样。动态坐标允许 1px 整数取整差，opacity 容差为 0.001。
+
+Qt 5 / Qt 6 静态各 144/144、动态各 60/60、堆叠各 36/36 通过。消息正文沿用原版 13px TextEdit 的尺寸与换行路径。消息进入使用 OutCubic，退出使用 InCubic。通知进入和退出使用 InOutCubic，上方通知重排的纵向时长增加 100ms。自定义内容的外观、多次中断和更多输入组合仍需扩展。
+
+将 `EUI_TOAST_REPEAT` 设为 `3` 或 `12` 并用 `message-` 过滤场景，可分别比较一位和两位分组徽标。将 `EUI_TOAST_PROGRESS` 设为 `1`、`2`、`3` 或 `4`，分别检查无文字、外侧文字、条纹和内侧文字，每组 72 个通知场景。静态进度接近 100%。
+
+`EUI_TOAST_COUNTDOWN=1` 检查两套主题、三个方向的进入、倒计时、悬停暂停和离开重启。共 42 个实时采样，剩余比例容差为 0.025。该模式的进入动画为 100ms，保持时间为 1000ms。QML 端设置管理器的 `animationDuration`，Widgets 端设置单条通知的同名参数。
 
 ## MessageBox 与 Loading
 
 `messagebox_parity` 使用同样的两个路径参数，可追加场景名过滤。矩阵为两套主题、四种样式、普通正文及三种输入类型、错误提示开关，共 56 项，逐像素比较整张窗口。Qt 5 / Qt 6 各 56/56 通过。参考窗口带有与 Widgets 相同的底色，避免多行输入渲染时透明根节点的黑底影响比较。
 
 `loading_parity` 覆盖两套主题、内嵌/遮罩、Material、顺逆时针、背景圆环开关及四个定帧，共 128 项。`EUI_LOADING_ODD=1` 改用奇数尺寸窗口。对照在暂停后将原版角度/Material 相位设置为与 Widgets 相同的采样值，仅验证绘制与合成；不代替实时动画时序检查。每通道允许 1 个色值的取整差。Qt 5 首批 128/128 通过。
-
-
-消息扩展参数：`EUI_TOAST_REPEAT=3/12` 设置分组徽标，`EUI_TOAST_PROGRESS=1/2/3/4` 分别选择无文字、外侧文字、条纹和内侧文字；每组通知 72 场景。`EUI_TOAST_COUNTDOWN=1` 检查两主题、三方向的进入、倒计时、悬停暂停与离开重启，共 42 个实时采样，剩余比例容差 0.025。该模式使用 100ms 进入和 1000ms 保持；设置的是原版 manager 的 animationDuration，与 Widgets 单条参数对应。静态进度模式取接近 100%，其他百分比仍待扩展。
-
 
 ## Alert
 

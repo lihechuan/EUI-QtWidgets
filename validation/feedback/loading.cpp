@@ -105,6 +105,10 @@ int main(int argc, char **argv)
                         }
                         loading.show();
                         auto *reference = root->findChild<QObject *>("reference");
+                        const auto width  = qRound(reference->property("implicitWidth").toReal());
+                        const auto height = qRound(reference->property("implicitHeight").toReal());
+                        if (loading.sizeHint() != QSize(width, height))
+                            qFatal("Loading natural size differs from the reference");
                         if (svg)
                         {
                             const QUrl source = QUrl::fromLocalFile(svgPath);
