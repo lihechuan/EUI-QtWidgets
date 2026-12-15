@@ -36,16 +36,30 @@ add_subdirectory(source)
 if(EUI_BUILD_EXAMPLES)
     add_subdirectory(example)
 endif()
+
 include(CMakePackageConfigHelpers)
 set(eui_archive_destination "${CMAKE_INSTALL_LIBDIR}$<$<NOT:$<CONFIG:Release>>:/$<CONFIG>>")
 install(TARGETS EUIWidgets EXPORT EUIQtWidgetsTargets ARCHIVE DESTINATION "${eui_archive_destination}")
 if(MSVC)
     set(eui_symbols_dir "${CMAKE_CURRENT_BINARY_DIR}/symbols/$<CONFIG>")
-    set_target_properties(EUIWidgets PROPERTIES COMPILE_PDB_NAME EUIWidgets COMPILE_PDB_OUTPUT_DIRECTORY "${eui_symbols_dir}")
+    set_target_properties(EUIWidgets PROPERTIES
+        COMPILE_PDB_NAME EUIWidgets
+        COMPILE_PDB_OUTPUT_DIRECTORY "${eui_symbols_dir}"
+    )
     install(FILES "${eui_symbols_dir}/EUIWidgets.pdb" DESTINATION "${eui_archive_destination}" OPTIONAL)
 endif()
 install(DIRECTORY source/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/EUI FILES_MATCHING PATTERN "*.h")
 install(EXPORT EUIQtWidgetsTargets NAMESPACE EUI:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets)
-configure_package_config_file(cmake/EUIQtWidgetsConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig.cmake" INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets)
-write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfigVersion.cmake" COMPATIBILITY SameMajorVersion)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfigVersion.cmake" DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets)
+
+configure_package_config_file(cmake/EUIQtWidgetsConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets
+)
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfigVersion.cmake"
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets
+)
