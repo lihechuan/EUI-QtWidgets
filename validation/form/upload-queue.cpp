@@ -34,7 +34,9 @@ int main(int argc, char **argv)
             ++requests;
             return std::function<void()>();
         });
-    QObject::connect(&cancelled, &EUI::EUpload::fileChanged, &cancelled,
+    QObject::connect(&cancelled,
+                     &EUI::EUpload::fileChanged,
+                     &cancelled,
                      [&](const QVariantMap &file, const QVariantList &)
                      {
                          if (file.value("status") == "uploading")
@@ -43,8 +45,8 @@ int main(int argc, char **argv)
     if (!cancelled.addFiles({paths.first()}))
         return 2;
     cancelled.submit();
-    const bool sentAfterCancellation = requests || cancelled.busy() ||
-                                       cancelled.fileList().first().toMap().value("status") != "ready";
+    const bool sentAfterCancellation =
+        requests || cancelled.busy() || cancelled.fileList().first().toMap().value("status") != "ready";
 
     EUI::EUpload upload;
     QStringList checked;
@@ -111,8 +113,8 @@ int main(int argc, char **argv)
     shifted.setHttpRequest([&](const EUI::EUploadRequest &) { return [&] { shifted.removeFile(0); }; });
     if (!shifted.submit() || !shifted.abortFile(0))
         return 15;
-    const bool preserved = shifted.fileList().size() == 1 &&
-                           shifted.fileList().first().toMap().value("status") == "success";
+    const bool preserved =
+        shifted.fileList().size() == 1 && shifted.fileList().first().toMap().value("status") == "success";
 
     EUI::EUpload cleaned;
     cleaned.setHttpRequest(
@@ -125,7 +127,7 @@ int main(int argc, char **argv)
     if (!cleaned.addFiles(paths) || !cleaned.submit())
         return 16;
     const bool completed = QTest::qWaitFor([&] { return !cleaned.busy() && cleaned.fileList().isEmpty(); }, 1500);
-    int staleFiles = 0;
+    int staleFiles       = 0;
     EUI::EUpload deselected;
     QObject::connect(&deselected, &EUI::EUpload::selected, &deselected, [&] { deselected.clearFiles(); });
     QObject::connect(&deselected, &EUI::EUpload::fileChanged, &deselected, [&] { ++staleFiles; });
@@ -141,7 +143,9 @@ int main(int argc, char **argv)
             return std::function<void()>();
         });
     QObject::connect(&interrupted, &EUI::EUpload::uploadProgress, &interrupted, [&] { ++staleProgress; });
-    QObject::connect(&interrupted, &EUI::EUpload::fileChanged, &interrupted,
+    QObject::connect(&interrupted,
+                     &EUI::EUpload::fileChanged,
+                     &interrupted,
                      [&](const QVariantMap &file)
                      {
                          if (file.value("percentage").toInt() == 50)
@@ -159,27 +163,27 @@ int main(int argc, char **argv)
     QTcpServer server;
     if (!server.listen(QHostAddress::LocalHost))
         return 10;
-    QObject::connect(&server, &QTcpServer::newConnection, &server,
-                     [&]
-                     {
-                         auto *socket = server.nextPendingConnection();
-                         QObject::connect(socket, &QTcpSocket::readyRead, socket,
-                                          [socket]
-                                          {
-                                              socket->readAll();
-                                              socket->write("HTTP/1.1 201 Created\r\nContent-Length: 2\r\n"
-                                                            "Connection: close\r\n\r\nok");
-                                              socket->disconnectFromHost();
-                                          });
-                     });
+    const auto acceptUpload = [&server]
+    {
+        auto *socket       = server.nextPendingConnection();
+        const auto respond = [socket]
+        {
+            socket->readAll();
+            socket->write("HTTP/1.1 201 Created\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+            socket->disconnectFromHost();
+        };
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, respond);
+    };
+    QObject::connect(&server, &QTcpServer::newConnection, &server, acceptUpload);
+
     EUI::EUpload native;
     bool released = false;
     native.setAction(QUrl(QStringLiteral("http://127.0.0.1:%1/upload").arg(server.serverPort())));
-    QObject::connect(&native, &EUI::EUpload::succeeded, &native,
+    QObject::connect(&native,
+                     &EUI::EUpload::succeeded,
+                     &native,
                      [&](const QString &path, const QByteArray &response)
-                     {
-                         released = path == paths.first() && response == "ok" && QFile::remove(path);
-                     });
+                     { released = path == paths.first() && response == "ok" && QFile::remove(path); });
     if (!native.addFiles({paths.first()}) || !native.submit() || !QTest::qWaitFor([&] { return !native.busy(); }))
         return 11;
     if (!released)

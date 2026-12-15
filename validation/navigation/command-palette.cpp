@@ -14,10 +14,10 @@
 #include <QQmlComponent>
 #include <QQuickItemGrabResult>
 
-#include "ECommandPalette.h"
 #include "EIcons.h"
-#include "EConfigProvider.h"
 #include "style/ETheme.h"
+#include "ECommandPalette.h"
+#include "EConfigProvider.h"
 
 int main(int argc, char **argv)
 {
@@ -253,6 +253,7 @@ int main(int argc, char **argv)
                     qFatal("Resized reference capture timed out");
                 check("owner-resize",
                       dialog.width() == qRound(reference->property("width").toReal()) &&
+                          dialog.height() == qRound(reference->property("height").toReal()) &&
                           qAbs(dialog.y() - owner.y() - reference->property("y").toReal()) <= .5);
                 QMetaObject::invokeMethod(reference, "close");
                 dialog.close();

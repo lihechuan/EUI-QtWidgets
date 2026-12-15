@@ -105,6 +105,142 @@ int main(int argc, char **argv)
         QTest::keyClick(&panel, Qt::Key_Home);
         QTest::keyClick(&panel, Qt::Key_Return);
         check("keyboard-home-zero", panel.value().toString() == "2024-02-12");
+        panel.setType("quarter");
+        panel.setValue("2024-Q1");
+        panel.show();
+        QApplication::setActiveWindow(&panel);
+        panel.focusCalendar();
+        auto *focus = QApplication::focusWidget();
+        check("quarter-keyboard-focus", focus == &panel);
+        if (focus)
+        {
+            QTest::keyClick(focus, Qt::Key_Right);
+            QApplication::processEvents();
+            auto *outline = panel.findChild<QWidget *>("datePanelFocus");
+            auto *periods = panel.findChild<QWidget *>("datePanelPeriods");
+            auto *grid    = qobject_cast<QGridLayout *>(periods->layout());
+            auto *second  = qobject_cast<EUI::EButton *>(grid->itemAtPosition(0, 1)->widget());
+            check("quarter-focus-before-selection",
+                  second && second->text() == "Q2" && outline && outline->isVisible() &&
+                      outline->geometry() == second->geometry() && panel.value().toString() == "2024-Q1");
+            QTest::keyClick(focus, Qt::Key_Return);
+            panel.clearFocus();
+            check("quarter-outline-hidden-without-focus", outline && !outline->isVisible());
+        }
+        check("quarter-keyboard-right", panel.value().toString() == "2024-Q2");
+        auto *periods = panel.findChild<QWidget *>("datePanelPeriods");
+        auto *grid    = qobject_cast<QGridLayout *>(periods->layout());
+        auto *third   = grid->itemAtPosition(0, 2)->widget();
+        check("period-button-tab-focus", bool(third->focusPolicy() & Qt::TabFocus));
+        third->setFocus(Qt::TabFocusReason);
+        QApplication::processEvents();
+        auto *outline = panel.findChild<QWidget *>("datePanelFocus");
+        check("period-button-tab-outline", outline && outline->isVisible() && outline->geometry() == third->geometry());
+        check("period-button-fills-column", third->width() == grid->cellRect(0, 2).width());
+        QTest::keyClick(third, Qt::Key_Space);
+        check("period-button-space-selects", panel.value().toString() == "2024-Q3");
+        panel.setView(QDate(2024, 1, 31));
+        QTest::keyClick(&panel, Qt::Key_Down);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("quarter-keyboard-next-row", panel.value().toString() == "2024-Q4");
+        QTest::keyClick(&panel, Qt::Key_Right);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("quarter-keyboard-next-year", panel.value().toString() == "2025-Q1");
+        panel.setMinimumDate(QDate(2024, 5, 17));
+        panel.setMaximumDate(QDate(2024, 10, 1));
+        panel.setDisabledDate([](const QDate &date)
+                              { return date != QDate(2024, 5, 17) && date != QDate(2024, 10, 1); });
+        panel.setView(QDate(2024, 5, 17));
+        check("quarter-skips-disabled", panel.navigate(1) && panel.monthShown() == 10);
+        check("quarter-stops-at-maximum", !panel.navigate(1));
+        check("quarter-reaches-partial-minimum", panel.navigate(-1) && panel.monthShown() == 5);
+        check("quarter-stops-at-minimum", !panel.navigate(-1));
+        panel.setType("date");
+        panel.setViewMode("month");
+        panel.setView(QDate(2024, 10, 1));
+        check("month-drill-down-partial", panel.navigate(-1) && panel.monthShown() == 5);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("month-drill-down-selects-allowed-day", panel.value().toString() == "2024-05-17");
+        panel.setViewMode("month");
+        check("month-drill-down-rejects-disabled",
+              !panel.selectPeriod(QDate(2024, 6, 1)) && panel.viewMode() == "month");
+        auto *may = grid->itemAtPosition(1, 1)->widget();
+        QTest::mouseClick(may, Qt::LeftButton);
+        check("month-click-enters-date-view", panel.viewMode() == "date");
+        panel.setValue(QString());
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("month-click-focuses-allowed-day", panel.value().toString() == "2024-05-17");
+        panel.setDisabledDate({});
+        panel.setMinimumDate({});
+        panel.setMaximumDate({});
+        panel.setType("month");
+        panel.setView(QDate(2024, 1, 31));
+        QTest::keyClick(&panel, Qt::Key_Right);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("month-after-january-31", panel.value().toString() == "2024-02");
+        panel.setType("year");
+        panel.setMaximumDate(QDate(2025, 1, 10));
+        panel.setView(QDate(2024, 2, 29));
+        QTest::keyClick(&panel, Qt::Key_Right);
+        QTest::keyClick(&panel, Qt::Key_Return);
+        check("year-after-leap-day", panel.value().toString() == "2025");
+        panel.setType("date");
+        panel.setValue("2024-02-29");
+        panel.focusCalendar();
+        focus = QApplication::focusWidget();
+        QSignalSpy nativeSelection(&panel, &QCalendarWidget::selectionChanged);
+        QSignalSpy nativeActivation(&panel, &QCalendarWidget::activated);
+        QSignalSpy picked(&panel, &EUI::EDatePickerPanel::picked);
+        if (focus)
+        {
+            QTest::keyClick(focus, Qt::Key_Right);
+            check("day-navigation-native-selection",
+                  panel.selectedDate() == QDate(2024, 3, 1) && nativeSelection.count() == 1 && picked.isEmpty() &&
+                      panel.value().toString() == "2024-02-29");
+            QTest::keyClick(focus, Qt::Key_Return);
+        }
+        check("day-keyboard-after-period-view", panel.value().toString() == "2024-03-01");
+        check("day-native-activation",
+              nativeActivation.count() == 1 && nativeActivation.first().first().toDate() == QDate(2024, 3, 1) &&
+                  picked.count() == 1);
+        panel.setValue("2024-01-31");
+        panel.focusCalendar();
+        focus = QApplication::focusWidget();
+        if (focus)
+        {
+            QTest::keyClick(focus, Qt::Key_PageDown);
+            check("day-page-down-native-selection", panel.selectedDate() == QDate(2024, 2, 29));
+            QTest::keyClick(focus, Qt::Key_Return);
+        }
+        check("day-page-down-clamps-month-end", panel.value().toString() == "2024-02-29");
+        panel.setValue("2024-02-15");
+        panel.setFirstDayOfWeek(Qt::Sunday);
+        panel.resize(441, 360);
+        auto *gridView = panel.findChild<QAbstractItemView *>();
+        for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft})
+        {
+            for (const bool weeks : {false, true})
+            {
+                panel.setLayoutDirection(direction);
+                panel.setShowWeekNumber(weeks);
+                QApplication::processEvents();
+                auto *viewport   = gridView->viewport();
+                const int start  = weeks ? 24 : 0;
+                const qreal step = (viewport->width() - start + 6) / 7.;
+                const int x      = qRound(start + (4 + .5) * step - 3);
+                const int y      = qRound(30 + 2.5 * (viewport->height() - 24) / 6. - 3);
+                const QPoint hit(direction == Qt::RightToLeft ? viewport->width() - 1 - x : x, y);
+                const auto index = gridView->indexAt(hit);
+                QSignalSpy selected(&panel, &EUI::EDatePickerPanel::picked);
+                QTest::mouseClick(viewport, Qt::LeftButton, {}, hit);
+                check(QString("grid-hit-%1-weeks-%2").arg(int(direction)).arg(weeks),
+                      index.row() == 3 && index.column() == 4 + int(weeks) && selected.count() == 1 &&
+                          panel.value().toString() == "2024-02-15");
+            }
+        }
+        panel.setEnabled(false);
+        check("disabled-panel-rejects-navigation", !panel.navigate(1));
         QFile report(output.filePath("report.json"));
         report.open(QIODevice::WriteOnly);
         report.write(QJsonDocument(QJsonObject{{"total", samples.size()}, {"failures", failures}, {"samples", samples}})

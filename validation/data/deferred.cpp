@@ -14,8 +14,8 @@
 #include <QQmlExpression>
 #include <QQuickItemGrabResult>
 
-#include "EDeferred.h"
 #include "EClip.h"
+#include "EDeferred.h"
 #include "EContainer.h"
 #include "style/ETheme.h"
 
@@ -82,6 +82,8 @@ int main(int argc, char **argv)
                                        QString("margin-edge"),
                                        QString("partial-out"),
                                        QString("viewport-change"),
+                                       QString("viewport-ancestor-enter"),
+                                       QString("viewport-ancestor-exit"),
                                        QString("once-change"),
                                        QString("zero-placeholder"),
                                        QString("parent-resize")})
@@ -92,7 +94,8 @@ int main(int argc, char **argv)
             EUI::ETheme::instance()->setDark(dark);
             const bool plain = variant == "plain-parent" || variant == "viewport-parent" || variant == "clip-parent" ||
                                variant == "viewport-change" || variant == "parent-resize";
-            const bool once    = !variant.startsWith("repeat");
+            const bool moveViewport = variant.startsWith("viewport-ancestor-");
+            const bool once         = !variant.startsWith("repeat") && !moveViewport;
             const bool content = variant != "no-content";
             const int width = variant == "zero-width" ? 0 : 100, height = variant == "zero-height"   ? 0
                                                                           : variant == "placeholder" ? 150
@@ -116,12 +119,14 @@ int main(int argc, char **argv)
             view.setFlag(Qt::WindowDoesNotAcceptFocus);
             view.setOpacity(0);
             view.engine()->addImportPath(QString::fromLocal8Bit(argv[1]));
+            const auto viewport = moveViewport ? "sibling" : variant == "viewport-parent" ? "panel" : "null";
             QQmlComponent component(view.engine());
             component.setData(
                 QString("import QtQuick 2.15\nimport EUI "
                         "1.0\nRectangle{id:host;width:400;height:300;color:ETheme.dark?'#141414':'#ffffff';Component."
                         "onCompleted:ETheme.setDark(%1);Component{id:newContent;Rectangle{implicitWidth:100;"
-                        "implicitHeight:55;color:'#6080c0'}}Item{id:panel;x:0;y:0;width:%2;height:%3;clip:%15;"
+                        "implicitHeight:55;color:'#6080c0'}}Item{id:group;x:%16;Item{id:sibling;width:120;height:180}}"
+                        "Item{id:panel;x:0;y:0;width:%2;height:%3;clip:%15;"
                         "EDeferred{objectName:'reference';x:%4;y:%5;width:%6;height:%7;once:%8;asynchronous:%9;visible:"
                         "%10;enabled:%11;margin:%12;placeholderHeight:150;viewport:%13;%14}}}")
                     .arg(dark ? "true" : "false")
@@ -136,8 +141,9 @@ int main(int argc, char **argv)
                          variant == "hidden" ? "false" : "true",
                          variant == "disabled" ? "false" : "true")
                     .arg(margin)
-                    .arg(variant == "viewport-parent" ? "panel" : "null", properties)
+                    .arg(viewport, properties)
                     .arg(variant == "clip-parent" ? "true" : "false")
+                    .arg(variant == "viewport-ancestor-enter" ? 200 : 0)
                     .toUtf8(),
                 QUrl());
             auto *root = component.create();
@@ -158,6 +164,10 @@ int main(int argc, char **argv)
             EUI::EContainer *panel = variant == "clip-parent" ? new EUI::EClip(&owner) : new EUI::EContainer(&owner);
             delete panel->contentLayout();
             panel->setGeometry(0, 0, plain ? 100 : 400, plain ? 100 : 300);
+            QWidget group(&owner);
+            QWidget sibling(&group);
+            group.setGeometry(variant == "viewport-ancestor-enter" ? 200 : 0, 0, 120, 180);
+            sibling.setGeometry(group.rect());
             EUI::EDeferred widget(panel);
             widget.setPlaceholderHeight(150);
             widget.setOnce(once);
@@ -169,6 +179,8 @@ int main(int argc, char **argv)
                 widget.setFactory([] { return new DeferredContent; });
             if (variant == "viewport-parent")
                 widget.setViewport(panel);
+            if (moveViewport)
+                widget.setViewport(&sibling);
             owner.show();
             panel->show();
             widget.setVisible(variant != "hidden");
@@ -225,6 +237,12 @@ int main(int argc, char **argv)
             {
                 eval("viewport=parent");
                 widget.setViewport(panel);
+            }
+            if (moveViewport)
+            {
+                const int left = variant == "viewport-ancestor-enter" ? 0 : 200;
+                eval(QString("group.x=%1").arg(left));
+                group.move(left, 0);
             }
             if (variant == "once-change")
             {

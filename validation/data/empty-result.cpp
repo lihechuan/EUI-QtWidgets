@@ -13,8 +13,10 @@
 #include <QQmlComponent>
 #include <QQuickItemGrabResult>
 
-#include "EIcons.h"
+#include "ETree.h"
 #include "EEmpty.h"
+#include "EIcons.h"
+#include "ETable.h"
 #include "EResult.h"
 #include "style/ETheme.h"
 
@@ -55,6 +57,67 @@ int main(int argc, char **argv)
     QDir().mkpath(output.absolutePath());
     QJsonArray samples;
     int failures = 0;
+    const auto check = [&](const QString &name, bool matched)
+    {
+        samples.append(QJsonObject{{"case", name}, {"matched", matched}});
+        failures += !matched;
+    };
+    for (bool empty : {true, false})
+    {
+        QWidget host;
+        host.setAttribute(Qt::WA_DontShowOnScreen);
+        auto *control       = empty ? static_cast<QWidget *>(new EUI::EEmpty(&host)) : new EUI::EResult(&host);
+        const auto name     = empty ? QStringLiteral("empty") : QStringLiteral("result");
+        const QSize initial = control->sizeHint();
+        control->resize(initial);
+        host.show();
+        QApplication::processEvents();
+        check(name + "-initial-size", control->sizeHint() == initial);
+        host.hide();
+        auto *action = new StatusContent(30, 20, Qt::blue);
+        if (empty)
+            static_cast<EUI::EEmpty *>(control)->addAction(action);
+        else
+            static_cast<EUI::EResult *>(control)->addAction(action);
+        check(name + "-initial-action-spacing", control->sizeHint().height() == initial.height() + 16 + 20);
+    }
+    const auto emptyVisible = [](QAbstractItemView &view)
+    {
+        QApplication::processEvents();
+        view.grab();
+        auto *empty = view.viewport()->findChild<EUI::EEmpty *>();
+        return empty && empty->isVisibleTo(&view);
+    };
+    QVariantList rows;
+    for (int i = 0; i < 12; ++i)
+        rows.append(QVariantMap{{"id", i + 1}, {"label", QString::number(i + 1)}});
+    EUI::ETree tree;
+    tree.setAttribute(Qt::WA_DontShowOnScreen);
+    tree.show();
+    check("tree-empty", tree.sizeHint() == QSize(260, 120) && emptyVisible(tree));
+    tree.setNodes(rows);
+    check("tree-populated", tree.sizeHint() == QSize(260, 340) && !emptyVisible(tree));
+    tree.filter("missing");
+    check("tree-no-match", tree.sizeHint() == QSize(260, 120) && emptyVisible(tree));
+    tree.filter("");
+    check("tree-reset-filter", !emptyVisible(tree));
+    tree.hide();
+    EUI::ETable table;
+    table.setAttribute(Qt::WA_DontShowOnScreen);
+    table.show();
+    check("table-empty", table.sizeHint() == QSize(560, 166) && emptyVisible(table));
+    table.setLoading(true);
+    check("table-loading", !emptyVisible(table));
+    table.setLoading(false);
+    table.setShowHeader(false);
+    check("table-no-header", table.sizeHint() == QSize(560, 122) && emptyVisible(table));
+    table.setShowHeader(true);
+    table.setColumns({"label"});
+    table.setRows(rows);
+    check("table-populated", table.sizeHint() == QSize(560, 310) && !emptyVisible(table));
+    table.setPagination(true);
+    check("table-paged", table.sizeHint() == QSize(560, 354));
+    table.hide();
     if (qEnvironmentVariableIntValue("EUI_STATUS_LIFECYCLE"))
         for (bool empty : {true, false})
         {

@@ -37,7 +37,9 @@ int main(int argc, char **argv)
     view.engine()->addImportPath(QString::fromLocal8Bit(argv[1]));
     QQmlComponent component(view.engine());
     component.setData(
-        "import EUI 1.0\nimport QtQuick 2.15\nItem{width:400;height:180;EAppBar{objectName:'tested';width:400}}",
+        "import EUI 1.0\nimport QtQuick 2.15\nItem{width:400;height:180;EAppBar{objectName:'tested';width:400;"
+        "Item{objectName:'firstAction';width:24;height:16;visible:false}"
+        "Item{objectName:'secondAction';width:32;height:20;visible:false}}}",
         QUrl());
     auto *root = component.create();
     if (!root)
@@ -51,6 +53,7 @@ int main(int argc, char **argv)
     owner.resize(400, 180);
     owner.setWindowTitle("Window title");
     EUI::EAppBar bar(&owner);
+    const auto initialSize = bar.size();
     bar.resize(400, 40);
     owner.show();
     bar.show();
@@ -72,6 +75,47 @@ int main(int argc, char **argv)
                                    {"widgets", bar.title()}});
     };
     title("default-window-title");
+    const auto checkSize = [&](const QString &name)
+    {
+        QTest::qWait(10);
+        const QSize expected(qRound(reference->implicitWidth()), qRound(reference->implicitHeight()));
+        const bool matched = bar.sizeHint() == expected && bar.size() == QSize(400, 40);
+        failures += !matched;
+        samples.append(QJsonObject{{"case", name},
+                                   {"matched", matched},
+                                   {"referenceWidth", expected.width()},
+                                   {"widgetsWidth", bar.sizeHint().width()}});
+    };
+    checkSize("default-size-hint");
+    check("default-size",
+          initialSize == QSize(qRound(reference->implicitWidth()), qRound(reference->implicitHeight())));
+    for (const char *name : {"showClose", "showMaximize", "showMinimize"})
+    {
+        reference->setProperty(name, false);
+        bar.setProperty(name, false);
+        checkSize(QString("without-") + name);
+    }
+    auto *firstAction  = new QWidget;
+    auto *secondAction = new QWidget;
+    firstAction->setFixedSize(24, 16);
+    secondAction->setFixedSize(32, 20);
+    bar.addActionWidget(firstAction);
+    root->findChild<QQuickItem *>("firstAction")->setVisible(true);
+    checkSize("one-action");
+    bar.addActionWidget(secondAction);
+    root->findChild<QQuickItem *>("secondAction")->setVisible(true);
+    checkSize("two-actions");
+    firstAction->hide();
+    root->findChild<QQuickItem *>("firstAction")->setVisible(false);
+    checkSize("hide-action");
+    delete secondAction;
+    root->findChild<QQuickItem *>("secondAction")->setVisible(false);
+    checkSize("remove-action");
+    for (const char *name : {"showClose", "showMaximize", "showMinimize"})
+    {
+        reference->setProperty(name, true);
+        bar.setProperty(name, true);
+    }
     view.setTitle("Changed window");
     owner.setWindowTitle("Changed window");
     title("window-title-change");

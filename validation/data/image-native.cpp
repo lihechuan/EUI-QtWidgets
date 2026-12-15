@@ -275,9 +275,13 @@ int main(int argc, char **argv)
         const auto binary = QByteArray::fromHex("00ff2b2c23");
         CHECK(output.readAll() == binary);
         output.close();
-        for (const auto &invalid :
-             {"data:image/png;base64,invalid!", "data:image/png;base64,YQ=", "data:image/png;base64",
-              "data:;base64,Y", "data:;base64,YQ===", "data:;base64,AA==AAAA", "data:;base64,Y%0BQ=="})
+        for (const auto &invalid : {"data:image/png;base64,invalid!",
+                                    "data:image/png;base64,YQ=",
+                                    "data:image/png;base64",
+                                    "data:;base64,Y",
+                                    "data:;base64,YQ===",
+                                    "data:;base64,AA==AAAA",
+                                    "data:;base64,Y%0BQ=="})
         {
             dataViewer.setUrlList({invalid});
             CHECK(!dataViewer.downloadPreview(output.fileName()) && !dataViewer.downloadBusy());

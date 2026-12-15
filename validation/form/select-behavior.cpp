@@ -6,17 +6,31 @@
 #include <stdexcept>
 #include <QJsonArray>
 #include <QQmlEngine>
+#include <QSignalSpy>
+#include <QTableView>
 #include <QJsonObject>
+#include <QMouseEvent>
 #include <QApplication>
+#include <QFontMetricsF>
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlExpression>
 
 #include "ESelect.h"
+#include "EUpload.h"
 #include "ECascader.h"
+#include "ETextArea.h"
+#include "ETransfer.h"
+#include "EContainer.h"
+#include "ETextEditor.h"
 #include "ETimeSelect.h"
 #include "ETreeSelect.h"
+#include "ERangeSlider.h"
 #include "style/ETheme.h"
+#include "EConfigProvider.h"
+#include "EDateTimePicker.h"
+#include "EColorPickerPanel.h"
+#include "style/EControlStyle.h"
 
 class SelectProbe : public EUI::ESelect
 {
@@ -255,8 +269,391 @@ int main(int argc, char **argv)
         }
         check(filter, matched, true);
     }
+    else if (filter == "transfer-checks")
+    {
+        EUI::ETransfer transfer;
+        transfer.setAttribute(Qt::WA_DontShowOnScreen);
+        transfer.resize(transfer.sizeHint());
+        transfer.setItems({"Apple", "Pear", "Kiwi"});
+        transfer.show();
+        QTest::qWait(10);
+        auto *list       = transfer.findChild<QListWidget *>("transferSource");
+        const auto click = [&](int row, int x)
+        {
+            const auto area = list->visualItemRect(list->item(row));
+            QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(x, area.center().y()));
+        };
+        click(0, 60);
+        click(1, 60);
+        check("row-click-adds-to-checked",
+              QJsonArray::fromVariantList(transfer.checkedKeys(false)),
+              QJsonArray{"Apple", "Pear"});
+        click(0, 60);
+        check("row-click-unchecks", QJsonArray::fromVariantList(transfer.checkedKeys(false)), QJsonArray{"Pear"});
+        click(0, 9);
+        check("indicator-toggle-once", transfer.checkedKeys(false).contains("Apple"), true);
+        transfer.setFilterMethod([](const QString &text, const QVariantMap &record)
+                                 { return record.value("label") == (text.isEmpty() ? "Pear" : text); });
+        check("custom-empty-query", list->item(0)->isHidden() && !list->item(1)->isHidden(), true);
+        transfer.setFilterText(false, "Kiwi");
+        check("custom-filter-query", !list->item(2)->isHidden() && list->item(1)->isHidden(), true);
+        transfer.setFilterMethod({});
+        transfer.setFilterText(false, {});
+        transfer.checkKey("Apple", false, false);
+        transfer.checkKey("Pear", false, false);
+        list->setCurrentRow(2, QItemSelectionModel::NoUpdate);
+        QTest::keyClick(list, Qt::Key_Space);
+        check("keyboard-check", QJsonArray::fromVariantList(transfer.checkedKeys(false)), QJsonArray{"Kiwi"});
+        QTest::keyClick(list, Qt::Key_Right, Qt::ControlModifier);
+        check("keyboard-move", QJsonArray::fromVariantList(transfer.value()), QJsonArray{"Kiwi"});
+        auto *target = transfer.findChild<QListWidget *>("transferTarget");
+        transfer.setDraggable(true);
+        const QPoint from = list->visualItemRect(list->item(0)).center();
+        const QPoint to =
+            list->viewport()->mapFromGlobal(target->viewport()->mapToGlobal(target->viewport()->rect().center()));
+        QTest::mousePress(list->viewport(), Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseRelease(list->viewport(), Qt::LeftButton, Qt::NoModifier, to);
+        check("drag-to-other-panel", QJsonArray::fromVariantList(transfer.value()), QJsonArray{"Kiwi", "Apple"});
+        int replacements = 0;
+        transfer.setFilterMethod(
+            [&](const QString &, const QVariantMap &)
+            {
+                ++replacements;
+                transfer.setFilterMethod([](const QString &, const QVariantMap &row)
+                                         { return row.value("label") != "Kiwi"; });
+                return false;
+            });
+        check("replacement-applies-to-both-panels",
+              replacements == 1 && !list->item(0)->isHidden() && target->count() == 2 && !target->item(0)->isHidden() &&
+                  target->item(1)->isHidden(),
+              true);
+        int calls = 0;
+        std::function<bool(const QString &, const QVariantMap &)> replaceSelf;
+        replaceSelf = [&](const QString &, const QVariantMap &)
+        {
+            ++calls;
+            transfer.setFilterMethod(replaceSelf);
+            return false;
+        };
+        transfer.setFilterMethod(replaceSelf);
+        check("self-replacing-filter-is-bounded", calls, 4);
+        transfer.setFilterMethod(
+            [](const QString &, const QVariantMap &row)
+            {
+                if (row.value("label") == "Kiwi")
+                    throw std::runtime_error("invalid row");
+                return true;
+            });
+        check("throw-isolates-one-row",
+              !list->item(0)->isHidden() && !target->item(0)->isHidden() && target->item(1)->isHidden(),
+              true);
+        transfer.setFilterMethod({});
+        check("clearing-after-throw-restores-rows",
+              !list->item(0)->isHidden() && !target->item(0)->isHidden() && !target->item(1)->isHidden(),
+              true);
+        QPointer<EUI::ETransfer> transient(new EUI::ETransfer);
+        transient->setItems({"Transient"});
+        transient->setFilterMethod(
+            [&](const QString &, const QVariantMap &)
+            {
+                delete transient.data();
+                return true;
+            });
+        check("filter-releases-component", transient.isNull(), true);
+        QPointer<EUI::ETransfer> duringMove(new EUI::ETransfer);
+        duringMove->setItems({"A", "B"});
+        bool notified = false;
+        QObject::connect(duringMove, &EUI::ETransfer::moved, [&] { delete duringMove.data(); });
+        QObject::connect(duringMove, &EUI::ETransfer::changed, [&] { notified = true; });
+        duringMove->move({"A"}, true);
+        check("move-handler-can-release-component", !duringMove && !notified, true);
+
+        QPointer<EUI::ETransfer> duringFilter(new EUI::ETransfer);
+        duringFilter->setItems({"A", "B"});
+        bool release = false;
+        duringFilter->setFilterMethod(
+            [&](const QString &, const QVariantMap &)
+            {
+                if (release)
+                    delete duringFilter.data();
+                return true;
+            });
+        release = true;
+        duringFilter->move({"A"}, true);
+        check("filter-can-release-during-move", duringFilter.isNull(), true);
+
+        EUI::EConfigProvider provider;
+        EUI::ETransfer model(&provider);
+        model.setItems({"A", "B", "C"});
+        model.checkKey("A", true, false);
+        model.checkKey("B", true, false);
+        model.setValue({"A"});
+        check("external-value-prunes-checks", QJsonArray::fromVariantList(model.checkedKeys(false)), QJsonArray{"B"});
+        QSignalSpy moved(&model, &EUI::ETransfer::moved);
+        model.move({"A", "B", "B", "Z"}, true);
+        check("distinct-additions", moved.size() == 1 && moved.last().at(2).toList() == QVariantList{"B"}, true);
+        model.move({"A", "C", "B"}, false);
+        check("actual-removals", moved.size() == 2 && moved.last().at(2).toList() == QVariantList{"A", "B"}, true);
+        model.move({"Z"}, true);
+        check("no-empty-move-notification", moved.size(), 2);
+        model.setReorderable(true);
+        model.setValue({"A", "unloaded", "B"});
+        model.reorder(true, 0, 1);
+        check("unloaded-keys-retain-position",
+              QJsonArray::fromVariantList(model.value()),
+              QJsonArray{"B", "unloaded", "A"});
+        model.checkKey("A", true, true);
+        model.checkKey("B", true, true);
+        model.setData({QVariantMap{{"key", "A"}, {"label", "New label"}}});
+        check("refreshed-valid-checks", QJsonArray::fromVariantList(model.checkedKeys(true)), QJsonArray{"A"});
+        model.setData({QVariantMap{{"key", 1}, {"label", "Number"}}, QVariantMap{{"key", "1"}, {"label", "Text"}}});
+        model.setValue({1});
+        QSignalSpy changes(&model, &EUI::ETransfer::valueChanged);
+        model.setValue({"1"});
+        check(
+            "typed-value-change", changes.size() == 1 && model.value().first().userType() == QMetaType::QString, true);
+
+        EUI::ETransfer remapped;
+        const QVariantMap roles = {{"key", "id"}, {"label", "name"}, {"disabled", "locked"}};
+        remapped.setData({QVariantMap{{"id", 1}, {"name", "First"}},
+                          QVariantMap{{"key", "fallback"}, {"label", "Default"}},
+                          QVariantMap{{"id", 2}, {"name", "Second"}},
+                          QVariantMap{{"id", 3}, {"name", "Third"}, {"locked", true}}});
+        remapped.setProps(roles);
+        check("roles-after-data", remapped.data().size() == 3 && remapped.panelData(false).size() == 3, true);
+        remapped.setReorderable(true);
+        check("reorder-with-omitted-row", remapped.reorder(false, 0, 1), true);
+        remapped.move({3, 2}, true);
+        check("custom-disabled-role", QJsonArray::fromVariantList(remapped.value()), QJsonArray{2});
+        remapped.setProps({});
+        const auto defaults = remapped.panelData(false);
+        check(
+            "recover-default-roles", defaults.size() == 1 && defaults.first().toMap().value("key") == "fallback", true);
+        remapped.setProps(roles);
+        check("keep-reordered-data",
+              remapped.data().size() == 3 && remapped.data().first().toMap().value("id") == 2,
+              true);
+        remapped.setData({QVariantMap{{"id", 7}, {"key", "same"}}, QVariantMap{{"id", 8}, {"key", "same"}}});
+        remapped.setProps({});
+        check("deduplicate-after-role-change", remapped.panelData(false).size() == 1, true);
+        remapped.setProps(roles);
+        check("recover-unique-rows", remapped.panelData(false).size() == 2, true);
+        remapped.setItems({"A", "B"});
+        bool replaceRows = true;
+        remapped.setFilterMethod(
+            [&](const QString &, const QVariantMap &)
+            {
+                if (replaceRows)
+                {
+                    replaceRows = false;
+                    remapped.setData({QVariantMap{{"key", "C"}, {"label", "New"}}});
+                }
+                return true;
+            });
+        const auto *source = remapped.findChild<QListWidget *>("transferSource");
+        check("replace-rows-in-filter", source && source->count() == 1 && source->item(0)->text() == "New", true);
+
+        const auto locale = [](const QString &prefix)
+        {
+            const QVariantMap labels{{"AvailableItems", prefix + "left"},
+                                     {"SelectedItems", prefix + "right"},
+                                     {"NoOptions", prefix + "none"},
+                                     {"Search2", prefix + "search"}};
+            return QVariantMap{{"name", "en"}, {"texts", labels}};
+        };
+        const auto texts = [&]()
+        {
+            QStringList found;
+            for (auto *label : model.findChildren<EUI::EText *>())
+                found.append(label->text());
+            return found;
+        };
+        provider.setLocale(locale("test-"));
+        app.processEvents();
+        auto *search = model.findChild<EUI::EInput *>("transferSearch");
+        check("local-titles", texts().contains("test-left") && texts().contains("test-right"), true);
+        check("local-empty", texts().contains("test-none"), true);
+        check("local-search", search && search->placeholderText() == "test-search", true);
+        model.setTitles("user-left", "user-right");
+        provider.setLocale(locale("next-"));
+        app.processEvents();
+        check("explicit-titles", texts().contains("user-left") && texts().contains("user-right"), true);
+        check("updated-search", search && search->placeholderText() == "next-search", true);
+    }
+    else if (filter == "color-preset-wrap")
+    {
+        EUI::EColorPickerPanel panel;
+        panel.setAttribute(Qt::WA_DontShowOnScreen);
+        QStringList colors;
+        for (int value = 0; value < 10; ++value)
+            colors.append(QColor::fromRgb(value, 128, 255).name());
+        panel.setPredefine(colors);
+        panel.resize(204, 420);
+        panel.show();
+        QTest::qWait(10);
+        const auto buttons = panel.findChildren<EUI::EButton *>();
+        const auto swatch  = [&](int index)
+        {
+            for (auto *button : buttons)
+                if (button->accessibleName() == colors.at(index))
+                    return button;
+            return static_cast<EUI::EButton *>(nullptr);
+        };
+        check("narrow-panel-width", panel.width(), 204);
+        check("seventh-color-wraps", swatch(6) && swatch(0) && swatch(6)->y() == swatch(0)->y() + 30, true);
+        panel.resize(360, 420);
+        QTest::qWait(10);
+        check("tenth-color-fits", swatch(9) && swatch(0) && swatch(9)->y() == swatch(0)->y(), true);
+        QTest::mouseClick(swatch(9), Qt::LeftButton);
+        check("preset-selects-color", panel.value().toString(), colors.last());
+        panel.setShowAlpha(true);
+        auto *alpha = panel.findChild<QSlider *>("colorAlphaSlider");
+        for (bool dark : {false, true})
+        {
+            EUI::ETheme::instance()->setDark(dark);
+            QApplication::processEvents();
+            const auto pixels = alpha->grab().toImage();
+            const int top     = (alpha->height() - 12) / 2;
+            const auto tokens = EUI::EControlStyle::tokens();
+            check(dark ? "dark-checker-surface" : "light-checker-surface",
+                  pixels.pixelColor(3, top + 2).name(),
+                  tokens.surface.name());
+            check(dark ? "dark-checker-pressed" : "light-checker-pressed",
+                  pixels.pixelColor(3, top + 8).name(),
+                  tokens.surfacePressed.name());
+        }
+    }
+    else if (filter == "public-defaults")
+    {
+        EUI::EContainer container;
+        check(
+            "empty-container", container.sizeHint() == QSize(0, 0) && container.minimumSizeHint() == QSize(0, 0), true);
+        auto *child = new QWidget(&container);
+        child->setFixedSize(20, 30);
+        container.addWidget(child);
+        check("container-with-content", container.sizeHint() == QSize(44, 54), true);
+        delete child;
+        check("container-after-removal", container.sizeHint() == QSize(0, 0), true);
+        container.contentLayout()->setContentsMargins(3, 4, 5, 6);
+        check("container-custom-margins", container.sizeHint() == QSize(8, 10), true);
+        EUI::ETextArea area;
+        area.ensurePolished();
+        const int oneRow = qRound(QFontMetricsF(area.font()).boundingRect(QStringLiteral("Ag")).height() + 14);
+        check("empty-textarea-height", area.sizeHint().height(), qMax(32, oneRow));
+        EUI::ETextEditor editor;
+        editor.setAttribute(Qt::WA_DontShowOnScreen);
+        editor.resize(editor.sizeHint());
+        editor.show();
+        QApplication::processEvents();
+        auto *bold = editor.findChild<EUI::ETextButton *>("textEditorFormat_bold");
+        auto *redo = editor.findChild<EUI::ETextButton *>("textEditorRedo");
+        check("editor-toolbar-one-row", bold && redo && bold->y() == redo->y() && bold->iconPixelSize() == 18, true);
+        editor.resize(200, 300);
+        QApplication::processEvents();
+        check("editor-toolbar-wrap",
+              bold && redo && redo->y() > bold->y() &&
+                  redo->mapTo(&editor, redo->rect().bottomRight()).y() < editor.editor()->y(),
+              true);
+        EUI::ERangeSlider range;
+        check("range-first", range.firstValue(), range.numberMinimum());
+        check("range-second", range.secondValue(), range.numberMaximum());
+        range.setValues(20, 70);
+        check("range-explicit", QJsonArray::fromVariantList(range.modelValue()), QJsonArray{20, 70});
+        EUI::EUpload upload;
+        upload.setAttribute(Qt::WA_DontShowOnScreen);
+        upload.resize(upload.sizeHint());
+        upload.show();
+        QApplication::processEvents();
+        check("upload-width", upload.sizeHint().width(), 360);
+        check("upload-trigger-fills", upload.findChild<QWidget *>("uploadSelectButton")->width(), upload.width());
+        EUI::EColorPickerPanel colors;
+        check("color-size", colors.sizeHint().height(), 254);
+        colors.setShowAlpha(true);
+        check("color-alpha-size", colors.sizeHint().height(), 290);
+        colors.setShowButtons(true);
+        check("color-buttons-size", colors.sizeHint().height(), 334);
+        EUI::ETransfer transfer;
+        check("transfer-width", transfer.sizeHint().width(), 520);
+        check("transfer-height", transfer.sizeHint().height(), 280);
+        auto *list  = transfer.findChild<QListWidget *>("transferSource");
+        auto *empty = list->viewport()->findChild<EUI::EText *>();
+        check("empty-list-label", empty && !empty->isHidden(), true);
+        transfer.setItems({"First"});
+        check("filled-list-label", empty && empty->isHidden(), true);
+        transfer.setFilterText(false, "missing");
+        check("filtered-list-label", empty && !empty->isHidden(), true);
+    }
+    else if (filter == "date-hover")
+    {
+        EUI::EDatePickerPanel panel;
+        panel.setAttribute(Qt::WA_DontShowOnScreen);
+        panel.setType("daterange");
+        panel.setFirstDayOfWeek(Qt::Sunday);
+        panel.setValue(QVariantList{"2024-09-01"});
+        panel.resize(panel.sizeHint());
+        panel.show();
+        QApplication::processEvents();
+        auto *view = panel.findChild<QTableView *>();
+        if (!view)
+            qFatal("Cannot locate calendar view");
+        const auto pointAt = [&](int row, int column)
+        {
+            const auto index = view->model()->index(row, column);
+            const auto point = view->visualRect(index).center();
+            QMouseEvent move(QEvent::MouseMove,
+                             point,
+                             view->viewport()->mapToGlobal(point),
+                             Qt::NoButton,
+                             Qt::NoButton,
+                             Qt::NoModifier);
+            QApplication::sendEvent(view->viewport(), &move);
+            return index.data().toInt();
+        };
+        check("sunday-displayed-day", pointAt(4, 3), 18);
+        check(
+            "sunday-range-preview", panel.isInRange(QDate(2024, 9, 17)) && !panel.isInRange(QDate(2024, 9, 18)), true);
+        check("previous-month-displayed-day", pointAt(1, 5), 30);
+        check("previous-month-preview",
+              panel.isInRange(QDate(2024, 8, 31)) && !panel.isInRange(QDate(2024, 8, 30)),
+              true);
+        panel.setFirstDayOfWeek(Qt::Monday);
+        panel.setShowWeekNumber(true);
+        panel.setHorizontalHeaderFormat(QCalendarWidget::NoHorizontalHeader);
+        panel.setValue(QVariantList{"2024-04-01"});
+        QApplication::processEvents();
+        check("monday-displayed-day", pointAt(3, 4), 18);
+        check(
+            "monday-range-preview", panel.isInRange(QDate(2024, 4, 17)) && !panel.isInRange(QDate(2024, 4, 18)), true);
+        pointAt(3, 0);
+        check("week-number-keeps-preview",
+              panel.isInRange(QDate(2024, 4, 17)) && !panel.isInRange(QDate(2024, 4, 18)),
+              true);
+    }
     else if (filter == "derived")
     {
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        EUI::EDatePicker date;
+        EUI::EDateTimePicker dateTime;
+        EUI::EDatePickerPanel panel;
+        panel.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
+        check("calendar-week-start", int(panel.firstDayOfWeek()), int(Qt::Sunday));
+        check("calendar-date-size", panel.sizeHint().height(), 328);
+        panel.setView(QDate(2024, 2, 1));
+        auto *title = panel.findChild<EUI::ETextButton *>("datePanelTitle");
+        check("calendar-month-title", title ? title->text() : QString(), "2024-2");
+        panel.setType("month");
+        check("calendar-month-size", panel.sizeHint().height(), 284);
+        panel.setType("quarter");
+        check("calendar-quarter-size", panel.sizeHint().height(), 192);
+        panel.setShowFooter(false);
+        check("calendar-no-footer", panel.sizeHint().height(), 162);
+        check("date-width", date.sizeHint().width(), 220);
+        check("datetime-width", dateTime.sizeHint().width(), 280);
+        check("datetime-placeholder", dateTime.placeholderText(), "Select a date and time");
+        date.setIsRange(true);
+        dateTime.setIsRange(true);
+        check("date-range-width", date.sizeHint().width(), 360);
+        check("datetime-range-width", dateTime.sizeHint().width(), 440);
         EUI::ETimeSelect time;
         time.setAttribute(Qt::WA_DontShowOnScreen);
         check("time-range", time.setRange(QTime(8, 0), QTime(9, 0), 30), true);
@@ -266,6 +663,25 @@ int main(int argc, char **argv)
         check("time-commit", time.commitInput("09:00"), true);
         check("time-value", time.value().toString(), "09:00");
         check("time-invalid", time.commitInput("25:00"), false);
+        time.setEditable(true);
+        QSignalSpy timeChanges(&time, &EUI::ETimeSelect::changed);
+        QSignalSpy timeValues(&time, &EUI::ETimeSelect::valueChanged);
+        const auto enterTime = [&](const QString &text)
+        {
+            time.lineEdit()->selectAll();
+            QTest::keyClicks(time.lineEdit(), text);
+            QTest::keyClick(time.lineEdit(), Qt::Key_Return);
+        };
+        enterTime("08:45");
+        check("time-no-insertion", time.count(), 3);
+        check("time-invalid-restored", time.currentText(), "09:00");
+        check("time-invalid-value", time.value().toString(), "09:00");
+        check("time-invalid-notices", timeChanges.count(), 0);
+        enterTime("08:30");
+        QTest::keyClick(time.lineEdit(), Qt::Key_Return);
+        check("time-valid-value", time.value().toString(), "08:30");
+        check("time-valid-notices", timeChanges.count(), 1);
+        check("time-value-notices", timeValues.count(), 1);
         EUI::ETreeSelect tree;
         tree.setAttribute(Qt::WA_DontShowOnScreen);
         tree.setNodes({QVariantMap{{"label", "Parent"},
@@ -278,6 +694,8 @@ int main(int argc, char **argv)
         tree.close();
         EUI::ECascader cascader;
         cascader.setAttribute(Qt::WA_DontShowOnScreen);
+        check("cascader-width", cascader.sizeHint().width(), 280);
+        check("cascader-placeholder", cascader.placeholderText(), "Select a cascading option");
         cascader.setOptions({QVariantMap{{"label", "Parent"},
                                          {"value", "p"},
                                          {"children", QVariantList{QVariantMap{{"label", "Child"}, {"value", "c"}}}}}});

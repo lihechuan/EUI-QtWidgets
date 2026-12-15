@@ -41,14 +41,17 @@ int main(int argc, char *argv[])
     table.setRows(tree);
     const QVariantMap append{{"type", "json"}, {"mode", "append"}};
     int failures = 0;
-    QObject::connect(&table, &EUI::ETable::operationFailed, [&](const QString &action, const QString &message) {
-        if (action == "import" && !message.isEmpty())
-            ++failures;
-    });
+    QObject::connect(&table,
+                     &EUI::ETable::operationFailed,
+                     [&](const QString &action, const QString &message)
+                     {
+                         if (action == "import" && !message.isEmpty())
+                             ++failures;
+                     });
     if (table.importText(R"([{"id":5},{"id":1}])", append) || table.rows() != tree || failures != 1)
         return 9;
-    if (table.insertRows({first}) || table.insertRows({QVariantMap{{"id", 5}}, QVariantMap{{"id", 5.0}}})
-        || table.rows() != tree || table.canUndo())
+    if (table.insertRows({first}) || table.insertRows({QVariantMap{{"id", 5}}, QVariantMap{{"id", 5.0}}}) ||
+        table.rows() != tree || table.canUndo())
         return 10;
     if (!table.importText(R"([{"id":"1"}])", append) || table.rows().size() != 3 || failures != 1)
         return 11;
@@ -59,8 +62,8 @@ int main(int argc, char *argv[])
     if (table.insertRows({QVariantMap{}}) || table.insertRows({QVariantMap{{"id", 0}}, QVariantMap{{"id", -0.0}}}))
         return 14;
     const qint64 large = qint64(1) << 53;
-    if (!table.insertRows({QVariantMap{{"id", large}}, QVariantMap{{"id", large + 1}}})
-        || table.insertRows({QVariantMap{{"id", large + 1}}}) || table.rows().size() != 3)
+    if (!table.insertRows({QVariantMap{{"id", large}}, QVariantMap{{"id", large + 1}}}) ||
+        table.insertRows({QVariantMap{{"id", large + 1}}}) || table.rows().size() != 3)
         return 15;
     table.setRowKey({});
     return table.insertRows({first, first}) && table.rows().size() == 5 ? 0 : 16;
