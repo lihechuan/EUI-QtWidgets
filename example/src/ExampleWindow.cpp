@@ -803,7 +803,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     connect(repository,
             &QPushButton::clicked,
             this,
-            [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/lihechuan/EUI"))); });
+            [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/lihechuan/EUI-QtWidgets"))); });
     m_language->setObjectName("galleryLanguageSwitch");
     m_appBar->addActionWidget(m_language);
     auto *theme = new EThemeSwitch(m_appBar);
