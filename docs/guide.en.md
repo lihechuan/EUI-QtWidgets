@@ -1,16 +1,16 @@
 # EUI-QtWidgets usage guide
 
-English | [简体中文](guide.zh-CN.md)
+English · [简体中文](guide.zh-CN.md) · [Project overview](../README.md) · [Component index](component-alignment.en.md) · [Changelog](../CHANGELOG.md)
 
 ## 1. Prerequisites
 
 Use C++17, CMake 3.20+, Ninja, and a desktop Qt Kit. Qt 5.15 and Qt 6 are supported. Match the compiler and architecture to the Kit.
 
-Widgets, Network, and PrintSupport are required. Default builds also use WebEngineWidgets (Apache ECharts), MultimediaWidgets (media player). Qt Quick, a QML engine, Python, and the original EUI plugin are not required.
+Widgets, Network, and PrintSupport are required. The default build also uses WebEngineWidgets and WebChannel for Apache ECharts and MultimediaWidgets for media playback. The library and Gallery run without a QML engine or the original EUI plugin.
 
 ## 2. Build the library
 
-Run in a compiler developer shell, replacing the Qt Kit path:
+Run these commands from the repository root in a Windows developer PowerShell with your Qt Kit path. If you used the [minimal build](../README.md#build-the-gallery), use a fresh build directory or explicitly set both optional modules to `ON` to replace the cached settings.
 
 ```powershell
 $qtKit = 'D:/Qt/your-desktop-kit'
@@ -19,7 +19,7 @@ cmake -S . -B build/local -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PA
 cmake --build build/local --parallel
 ```
 
-Outputs include the `EUIWidgets` static library, the Gallery at `bin/Release/example.exe`. Set `-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=...` to separate executable directories when building multiple Qt versions.
+This builds the `EUIWidgets` static library and the Gallery at `bin/Release/example.exe`. Set `-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=...` to separate executable directories when building multiple Qt versions.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
@@ -27,31 +27,42 @@ Outputs include the `EUIWidgets` static library, the Gallery at `bin/Release/exa
 | `EUI_WITH_WEBENGINE` | ON | Build Apache ECharts; disabled builds show a module notice in that widget |
 | `EUI_WITH_MULTIMEDIA` | ON | Build the media player; disabled builds show a module notice in that widget |
 
-Ordinary Widgets controls do not require WebEngine. Disable the two optional modules when only forms, tables, and similar controls are needed.
+To build only the static library with the three required Qt modules, use a separate build directory.
+
+```powershell
+cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release `
+    "-DCMAKE_PREFIX_PATH=$qtKit" -DEUI_BUILD_EXAMPLES=OFF `
+    -DEUI_WITH_WEBENGINE=OFF -DEUI_WITH_MULTIMEDIA=OFF
+cmake --build build/core --target EUIWidgets --parallel
+```
 
 For an `EECharts` widget, `available()` reports whether this build includes WebEngine. Wait for `ready()` before dispatching chart actions. If ECharts rejects an option, `failed(message)` reports the error. Call `clear()` to recover with an empty chart or `setOption(validOption)` to supply a replacement.
 
 ## 3. Application integration
 
-Integrate the source directly:
+For a source build, place the repository under `third_party/EUI-QtWidgets` and use the [sample main.cpp](../example/integration/main.cpp). Configure the optional modules in the parent build.
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(MyApp LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
-add_subdirectory(path/to/EUI-QtWidgets eui)
+add_subdirectory(third_party/EUI-QtWidgets)
 add_executable(MyApp main.cpp)
 target_link_libraries(MyApp PRIVATE EUI::Widgets)
 ```
 
-Alternatively, install the library and consume its CMake package:
+To reuse an installed SDK, replace the `add_subdirectory` line with `find_package(EUIQtWidgets CONFIG REQUIRED)`. Keep the same `EUI::Widgets` target. Build the [standalone consumer](../example/integration/CMakeLists.txt) to verify the installation. To install the core-only library, substitute `build/core` for `build/local`.
 
 ```powershell
-cmake --install build/local --prefix D:/SDK/EUI-QtWidgets
+$sdk = "$PWD/build/sdk"
+cmake --install build/local --prefix "$sdk"
 cmake -S example/integration -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release `
-    "-DCMAKE_PREFIX_PATH=$qtKit;D:/SDK/EUI-QtWidgets"
+    "-DCMAKE_PREFIX_PATH=$qtKit;$sdk"
 cmake --build build/consumer
+& ./build/consumer/consumer.exe
 ```
+
+The consumer opens a **Save** button. The SDK contains headers, the static library and CMake package files. It uses the same Qt major version and optional modules as the library build. Deploy your application's Qt runtime separately.
 
 To install Debug and Release together, choose one SDK prefix per Qt Kit. Use a Kit with Debug libraries for a Debug build.
 
@@ -198,12 +209,12 @@ Open the root `CMakeLists.txt` in Qt Creator, choose `example` as the run target
 
 Check for updates uses GitHub release metadata and displays status/progress. It downloads matching Widgets portable packages, verifies SHA-256, stages files, and restarts; missing startup acknowledgement triggers rollback. Assets must use `EUI-QtWidgets-Gallery-VERSION-PLATFORM-ARCH-qtMAJOR-portable.zip`. Windows packages require the root directory `EUI-QtWidgets-Gallery`, executable `EUI-QtWidgets-Gallery.exe`, matching Qt runtime libraries, `platforms/qwindows.dll`, and `qt.conf`. Development output directories are protected from in-place update. Original QML Gallery packages are excluded.
 
-No release assets have been built or published in this task. Real updates require matching packages and checksums; installation and rollback were exercised only in local temporary directories.
+Version 1.4.0 is distributed as source for Qt Widgets. To update a source build, update your checkout and rebuild it. The updater currently checks the [main EUI releases](https://github.com/lihechuan/EUI/releases) for Widgets-specific packages. The QML Gallery downloads cannot update this edition.
 
 ## 6. Troubleshooting
 
 - Missing Qt module: install it or disable the corresponding optional module above.
 - Missing DLL or platform plugin: prepend the matching Kit's `bin` to PATH; use its `windeployqt` / `macdeployqt` when deploying.
 - Mixed Qt 5 / Qt 6: use separate build directories, executable directories, and runtime environments.
-- Running `example.exe` alone fails: build output has not been deployed with Qt runtime libraries; use a Kit environment or the deployment script.
+- If CMake cannot find `EUIQtWidgets`, check that the SDK prefix contains `lib/cmake/EUIQtWidgets/EUIQtWidgetsConfig.cmake`. Pass the SDK prefix and Qt Kit together in `CMAKE_PREFIX_PATH`.
 - QML properties cannot be used directly: this edition exposes C++ / QWidget APIs. See the [migration status](migration.en.md).

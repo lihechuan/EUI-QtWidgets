@@ -22,7 +22,8 @@ for file in sources:
     if file.suffix in {".cpp", ".h"}:
         assert not re.search(r"#include\s*[<\"](?:QQuick|QQml)", text), f"QML dependency: {file}"
 
-for file in [root / "README.md", *(root / "docs").glob("*.md")]:
+for file in [root / "README.md", root / "CONTRIBUTING.md", *(root / "docs").glob("*.md"),
+             *(root / "validation").rglob("*.md")]:
     for target in re.findall(r"\]\(([^)]+)\)", file.read_text(encoding="utf-8")):
         if any(character.isspace() for character in target):
             continue

@@ -1,16 +1,16 @@
 # EUI-QtWidgets 使用指南
 
-[English](guide.en.md) | 简体中文
+[English](guide.en.md) · 简体中文 · [项目简介](README.zh-CN.md) · [组件目录](component-alignment.zh-CN.md) · [更新记录](../CHANGELOG.md)
 
 ## 1. 环境准备
 
 使用 C++17、CMake 3.20+、Ninja 和桌面 Qt Kit。支持 Qt 5.15 和 Qt 6，使用与 Qt Kit 匹配的编译器和架构。
 
-必需模块为 Widgets、Network 和 PrintSupport。默认还构建 WebEngineWidgets（Apache ECharts）、MultimediaWidgets（媒体播放器）。无需 Qt Quick、QML 引擎、Python 或原 EUI 插件。
+必需模块为 Widgets、Network 和 PrintSupport。默认构建的 Apache ECharts 还需要 WebEngineWidgets 和 WebChannel，媒体播放器还需要 MultimediaWidgets。组件库和 Gallery 运行时无需加载 QML 引擎或原 EUI 插件。
 
 ## 2. 构建组件库
 
-在编译器开发者终端中运行，替换 Qt Kit 路径：
+在 Windows 开发者 PowerShell 中进入仓库根目录，将 Qt Kit 路径换成实际目录。若已按[最小依赖方式](README.zh-CN.md#构建并运行-gallery)构建过 Gallery，换一个构建目录或显式将两个可选模块设为 `ON`，避免沿用缓存的关闭选项。
 
 ```powershell
 $qtKit = 'D:/Qt/your-desktop-kit'
@@ -27,31 +27,42 @@ cmake --build build/local --parallel
 | `EUI_WITH_WEBENGINE` | ON | 构建 Apache ECharts，关闭后对应控件显示模块说明 |
 | `EUI_WITH_MULTIMEDIA` | ON | 构建媒体播放器，关闭后对应控件显示模块说明 |
 
-普通 Widgets 组件不依赖 WebEngine。仅使用表单、表格等组件时，可以关闭两项可选模块。
+如果只需要静态库，可以用独立目录构建，仅依赖三个必需的 Qt 模块。
+
+```powershell
+cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release `
+    "-DCMAKE_PREFIX_PATH=$qtKit" -DEUI_BUILD_EXAMPLES=OFF `
+    -DEUI_WITH_WEBENGINE=OFF -DEUI_WITH_MULTIMEDIA=OFF
+cmake --build build/core --target EUIWidgets --parallel
+```
 
 使用 `EECharts` 时，可通过 `available()` 检查构建是否包含 WebEngine。收到 `ready()` 信号后即可发送图表操作。如果 ECharts 拒绝配置，`failed(message)` 会报告原因。调用 `clear()` 可恢复为空图表，也可以调用 `setOption(validOption)` 替换配置。
 
 ## 3. 接入自己的应用
 
-工程内直接接入：
+直接使用源码时，将仓库放在应用工程的 `third_party/EUI-QtWidgets` 目录下，入口文件可参考 [main.cpp](../example/integration/main.cpp)。可选模块由应用工程在配置时指定。
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(MyApp LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
-add_subdirectory(path/to/EUI-QtWidgets eui)
+add_subdirectory(third_party/EUI-QtWidgets)
 add_executable(MyApp main.cpp)
 target_link_libraries(MyApp PRIVATE EUI::Widgets)
 ```
 
-也可先安装组件库，然后使用 CMake 包：
+需要复用已安装的 SDK 时，将上面的 `add_subdirectory` 一行换成 `find_package(EUIQtWidgets CONFIG REQUIRED)`，仍然链接 `EUI::Widgets`。用[独立接入示例](../example/integration/CMakeLists.txt)验证安装结果。若只构建了基础静态库，将安装命令中的 `build/local` 换成 `build/core`。
 
 ```powershell
-cmake --install build/local --prefix D:/SDK/EUI-QtWidgets
+$sdk = "$PWD/build/sdk"
+cmake --install build/local --prefix "$sdk"
 cmake -S example/integration -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release `
-    "-DCMAKE_PREFIX_PATH=$qtKit;D:/SDK/EUI-QtWidgets"
+    "-DCMAKE_PREFIX_PATH=$qtKit;$sdk"
 cmake --build build/consumer
+& ./build/consumer/consumer.exe
 ```
+
+运行后会显示一个 **Save** 按钮。SDK 包含头文件、静态库和 CMake 包文件，应用需使用与组件库构建时相同的 Qt 主版本和可选模块。分发应用时还需部署 Qt 运行库。
 
 同一 Qt Kit 的 Debug 和 Release 可以安装到同一个 SDK 目录。不同 Qt Kit 使用独立的安装前缀。构建 Debug 时，Qt Kit 需要包含 Debug 库。
 
@@ -198,12 +209,12 @@ Qt Creator 打开根目录 `CMakeLists.txt` 后，在运行配置中选择 `exam
 
 右上角“检查更新”使用 GitHub 发布元数据，显示状态和进度；可下载匹配的 Widgets 免安装包、验证 SHA-256、暂存并重启。重启未确认成功时回滚。资源名必须为 `EUI-QtWidgets-Gallery-VERSION-PLATFORM-ARCH-qtMAJOR-portable.zip`，Windows 包根目录为 `EUI-QtWidgets-Gallery`，入口为 `EUI-QtWidgets-Gallery.exe`，并包含匹配 Qt 主版本的运行库、`platforms/qwindows.dll` 和 `qt.conf`。源码构建输出受开发目录保护，不能直接原地安装更新。原 QML Gallery 包不会被选作 Widgets 更新。
 
-当前未生成或发布发行附件，真实更新需要发布符合要求的包及校验和；本轮只在本地临时目录验证安装与回滚。
+Qt Widgets 版 1.4.0 提供源码。更新源码构建的 Gallery 时，请同步仓库后重新编译。更新器目前从 [EUI 主仓库的发行版](https://github.com/lihechuan/EUI/releases)查找 Widgets 专用包，不能使用 QML Gallery 的安装包更新本版。
 
 ## 6. 常见问题
 
 - 找不到 Qt 模块：补装对应模块，或关闭上表中的可选模块。
 - 找不到 DLL 或平台插件：将匹配 Qt Kit 的 `bin` 加入 PATH；部署时使用该 Kit 的 `windeployqt` / `macdeployqt`。
 - 混用 Qt 5 / Qt 6：使用各自的构建目录、运行目录和依赖环境。
-- 单独运行 `example.exe` 失败：构建输出尚未部署 Qt 运行库，应在 Kit 环境中启动，或执行部署脚本。
+- 若 CMake 找不到 `EUIQtWidgets`，检查 SDK 目录下是否存在 `lib/cmake/EUIQtWidgets/EUIQtWidgetsConfig.cmake`，并在 `CMAKE_PREFIX_PATH` 中同时传入 SDK 和 Qt Kit 的根目录。
 - QML 属性不能直接使用：本版使用 C++ / QWidget API，完整差异见[迁移状态](migration.zh-CN.md)。
