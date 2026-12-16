@@ -1,6 +1,6 @@
 # 更新记录 / Changelog
 
-## 2026-12-15
+## 2026-12-15 · 1.4.0
 
 1. 修复消息和通知在创建内容期间再次打开、切换宿主窗口或销毁管理器后，队列上限和卡片位置不正确的问题。
 2. 修正窄窗口下日期面板、日程和向导的按钮对齐，调整颜色面板渐变和头像、徽标的绘制。文件选择和标签输入框内的图标按下时不再出现额外的矩形底色。
@@ -8,7 +8,7 @@
 
 English: Fixed message and notification limits and placement during nested creation, window changes and manager destruction. Improved button alignment in narrow date panels, schedulers and wizards, refined gradients and avatar and badge painting, and removed the extra pressed background from picker and tag input icons. The Gallery now provides selectable bilingual property descriptions and defaults in a responsive layout. Corrected percentage ranges in slider examples and their source snippets.
 
-## 2026-12-14
+## 2026-12-14 · 1.4.0
 
 1. 开关在禁用、重新赋值或更换校验回调后忽略过期结果。时间选择器仅接受列表内的输入，按回车后移走焦点不会重复确认。
 2. 穿梭框支持重新映射数据字段，刷新时保留仍有效的勾选项。上传队列在取消单个文件、重试或清理成功项后可继续处理其他文件。
@@ -16,7 +16,7 @@ English: Fixed message and notification limits and placement during nested creat
 
 English: Switches ignore stale validation callbacks. Editable time selectors accept listed times and avoid duplicate confirmations. Transfer lists keep valid checks when data changes and support field remapping. Upload queues continue after individual cancellations and cleanup. Tables validate row keys and undo batch removals in one step. Local file operations reject URLs with queries or fragments.
 
-## 2026-12-11
+## 2026-12-11 · 1.4.0
 
 1. 支持通过 CMake 安装可迁移的 SDK。同一 Qt Kit 的 Debug 和 Release 库可以共存，缺少目标配置时可回退到 Release。通过 `add_subdirectory` 接入时默认只构建组件库。
 2. 修复图表在配置报错或等待渲染时清空后仍显示旧内容的问题。日历使用自定义表头时隐藏日期面板原有分隔线。
@@ -24,7 +24,7 @@ English: Switches ignore stale validation callbacks. Editable time selectors acc
 
 English: Added relocatable CMake SDK installs with separate Debug and Release archives and a Release fallback. Subdirectory builds now omit the Gallery by default. Fixed chart clearing after rendering errors and during pending updates, and removed stale calendar dividers. Unsupported table exports preserve existing files. Image preview downloads support percent-encoded and Base64 data.
 
-## 2026-12-10
+## 2026-12-10 · 1.4.0
 
 1. 调整按钮加载动画和浮动按钮阴影，修复下拉菜单销毁后仍收到事件的问题。
 2. 修正级联选择、日期时间选择和提及输入框的默认尺寸。树筛选后没有可见行时显示空状态。
