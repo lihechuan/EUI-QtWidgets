@@ -59,14 +59,18 @@ def audit(original, reports, qt6_reports):
     for chinese in (False, True):
         title = "全部公开组件对齐清单" if chinese else "Public component alignment inventory"
         explanation = (
+            "点击组件名查看 C++ 声明。在 Gallery 中搜索同名组件即可运行示例。"
             "此表覆盖原 Gallery 的全部 152 个公开条目。属性清单记录本类型直接声明的属性；继承属性仍需沿原版基类核对。"
             "静态用例通过只表示列出的样本画面与尺寸通过，不能代替功能、动画、模型和全部高级属性验收。"
             if chinese else
+            "Select a class name to read its C++ declaration. Search for the same name in the Gallery to run its examples. "
             "This inventory covers all 152 public Gallery entries. Property lists contain declarations on each type; "
             "inherited properties must also be checked against the original base. Passing sampled static cases does "
             "not verify complete behavior, animation, model, or advanced property equivalence."
         )
-        lines = ["# " + title, "", explanation, "",
+        navigation = ("[English](component-alignment.en.md) · [使用指南](guide.zh-CN.md)" if chinese else
+                      "[简体中文](component-alignment.zh-CN.md) · [Usage guide](guide.en.md)")
+        lines = ["# " + title, "", navigation, "", explanation, "",
                  "[JSON](../validation/component-coverage.json)", "",
                  ("Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Basic）在 offscreen 环境回退到 Segoe UI。" if chinese else
                   "Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (Basic) falls back to Segoe UI in the offscreen environment."), "",
@@ -75,7 +79,8 @@ def audit(original, reports, qt6_reports):
         labels = {"not-covered": "尚无专用对照", "sampled-pixels-match": "样本通过，完整等价待验收", "differences": "样本仍有差异"}
         for row in rows:
             status = labels[row["staticStatus"]] if chinese else row["staticStatus"]
-            lines.append(f"| {row['component']} | {row['group']} | {len(row['declaredProperties'])} | "
+            component = f"[{row['component']}](../{row['widgetsHeader']})"
+            lines.append(f"| {component} | {row['group']} | {len(row['declaredProperties'])} | "
                          f"{row['staticPassed']}/{row['staticCases']} | "
                          f"{row['staticQt6Passed']}/{row['staticQt6Cases']} | {status} |")
         path = root / "docs" / ("component-alignment.zh-CN.md" if chinese else "component-alignment.en.md")
