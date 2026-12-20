@@ -429,6 +429,11 @@ QSize EDock::sizeHint() const
     const int length  = count * m_itemSize + qMax(0, count - 1) * 8;
     return vertical() ? QSize(m_itemSize + padding, length + padding) : QSize(length + padding, m_itemSize + padding);
 }
+bool EDock::hasHeightForWidth() const
+{
+    // Dock buttons are positioned by arrange(), outside the inherited space layout.
+    return false;
+}
 void EDock::rebuild()
 {
     for (auto *button : m_actions)
@@ -461,8 +466,13 @@ void EDock::arrange()
 {
     const int count  = m_actions.size();
     const int length = count * m_itemSize + qMax(0, count - 1) * 8;
-    const int x      = qRound((width() - (vertical() ? m_itemSize : length)) / 2.);
-    const int y      = qRound((height() - (vertical() ? length : m_itemSize)) / 2.);
+    const auto inset = [this](int available)
+    {
+        const qreal padding = 16 + m_itemSize * (m_magnification - 1);
+        return qRound((available == qCeil(padding) ? padding : available) / 2.);
+    };
+    const int x = inset(width() - (vertical() ? m_itemSize : length));
+    const int y = inset(height() - (vertical() ? length : m_itemSize));
     for (int index = 0; index < count; ++index)
     {
         auto *button = static_cast<DockButton *>(m_actions[index]);
@@ -526,6 +536,7 @@ private:
 };
 AnchorButton::AnchorButton(QWidget *parent) : ETextButton(parent)
 {
+    setProperty("euiCustomButtonPainting", true);
 }
 QSize AnchorButton::sizeHint() const
 {
@@ -616,6 +627,11 @@ EAnchor::EAnchor(QWidget *parent) : EContainer(parent), m_links(new EContainer(t
             });
     m_scroll.setEasingCurve(QEasingCurve::InOutCubic);
     connect(ETheme::instance(), &ETheme::changed, this, &EAnchor::refreshMarkers);
+}
+EAnchor::~EAnchor()
+{
+    if (m_target)
+        disconnect(m_target, &QObject::destroyed, this, nullptr);
 }
 int EAnchor::currentIndex() const
 {
@@ -946,6 +962,8 @@ EAffix::EAffix(QWidget *parent) : EContainer(parent), m_host(new EContainer(this
 }
 EAffix::~EAffix()
 {
+    disconnect(m_targetDestroyed);
+    disconnect(m_appendToDestroyed);
     if (m_host)
         delete m_host;
 }
@@ -1006,20 +1024,23 @@ void EAffix::setAppendTo(QWidget *parent)
     if (parent == m_appendTo || (parent && m_host && (parent == m_host || m_host->isAncestorOf(parent))))
         return;
     m_appendTo = parent;
-    if (parent)
-        connect(parent,
-                &QObject::destroyed,
-                this,
-                [this, parent]
-                {
-                    if (m_appendTo && m_appendTo != parent)
-                        return;
-                    m_appendTo.clear();
-                    if (m_host && m_host->parentWidget() == parent)
-                        m_host->setParent(this);
-                    updatePosition();
-                });
+    watchAppendTo();
     updatePosition();
+}
+void EAffix::watchAppendTo()
+{
+    disconnect(m_appendToDestroyed);
+    // A shared parent must clear both roles before any attempt to read its viewport.
+    if (!m_appendTo || m_appendTo == m_target)
+        return;
+    m_appendToDestroyed = connect(m_appendTo,
+                                  &QObject::destroyed,
+                                  this,
+                                  [this]
+                                  {
+                                      m_appendTo.clear();
+                                      updatePosition();
+                                  });
 }
 void EAffix::attach(QScrollArea *area, int top)
 {
@@ -1030,7 +1051,7 @@ void EAffix::setTarget(QScrollArea *target)
 {
     if (m_target)
     {
-        disconnect(m_target, nullptr, this, nullptr);
+        disconnect(m_targetDestroyed);
         disconnect(m_target->verticalScrollBar(), nullptr, this, nullptr);
         disconnect(m_target->horizontalScrollBar(), nullptr, this, nullptr);
         m_target->viewport()->removeEventFilter(this);
@@ -1050,15 +1071,18 @@ void EAffix::setTarget(QScrollArea *target)
                         emit scrolled(value, m_fixed);
                 });
         connect(target->horizontalScrollBar(), &QScrollBar::valueChanged, this, &EAffix::updatePosition);
-        connect(target,
-                &QObject::destroyed,
-                this,
-                [this]
-                {
-                    m_target.clear();
-                    updatePosition();
-                });
+        m_targetDestroyed = connect(target,
+                                    &QObject::destroyed,
+                                    this,
+                                    [this, target]
+                                    {
+                                        m_target.clear();
+                                        if (m_appendTo == target)
+                                            m_appendTo.clear();
+                                        updatePosition();
+                                    });
     }
+    watchAppendTo();
     updatePosition();
 }
 void EAffix::updateRoot()

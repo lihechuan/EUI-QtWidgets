@@ -15,7 +15,7 @@ QList<ExampleCase> sliderExamples(const QString &name, bool chinese, QWidget *pa
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *slider = new ESlider(preview);
-            slider->setFixedWidth(520);
+            slider->setMaximumWidth(520);
             slider->setValue(50);
             slider->setNumberStep(25);
             slider->setShowInput(true);
@@ -32,7 +32,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ESlider(preview);
-slider->setFixedWidth(520);
+slider->setMaximumWidth(520);
 slider->setValue(50);
 slider->setNumberStep(25);
 slider->setShowInput(true);
@@ -49,7 +49,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ESlider(preview);
-slider->setFixedWidth(520);
+slider->setMaximumWidth(520);
 slider->setValue(50);
 slider->setNumberStep(25);
 slider->setShowInput(true);
@@ -66,7 +66,7 @@ preview->addWidget(slider);)CPP"), preview});
             for (int i = 0; i < 3; ++i)
             {
                 auto *slider = new ESlider(preview);
-                slider->setFixedWidth(520);
+                slider->setMaximumWidth(520);
                 if (i == 1)
                 {
                     slider->setRange(0, 10);
@@ -100,7 +100,7 @@ preview->setSpacing(16);
 for (int i = 0; i < 3; ++i)
 {
     auto *slider = new ESlider(preview);
-    slider->setFixedWidth(520);
+    slider->setMaximumWidth(520);
     if (i == 1)
     {
         slider->setRange(0, 10);
@@ -133,7 +133,7 @@ preview->setSpacing(16);
 for (int i = 0; i < 3; ++i)
 {
     auto *slider = new ESlider(preview);
-    slider->setFixedWidth(520);
+    slider->setMaximumWidth(520);
     if (i == 1)
     {
         slider->setRange(0, 10);
@@ -293,7 +293,7 @@ preview->addWidget(slider);)CPP"),
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *slider = new ERangeSlider(preview);
-            slider->setFixedWidth(520);
+            slider->setMaximumWidth(520);
             slider->setNumberStep(10);
             slider->setValues(20, 80);
             slider->setShowStops(true);
@@ -308,7 +308,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ERangeSlider(preview);
-slider->setFixedWidth(520);
+slider->setMaximumWidth(520);
 slider->setNumberStep(10);
 slider->setValues(20, 80);
 slider->setShowStops(true);
@@ -324,7 +324,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *slider = new ERangeSlider(preview);
-slider->setFixedWidth(520);
+slider->setMaximumWidth(520);
 slider->setNumberStep(10);
 slider->setValues(20, 80);
 slider->setShowStops(true);

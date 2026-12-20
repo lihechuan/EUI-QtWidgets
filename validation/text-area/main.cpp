@@ -140,6 +140,7 @@ int main(int argc, char **argv)
                                            QString("font-family"),
                                            QString("focused-placeholder"),
                                            QString("placeholder-wrap"),
+                                           QString("placeholder-multiline"),
                                            QString("preedit"),
                                            QString("preedit-empty"),
                                            QString("preedit-hidden"),
@@ -153,7 +154,8 @@ int main(int argc, char **argv)
                     continue;
                 EUI::ETheme::instance()->setDark(dark);
                 const bool placeholder = variant == "placeholder" || variant == "disabled-placeholder" ||
-                                         variant == "focused-placeholder" || variant == "placeholder-wrap";
+                                         variant == "focused-placeholder" || variant == "placeholder-wrap" ||
+                                         variant == "placeholder-multiline";
                 const bool focus = variant.startsWith("focused") || variant.startsWith("preedit");
                 const bool disabled =
                     variant == "disabled" || variant == "disabled-placeholder" || variant == "state-error-disabled";
@@ -176,6 +178,7 @@ int main(int argc, char **argv)
                     value = "First\nSecond\nThird\nFourth\nFifth\nSixth\nSeventh\nEighth";
                 const QString hint = variant == "placeholder-wrap"
                                          ? "Placeholder wraps across several lines in this text area"
+                                     : variant == "placeholder-multiline" ? "First\n\nThird"
                                      : placeholder ? "Hello EUI"
                                                    : QString();
                 const auto hintEncoded =
@@ -226,7 +229,7 @@ int main(int argc, char **argv)
                 area.setPlaceholderText(hint);
                 area.setReadOnly(variant == "readonly");
                 area.setEnabled(!disabled);
-                if (variant == "rows")
+                if (variant == "rows" || variant == "placeholder-multiline")
                 {
                     reference->setProperty("rows", 3);
                     area.setRows(3);
@@ -320,6 +323,7 @@ int main(int argc, char **argv)
                 }
                 if (variant == "hover")
                 {
+                    QTest::mouseMove(&view, QPoint(2, 2));
                     QTest::mouseMove(&view, QPoint(30, 30));
                     QEvent enter(QEvent::Enter);
                     QApplication::sendEvent(&area, &enter);
@@ -386,7 +390,9 @@ int main(int argc, char **argv)
                     }
                 auto selection = area.textCursor().selectedText();
                 selection.replace(QChar::ParagraphSeparator, '\n');
-                const bool state = area.toPlainText() == reference->property("text").toString() &&
+                const bool hovered = variant != "hover" || (reference->property("hovered").toBool() &&
+                                                             area.testAttribute(Qt::WA_Hover) && area.underMouse());
+                const bool state = hovered && area.toPlainText() == reference->property("text").toString() &&
                                    selection == reference->property("selectedText").toString() &&
                                    area.wordCount() == reference->property("wordCount").toInt() &&
                                    qRound(reference->height()) == area.height() &&

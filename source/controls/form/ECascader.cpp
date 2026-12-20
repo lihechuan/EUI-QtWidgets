@@ -20,6 +20,7 @@ ECascader::ECascader(QWidget *parent) : ETreeSelect(parent), m_columns(new QWidg
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
     setPopupContent(m_columns);
+    setClearable(true);
     setEmptyValues({QVariant(), QString(), QVariantList()});
     setValueOnClear(QVariantList());
     setProperty("euiOwnEmptyValues", false);

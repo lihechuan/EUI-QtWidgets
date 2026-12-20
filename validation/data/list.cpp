@@ -14,16 +14,16 @@
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlExpression>
+#include <QVariantAnimation>
 #include <QQuickItemGrabResult>
 #include <QDynamicPropertyChangeEvent>
-#include <QVariantAnimation>
 
 #include "EList.h"
 #include "EListy.h"
 #include "EListbox.h"
+#include "ELoading.h"
 #include "EListItem.h"
 #include "EContainer.h"
-#include "ELoading.h"
 #include "style/ETheme.h"
 
 class ContextFilter : public QObject
@@ -615,6 +615,25 @@ int main(int argc, char **argv)
         owner.setAttribute(Qt::WA_DontShowOnScreen);
         owner.resize(400, 300);
         owner.show();
+        {
+            EUI::EListy list(&owner);
+            list.resize(320, 270);
+            list.setOverscan(80);
+            QVariantList items;
+            for (int i = 0; i < 10000; ++i)
+                items.append(QVariantMap{{"key", i}, {"label", QString::number(i)}});
+            int changes = 0;
+            QObject::connect(list.model(), &QAbstractItemModel::dataChanged, &list, [&changes] { ++changes; });
+            list.setModelData(items);
+            check("batch-insert", list.count() == items.size() && changes <= 2 * items.size());
+            list.show();
+            QTest::qWait(20);
+            check("scroll-by-key", list.scrollTo({{"key", 9999}, {"align", "top"}}));
+            QTest::qWait(20);
+            const auto last = list.item(list.count() - 1);
+            check("virtual-buffer", last && list.itemWidget(last) && !list.itemWidget(list.item(list.count() - 64)) &&
+                                        list.visualItemRect(last).bottom() == list.viewport()->height() - 1);
+        }
         {
             auto *list = new EUI::EList(&owner);
             QPointer<EUI::EList> safe(list);

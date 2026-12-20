@@ -468,6 +468,7 @@ private:
 };
 ECrumbButton::ECrumbButton(const QString &text, QWidget *parent) : ETextButton(text, parent)
 {
+    setProperty("euiCustomButtonPainting", true);
     setFont(parent->font());
 }
 QSize ECrumbButton::sizeHint() const
@@ -502,6 +503,7 @@ void ECrumbButton::paintText(QPainter &painter) const
 {
     const auto tokens = EControlStyle::tokens();
     const auto colors = EControlStyle::colors(0, true, true, underMouse(), isDown(), isEnabled());
+    painter.translate(property("euiTextOffsetX").toDouble(), 0);
     painter.setPen(m_last ? (m_disabled ? tokens.textDisabled : tokens.textPrimary) : colors.text);
     painter.setFont(font());
     EControlStyle::drawText(painter,
@@ -587,9 +589,45 @@ void EBreadcrumb::setItemWidget(int index, QWidget *widget)
         m_customItems.remove(index);
     rebuild();
 }
+static qreal layoutCrumbs(QLayout *row, bool apply)
+{
+    const auto margins = row->contentsMargins();
+    qreal x            = margins.left();
+    for (int i = 0; i < row->count(); ++i)
+    {
+        auto *group = row->itemAt(i)->widget();
+        if (!group || !group->layout())
+            continue;
+        if (i > 0)
+            x += row->spacing();
+        if (apply)
+        {
+            group->move(qRound(x), group->y());
+            group->layout()->activate();
+        }
+        auto *layout = group->layout();
+        for (int j = 0; j < layout->count(); ++j)
+        {
+            auto *item  = layout->itemAt(j);
+            auto *child = item->widget();
+            if (j > 0)
+                x += layout->spacing();
+            const auto *link      = dynamic_cast<ECrumbButton *>(child);
+            const auto *separator = dynamic_cast<ECrumbSeparator *>(child);
+            if (apply && (link || separator || qobject_cast<EIcon *>(child)))
+                child->setProperty("euiTextOffsetX", x - group->x() - child->x());
+            if (link || separator)
+                x += EControlStyle::textSizeF(link ? link->text() : separator->text(), child->font()).width();
+            else
+                x += item->sizeHint().width();
+        }
+    }
+    return x + margins.right();
+}
 QSize EBreadcrumb::sizeHint() const
 {
-    return QSize(contentLayout()->sizeHint().width(), 32);
+    const auto margins = contentLayout()->contentsMargins();
+    return QSize(qCeil(layoutCrumbs(contentLayout(), false)), 32 + margins.top() + margins.bottom());
 }
 void EBreadcrumb::paintEvent(QPaintEvent *event)
 {
@@ -616,7 +654,7 @@ void EBreadcrumb::paintEvent(QPaintEvent *event)
             const QRect area(separator->mapTo(this, QPoint()), separator->size());
             const int textHeight = EControlStyle::textSize(separator->text(), separator->font()).height();
             EControlStyle::drawText(painter,
-                                    QRectF(area.x(),
+                                    QRectF(area.x() + separator->property("euiTextOffsetX").toDouble(),
                                            area.y() + qRound(area.height() / 2.) - qRound(textHeight / 2.),
                                            area.width(),
                                            textHeight),
@@ -628,6 +666,7 @@ void EBreadcrumb::arrange()
 {
     const QSize natural = contentLayout()->sizeHint();
     contentLayout()->setGeometry(QRect(QPoint(), size().expandedTo(natural)));
+    layoutCrumbs(contentLayout(), true);
 }
 bool EBreadcrumb::event(QEvent *event)
 {
@@ -736,6 +775,11 @@ EBacktop::EBacktop(QWidget *parent) : EButton(parent)
     m_scroll.setEasingCurve(QEasingCurve::OutCubic);
     connect(this, &QPushButton::clicked, this, &EBacktop::scrollToTop);
     refreshVisibility();
+}
+EBacktop::~EBacktop()
+{
+    if (m_target)
+        disconnect(m_target, &QObject::destroyed, this, nullptr);
 }
 int EBacktop::duration() const
 {

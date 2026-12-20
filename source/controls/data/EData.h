@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <QSet>
 #include <QHash>
@@ -17,6 +17,7 @@
 #include <QPlainTextEdit>
 #include <QStackedWidget>
 #include <QCalendarWidget>
+#include <QPersistentModelIndex>
 
 #include "../basic/EBasic.h"
 #include "../layout/ELayout.h"
@@ -144,7 +145,7 @@ private:
     int m_maximum = 99;
     QWidget *m_badgeHost;
     bool m_hidden = false;
-    QSize m_indicatorSize;
+    QSizeF m_indicatorSize;
     bool m_showZero = false;
     QPointF m_indicatorOffset;
     QPointer<QWidget> m_content;
@@ -561,18 +562,23 @@ private:
     void render();
     void arrange();
     void rebuild();
+    void syncToolbar();
     void materialize();
     void renderFooter();
+    void createToolbar();
     bool clearCellArea();
     void syncSelection();
+    void insertEmptyRow();
     void rebuildColumns();
     void hideCellTooltip();
     void syncFrozenColumns();
+    int toolbarHeight() const;
     void scheduleMaterialize();
     void updateHeaderSelection();
     void record(const QString &action);
     bool loadRow(const QVariantMap &entry);
     void populateCell(int row, int column);
+    void paintFooter(QPainter &painter) const;
     QVariantMap entry(const QVariant &key) const;
     bool selectable(const QVariantMap &entry) const;
     QVariantMap definition(const QString &key) const;
@@ -612,7 +618,9 @@ private:
     QVariantList m_leaves;
     QVariantList m_merges;
     QVariantList m_source;
-    bool m_typing = false;
+    int m_treeColumn = -1;
+    int m_footerRows = 0;
+    bool m_typing    = false;
     QVariantList m_allRows;
     QVariantList m_columns;
     QVariantList m_display;
@@ -621,7 +629,8 @@ private:
     bool m_reserve     = false;
     quint64 m_revision = 0;
     QVariantMap m_editRules;
-    bool m_editable = false;
+    bool m_editable    = false;
+    int m_expandColumn = -1;
     QVariantList m_expanded;
     int m_headerHeight = 44;
     bool m_keyboard    = false;
@@ -631,9 +640,10 @@ private:
     QVariantMap m_editConfig;
     bool m_expandAll = false;
     QTableView *m_frozenLeft;
-    int m_historyLimit = 100;
-    bool m_largeMode   = false;
-    bool m_multiSort   = false;
+    int m_historyLimit   = 100;
+    bool m_largeMode     = false;
+    quint64 m_loadSerial = 0;
+    bool m_multiSort     = false;
     QVariantList m_processed;
     QVariantList m_selection;
     QStringList m_columnOrder;
@@ -644,7 +654,6 @@ private:
     QVariantMap m_proxyConfig;
     bool m_rebuilding = false;
     QList<QVariantMap> m_redo;
-    QPointer<EEmpty> m_emptyView;
     bool m_showFooter = false;
     QList<QVariantMap> m_undo;
     bool m_validating = false;
@@ -654,10 +663,10 @@ private:
     QVariantList m_footerMerges;
     QVariantList m_headerGroups;
     QStringList m_hiddenColumns;
-    QSet<QString> m_loadingKeys;
     quint64 m_queryRevision = 0;
     bool m_rowDraggable     = false;
     bool m_showSettings     = false;
+    QPointer<EEmpty> m_emptyView;
     QSet<quint64> m_materialized;
     bool m_materializing  = false;
     bool m_virtualColumns = true;
@@ -669,6 +678,7 @@ private:
     quint64 m_validationRevision = 0;
     bool m_materializePending    = false;
     QPointer<QWidget> m_tooltipAnchor;
+    QHash<QString, quint64> m_pendingLoads;
     QList<QPointer<EFormItem>> m_validationItems;
     std::function<bool(const QVariantMap &, int)> m_selectable;
     std::function<QVariantMap(const QVariantMap &, int)> m_rowStyle;
@@ -786,12 +796,14 @@ signals:
 
 protected:
     void dropEvent(QDropEvent *event) override;
+    bool viewportEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void startDrag(Qt::DropActions actions) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const override;
 
 private:
     void rebuild();
@@ -820,19 +832,22 @@ private:
     QSet<QString> m_loaded;
     QVariantList m_expanded;
     bool m_highlight = true;
-    QSet<QString> m_loading;
     bool m_accordion     = false;
     bool m_autoExpand    = true;
     bool m_checkable     = false;
     bool m_draggable     = false;
     bool m_expandAll     = false;
-    quint64 m_generation = 0;
     bool m_leafCheck     = false;
+    quint64 m_loadSerial = 0;
     QString m_nodeKey    = "id";
     bool m_clickCheck    = false;
     bool m_rebuilding    = false;
+    bool m_rootLoaded    = false;
     bool m_clickExpand   = false;
+    bool m_pressedCheck  = false;
     QPointer<EEmpty> m_emptyView;
+    QPersistentModelIndex m_pressedIndex;
+    QHash<QString, quint64> m_pendingLoads;
     QHash<QString, QTreeWidgetItem *> m_items;
     std::function<bool(const QVariantMap &)> m_allowDrag;
     QHash<QString, std::function<QVariant(const QVariantMap &)>> m_options;
@@ -1055,8 +1070,8 @@ private:
     void refreshStyle();
 
     int m_imageSize = 88;
+    QBoxLayout *m_actions;
     QVBoxLayout *m_column;
-    QHBoxLayout *m_actions;
     QString m_descriptionText;
     QPointer<QWidget> m_image;
     QPointer<QWidget> m_description;
@@ -1085,8 +1100,8 @@ protected:
 private:
     void refreshStyle();
 
+    QBoxLayout *m_actions;
     QVBoxLayout *m_column;
-    QHBoxLayout *m_actions;
     QPointer<QWidget> m_icon;
     QPointer<QWidget> m_title;
     QPointer<QWidget> m_description;
@@ -1714,10 +1729,11 @@ private:
     bool m_block = false;
     EContainer *m_labels;
     QVariantList m_model;
-    int m_currentIndex = 0;
-    quint64 m_revision = 0;
-    bool m_rebuilding  = false;
-    ESize m_size       = ESize::Medium;
+    int m_currentIndex   = 0;
+    quint64 m_revision   = 0;
+    qreal m_contentWidth = 0;
+    bool m_rebuilding    = false;
+    ESize m_size         = ESize::Medium;
     QList<QPointer<QWidget>> m_options;
     Qt::Orientation m_direction = Qt::Horizontal;
     std::function<QWidget *(const QVariant &, bool, QWidget *)> m_optionFactory;
@@ -2269,7 +2285,7 @@ private:
     QWidget *m_canvas;
     int m_current = 0;
     EText *m_progress;
-    ESpace *m_toolbar;
+    QFrame *m_toolbar;
     QPoint m_dragStart;
     double m_scale = 1;
     EButton *m_download;
@@ -2906,34 +2922,37 @@ private:
 class ETour : public QDialog
 {
     Q_OBJECT
-    Q_PROPERTY(QVariant step READ stepData)
-    Q_PROPERTY(QWidget *target READ target)
-    Q_PROPERTY(int stepCount READ stepCount)
-    Q_PROPERTY(bool finalStep READ finalStep)
-    Q_PROPERTY(qreal gapOffset READ gapOffset)
-    Q_PROPERTY(qreal gapRadius READ gapRadius)
-    Q_PROPERTY(QRectF highlight READ highlight)
-    Q_PROPERTY(bool mask READ mask WRITE setMask)
-    Q_PROPERTY(QString type READ type WRITE setType)
-    Q_PROPERTY(bool effectiveMask READ effectiveMask)
-    Q_PROPERTY(QVariantMap gap READ gap WRITE setGap)
-    Q_PROPERTY(QPointF cardPosition READ cardPosition)
-    Q_PROPERTY(QString effectiveType READ effectiveType)
-    Q_PROPERTY(QPointF targetPosition READ targetPosition)
-    Q_PROPERTY(QVariantList steps READ steps WRITE setSteps)
-    Q_PROPERTY(QVariant nextButtonProps READ nextButtonProps)
-    Q_PROPERTY(bool showArrow READ showArrow WRITE setShowArrow)
-    Q_PROPERTY(bool showClose READ showClose WRITE setShowClose)
-    Q_PROPERTY(int currentStep READ current WRITE setCurrentStep)
-    Q_PROPERTY(QString effectivePlacement READ effectivePlacement)
-    Q_PROPERTY(QColor maskColor READ maskColor WRITE setMaskColor)
-    Q_PROPERTY(QString placement READ placement WRITE setPlacement)
-    Q_PROPERTY(QVariant previousButtonProps READ previousButtonProps)
-    Q_PROPERTY(QVariant effectiveScrollOptions READ effectiveScrollOptions)
-    Q_PROPERTY(bool scrollIntoView READ scrollIntoView WRITE setScrollIntoView)
-    Q_PROPERTY(bool closeOnPressEscape READ closeOnPressEscape WRITE setCloseOnPressEscape)
-    Q_PROPERTY(bool targetAreaClickable READ targetAreaClickable WRITE setTargetAreaClickable)
-    Q_PROPERTY(QVariantMap scrollIntoViewOptions READ scrollIntoViewOptions WRITE setScrollIntoViewOptions)
+    Q_PROPERTY(QVariant step READ stepData NOTIFY stepChanged)
+    Q_PROPERTY(QWidget *target READ target NOTIFY targetChanged)
+    Q_PROPERTY(bool mask READ mask WRITE setMask NOTIFY maskChanged)
+    Q_PROPERTY(int stepCount READ stepCount NOTIFY stepCountChanged)
+    Q_PROPERTY(bool finalStep READ finalStep NOTIFY finalStepChanged)
+    Q_PROPERTY(qreal gapOffset READ gapOffset NOTIFY gapOffsetChanged)
+    Q_PROPERTY(qreal gapRadius READ gapRadius NOTIFY gapRadiusChanged)
+    Q_PROPERTY(QVariantMap gap READ gap WRITE setGap NOTIFY gapChanged)
+    Q_PROPERTY(QRectF highlight READ highlight NOTIFY highlightChanged)
+    Q_PROPERTY(QString type READ type WRITE setType NOTIFY typeChanged)
+    Q_PROPERTY(QVariantList steps READ steps WRITE setSteps NOTIFY stepsChanged)
+    Q_PROPERTY(QPointF cardPosition READ cardPosition NOTIFY cardPositionChanged)
+    Q_PROPERTY(bool effectiveMask READ effectiveMask NOTIFY effectiveMaskChanged)
+    Q_PROPERTY(QString effectiveType READ effectiveType NOTIFY effectiveTypeChanged)
+    Q_PROPERTY(QPointF targetPosition READ targetPosition NOTIFY targetPositionChanged)
+    Q_PROPERTY(bool showArrow READ showArrow WRITE setShowArrow NOTIFY showArrowChanged)
+    Q_PROPERTY(bool showClose READ showClose WRITE setShowClose NOTIFY showCloseChanged)
+    Q_PROPERTY(QColor maskColor READ maskColor WRITE setMaskColor NOTIFY maskColorChanged)
+    Q_PROPERTY(int currentStep READ current WRITE setCurrentStep NOTIFY currentStepChanged)
+    Q_PROPERTY(QVariant nextButtonProps READ nextButtonProps NOTIFY nextButtonPropsChanged)
+    Q_PROPERTY(QString placement READ placement WRITE setPlacement NOTIFY placementChanged)
+    Q_PROPERTY(QString effectivePlacement READ effectivePlacement NOTIFY effectivePlacementChanged)
+    Q_PROPERTY(QVariant previousButtonProps READ previousButtonProps NOTIFY previousButtonPropsChanged)
+    Q_PROPERTY(bool scrollIntoView READ scrollIntoView WRITE setScrollIntoView NOTIFY scrollIntoViewChanged)
+    Q_PROPERTY(QVariant effectiveScrollOptions READ effectiveScrollOptions NOTIFY effectiveScrollOptionsChanged)
+    Q_PROPERTY(bool closeOnPressEscape READ closeOnPressEscape WRITE setCloseOnPressEscape
+               NOTIFY closeOnPressEscapeChanged)
+    Q_PROPERTY(bool targetAreaClickable READ targetAreaClickable WRITE setTargetAreaClickable
+               NOTIFY targetAreaClickableChanged)
+    Q_PROPERTY(QVariantMap scrollIntoViewOptions READ scrollIntoViewOptions WRITE setScrollIntoViewOptions
+               NOTIFY scrollIntoViewOptionsChanged)
 
 public:
     ~ETour() override;
@@ -2993,7 +3012,35 @@ public:
 
 signals:
     void finished();
+    void gapChanged();
+    void maskChanged();
+    void stepChanged();
+    void typeChanged();
+    void stepsChanged();
+    void targetChanged();
     void changed(int index);
+    void finalStepChanged();
+    void gapOffsetChanged();
+    void gapRadiusChanged();
+    void highlightChanged();
+    void maskColorChanged();
+    void placementChanged();
+    void showArrowChanged();
+    void showCloseChanged();
+    void stepCountChanged();
+    void currentStepChanged();
+    void cardPositionChanged();
+    void effectiveMaskChanged();
+    void effectiveTypeChanged();
+    void scrollIntoViewChanged();
+    void targetPositionChanged();
+    void nextButtonPropsChanged();
+    void closeOnPressEscapeChanged();
+    void effectivePlacementChanged();
+    void previousButtonPropsChanged();
+    void targetAreaClickableChanged();
+    void scrollIntoViewOptionsChanged();
+    void effectiveScrollOptionsChanged();
 
 protected:
     void reject() override;
@@ -3007,6 +3054,7 @@ private:
     void arrange();
     void refresh();
     void revealTarget();
+    void notifyChanges();
     void stopAnimations();
     void scheduleArrange();
     QVariantMap step() const;
@@ -3020,7 +3068,7 @@ private:
     QWidget *m_card;
     EButton *m_next;
     EButton *m_close;
-    ESpace *m_buttons;
+    QFrame *m_buttons;
     QVariantMap m_gap;
     QRect m_highlight;
     int m_current = -1;

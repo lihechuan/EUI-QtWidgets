@@ -1,5 +1,7 @@
 param(
-    [string]$Stage = 'candidate',
+    [string]$Stage = 'formal',
+    [ValidateSet('tour_notify_parity', 'tour_notify_candidate')]
+    [string]$Target = 'tour_notify_parity',
     [int[]]$QtVersions = @(5, 6)
 )
 $ErrorActionPreference = 'Stop'
@@ -11,11 +13,16 @@ foreach ($version in $QtVersions) {
         else { 'D:/code/EUI/build/doc-refresh/qt6-sdk/6.8.3/msvc2022_64' }
     $env:PATH = "$sdk/bin;" + $env:PATH
     $env:QT_PLUGIN_PATH = "$sdk/plugins"
+    $env:QT_QPA_PLATFORM = 'offscreen'
+    $env:QT_QUICK_BACKEND = 'software'
+    $env:QT_QPA_FONTDIR = "$env:WINDIR/Fonts"
+    $env:QT_FORCE_STDERR_LOGGING = '1'
     $env:QT_FONT_DPI = '96'
     $env:QT_SCALE_FACTOR = '1'
     $report = Join-Path $repository "build/tour-notify-$Stage-qt$version.json"
     $log = Join-Path $repository "build/tour-notify-$Stage-qt$version.log"
-    $executable = Join-Path $repository "build/tour-notify-qt$version/tour_notify_candidate.exe"
+    $folder = if ($Target -eq 'tour_notify_candidate') { "tour-notify-qt$version" } else { "tour-qt$version" }
+    $executable = Join-Path $repository "build/$folder/$Target.exe"
     $startedAt = Get-Date
     & $executable "D:/code/EUI/build/doc-refresh/qt$version/bin" $report > $log 2>&1
     $result = $LASTEXITCODE

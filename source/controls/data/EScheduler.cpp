@@ -25,13 +25,26 @@ bool equalKey(const QVariant &a, const QVariant &b)
 {
     return a.userType() == b.userType() && a == b;
 }
+class DayCell;
+
 class EventCard : public ETextButton
 {
 public:
-    explicit EventCard(QWidget *parent) : ETextButton(parent) {}
+    explicit EventCard(QWidget *parent) : ETextButton(parent)
+    {
+        setProperty("euiCustomButtonPainting", true);
+    }
+
+    QSize sizeHint() const override
+    {
+        const QSize minimum(0, 28);
+        return layout() ? layout()->sizeHint().expandedTo(minimum) : minimum;
+    }
+
     QVariant key;
-    bool draggable = false;
     QColor accent;
+    QPointer<DayCell> day;
+    bool draggable = false;
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -49,12 +62,10 @@ protected:
         painter.setPen(!isEnabled()                 ? EControlStyle::tokens().textDisabled
                        : ETheme::instance()->dark() ? color.lighter(140)
                                                     : color.darker(115));
-        auto font = painter.font();
-        font.setPixelSize(12);
-        painter.setFont(font);
-        painter.drawText(rect().adjusted(8, 0, -6, 0),
-                         Qt::AlignLeft | Qt::AlignVCenter,
-                         painter.fontMetrics().elidedText(text(), Qt::ElideRight, qMax(0, width() - 14)));
+        EControlStyle::drawText(painter,
+                                QRectF(rect().adjusted(8, 0, -6, 0)).translated(textOffset(), 0),
+                                Qt::AlignLeft | Qt::AlignVCenter,
+                                painter.fontMetrics().elidedText(text(), Qt::ElideRight, qMax(0, width() - 14)));
         if (hasFocus())
         {
             painter.setPen(color);
@@ -87,6 +98,8 @@ protected:
     }
 
 private:
+    qreal textOffset() const;
+
     QPoint m_start;
 };
 class DayCell : public QFrame
@@ -161,6 +174,10 @@ private:
     QPoint m_press;
     bool m_pressed = false;
 };
+qreal EventCard::textOffset() const
+{
+    return day ? day->textOffset : 0;
+}
 class SchedulerLayout : public QGridLayout
 {
 public:
@@ -627,11 +644,12 @@ void EScheduler::rebuild()
             const auto event = raw.toMap();
             auto *card       = new EventCard(events);
             card->setObjectName("schedulerEvent");
+            card->day = cell;
             card->key = event.value("key");
             card->setProperty("eventKey", card->key);
             card->draggable = m_draggable && !m_readOnly;
             card->setEnabled(!event.value("disabled").toBool());
-            card->setMinimumHeight(28);
+            card->setFont(EControlStyle::font(int(ESize::Small)));
             card->setText((event.value("allDay").toBool() ? QString()
                                                           : event.value("start").toDateTime().toString("hh:mm") + " ") +
                           event.value("title").toString());
@@ -653,6 +671,7 @@ void EScheduler::rebuild()
                 catch (...)
                 {
                 }
+            card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             eventColumn->addWidget(card);
         }
         eventColumn->addStretch();

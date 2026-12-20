@@ -544,33 +544,27 @@ void ECalendar::refreshDateCells()
                                                                  : "next-month"}};
         if (m_cellContexts[index] == context && m_cells[index])
             continue;
-        const bool created       = !m_cells[index];
-        QPointer<QWidget> widget = m_cells[index];
-        if (created)
-            try
-            {
-                widget = factory(context, this);
-            }
-            catch (...)
-            {
-            }
-        if (!guard)
+        const auto previous = m_cells[index];
+        QPointer<QWidget> widget;
+        try
+        {
+            widget = factory(context, this);
+        }
+        catch (...)
+        {
+        }
+        if (!guard || revision != m_calendarRevision)
         {
             if (widget && !reserved.contains(widget))
                 widget->deleteLater();
             return;
         }
-        if (revision != m_calendarRevision)
-        {
-            if (created && widget && !reserved.contains(widget))
-                widget->deleteLater();
-            return;
-        }
-        if (widget && (created && reserved.contains(widget) || widget == this || widget->isAncestorOf(this) ||
-                       widget == m_header || widget == m_heading || widget == m_year || widget == m_month ||
-                       widget == m_controller || widget == m_originalHeader || widget == m_second ||
-                       widget->objectName() == "qt_calendar_calendarview" || created && m_cells.contains(widget)))
+        const bool created = widget && widget != previous;
+        if (created && (reserved.contains(widget) || widget == this || widget->isAncestorOf(this) ||
+                        widget->objectName() == "qt_calendar_calendarview" || m_cells.contains(widget)))
             widget = nullptr;
+        if (previous && previous != widget)
+            previous->deleteLater();
         m_cells[index]        = widget;
         m_cellContexts[index] = context;
         if (!widget)
@@ -587,6 +581,9 @@ void ECalendar::refreshDateCells()
             continue;
         for (auto it = context.cbegin(); it != context.cend(); ++it)
         {
+            // A calendar's month relation must not overwrite the EText semantic color.
+            if (it.key() == "type" && qobject_cast<EText *>(widget))
+                continue;
             widget->setProperty(it.key().toUtf8().constData(), it.value());
             if (!guard || revision != m_calendarRevision)
                 return;
@@ -762,10 +759,7 @@ void ECalendar::drawDate(QPainter *painter, const QRect &rect, const QDate &date
         if (widget)
         {
             widget->resize(rect.size());
-            QPixmap pixmap(rect.size());
-            pixmap.fill(Qt::transparent);
-            widget->render(&pixmap, QPoint(), QRegion(), QWidget::DrawChildren);
-            painter->drawPixmap(rect.topLeft(), pixmap);
+            widget->render(painter, rect.topLeft(), QRegion(), QWidget::DrawChildren);
             rendered = true;
         }
     }

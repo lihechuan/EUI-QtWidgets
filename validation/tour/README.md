@@ -2,33 +2,33 @@
 
 本目录比较原版QML ETour与Widgets ETour的公开状态、布局、实际窗口输入和逐像素图像。它不改变生产库对QtQuick的依赖；QtQuick与QtTest只用于验证程序。
 
-## 当前状态
+## 正式库验证
 
-当前正式源仍为分阶段整合状态：已加入12个只读元属性和getter，并同步Gallery；完整绘制、滚动及内容生命周期修复仍在build/tour-candidate/ETour.cpp中验证，尚未整体替换生产ETour.cpp。
+Windows 下使用 Qt 5.15.2 和 Qt 6.8.3，分别安装 Widgets 库并从外部应用链接。每个版本在 100%、125%、150%、200% 缩放下各对照 140 个场景，共 1,120 组，图像、焦点、点击、滚动与几何均匹配。每版另通过 254 项行为检查、40 项回调安全检查和 5 项自定义内容复用检查。
 
-已确认的候选结果：
+Debian 12 虚拟机上使用 Qt 5.15.8 和离屏软件渲染，在 100% 缩放下通过 140 组对照，最大通道色差为 0。行为、回调安全、自定义内容复用、属性通知和下述两类延后通知的结果与 Windows 一致。
 
-- 两Qt各238项行为/API对照全部通过，包括12个只读元属性、空/标量步骤、负数与越界currentStep、按钮严格布尔及文本转换、gap与effective原始值。
-- 两Qt各40项安全过程全部通过，包括回调删除/重入/抛异常、自替换函数对象、旧槽析构回调，以及新Button的text/size/styleType通知同步删除Tour或owner。
-- 两Qt各5项内容复用对照全部通过：type、showClose、theme及同值current/steps更新均保留同一步自定义EInput实例和Edited内容。
-- 最新140×两Qt×四DPR的完整图像矩阵正在复验，不能以此前的局部结果代替它。
-- 28个自有元属性的NOTIFY尚未整合。独立QML探针已确认原版通知契约；头文件计划保存在build/tour-notify-minimal-plan.md。
-- targetAreaClickable=true的原版整窗Popup仍拦截目标，Widgets保留当前可点击路径；已向用户说明这一差异，尚待选择。严格报告不忽略该差异。
-
-当前候选API报告为build/tour-behavior-main5-guardedN-matrix.json，安全报告为build/tour-safety-main5-guardedN-matrix.json，内容复用报告为build/tour-slots-main5-guarded-qtN/report.json，其中N为5或6。它们都是候选证据，不是正式库完整还原的声明。
+- `start()` 从第 0 步开始。`setCurrentStep()` 保留传入索引，越界时 `step` 无效。要校验范围并接收 `changed(int)`，使用 `goTo()`。
+- 默认阻止对目标的点击。启用 `targetAreaClickable` 后，目标边缘也能点击，卡片与目标重叠处由卡片接收输入。关闭或销毁导览时清理高亮边框与临时滚动效果。
+- 导览打开时替换当前目标，下一次布局会滚到新目标。紧接着更新同一个目标的标题会保留这次滚动。步骤设置 `scrollIntoViewOptions: false` 或在布局前关闭导览时，原滚动位置保持不变。
+- 28 个自有属性均声明了 `NOTIFY`。38 组操作的即时值、稳定值和最终通知次数与 QML 一致。每版另对每个通知分别测试删除导览、删除所属窗口和回调重入，共 84 项。
+- 其中 36 组操作的即时通知次数也与 QML 一致。外部移动目标或调整目标尺寸时，Widgets 可以立即读取新坐标，在事件返回后再发出几何通知。这样可避免回调删除窗口后，Qt 继续操作已经销毁的控件。报告中的 `countsMatched` 保留原始时序比较，`deliveryMatched` 额外检查这两组操作在事件派发期间没有发出几何通知。
 
 ## 程序与覆盖
 
 | 程序 | 内容 |
 | --- | --- |
 | tour_parity / tour_candidate | 每轴140帧；两主题、12种placement、长/空内容、目标和owner变化、槽、按钮覆盖、真实鼠标/键盘、即时及180ms滚动 |
-| tour_behavior / tour_behavior_candidate | 238项原始值、方法边界、动态steps、按钮严格布尔、派生查询和元属性校验 |
+| tour_behavior / tour_behavior_candidate | 254项原始值、方法边界、动态steps、按钮严格布尔、派生查询和元属性校验 |
 | tour_safety_parity / tour_safety | 40个独立进程的删除、重入、异常和回调生命周期检查 |
 | tour_slot_reuse / tour_slot_reuse_candidate | 5个无关刷新后的内容实例和编辑值复用检查 |
 | tour_input_tab | 不创建Tour，单独验证共享EInput的真实Tab/X路由与四个焦点断言 |
 | tour_focus_restore / tour_focus_restore_candidate | 单后端进程的Popup关闭焦点恢复 |
+| tour_interaction | 零间距边缘点击、切换步骤、移动通知、连续替换目标、删除目标和滚动效果还原 |
+| tour_notify_parity | 28 个属性的元信息及 38 组操作的即时与稳定值、通知次数 |
+| tour_notify_safety_parity | 每个属性对应三种独立回调测试 |
 | tour_notify_reference | 仅链接QtQuick/Test的原版28个NOTIFY元属性及18种动作探针 |
-| tour_examples | 五份Gallery复制代码与实际预览逐字一致后，编译10个中英文变体及Catalog示例 |
+| tour_examples | 八份 Gallery 复制代码与实际预览逐字一致后，编译 16 个中英文变体及 Catalog 示例 |
 | tour_surface_probe | 普通Rectangle与不透明子分隔线的最小绘制诊断，不包含Tour |
 
 不带candidate或before的主要目标直接链接正式EUIWidgets库，不用源文件覆盖已归档实现。candidate目标的ETOUR_CANDIDATE_SOURCE默认也是正式源；本地实验通过CMake参数显式指定build目录中的候选。before目标只在完整旧源、匹配旧库和旧头快照都存在时启用，不应把当前Button新ABI头与旧库混用。
@@ -39,13 +39,15 @@
 
 ~~~powershell
 cmake -S validation/tour -B build/tour-qt6 -G Ninja -DCMAKE_PREFIX_PATH="<Qt6 SDK>" -DEUI_WIDGETS_LIBRARY="<Widgets repository>/build/qt6/source/EUIWidgets.lib"
-cmake --build build/tour-qt6 --target tour_parity tour_behavior tour_safety_parity
+cmake --build build/tour-qt6 --target tour_parity tour_behavior tour_safety_parity tour_slot_reuse tour_interaction tour_notify_parity tour_notify_safety_parity
 validation/tour/run-matrix.ps1 -QtVersions 6 -Target tour_parity -Stage formal
 validation/tour/run-behavior.ps1 -QtVersions 6 -Target tour_behavior -Stage formal
 validation/tour/run-safety.ps1 -QtVersions 6 -Target tour_safety_parity -Stage formal
+validation/tour/run-notify.ps1 -QtVersions 6 -Target tour_notify_parity -Stage formal
+build/tour-qt6/tour_interaction.exe
 ~~~
 
-run-matrix.ps1默认检查两Qt与DPR 1、1.25、1.5、2，并要求每轴恰有140帧。run-behavior.ps1默认DPR 1，检查238项。报告保留原始退出码；任何缺报告、报告时间早于运行开始、计数不符或单项失败都会使驱动失败。设置EUI_SAVE_IMAGES=1可保存全部PNG。
+run-matrix.ps1默认检查两Qt与DPR 1、1.25、1.5、2，并要求每轴恰有140帧。run-behavior.ps1默认DPR 1，检查254项。报告保留原始退出码；任何缺报告、报告时间早于运行开始、计数不符或单项失败都会使驱动失败。设置EUI_SAVE_IMAGES=1可保存全部PNG。
 
 所有窗口强制使用offscreen QPA，使用Tool与零透明度窗口，不抢占用户桌面。输入通过真实QWindow分发，不直接调用按钮click()。参考窗口先完成输入并立即记录焦点，再切换原生窗口，避免两窗口竞争逻辑焦点。
 
@@ -62,7 +64,7 @@ Qt6使用public QQuickView::grabWindow()。fractional DPR下，grabToImage对own
 - target位于x20、宽181，而普通父QWidget宽200时，Native会裁掉超出的1px，原版Item默认不裁剪。禁用Tour的对照仍有相同52个物理像素差异；双方无视觉父宽改为250后，目标尺寸和比较范围不变即可完全一致。
 - API动作后尚未polish时，QML卡片仍为初始padding高度；相应早期报告保留，但稳定状态查询会在事件循环之后比较。
 
-Qt5关闭Popup后将焦点给window.contentItem；Qt6会恢复此前活动控件。这已用单后端进程验证，并与[Qt5源码](https://github.com/qt/qtquickcontrols2/blob/v5.15.2/src/quicktemplates2/qquickpopup.cpp)和[Qt6源码](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/quicktemplates/qquickpopup.cpp)中的finalizeExitTransition核对。候选按各版本行为处理。
+Qt5关闭Popup后将焦点给window.contentItem；Qt6会恢复此前活动控件。这已用单后端进程验证，并与[Qt5源码](https://github.com/qt/qtquickcontrols2/blob/v5.15.2/src/quicktemplates2/qquickpopup.cpp)和[Qt6源码](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/quicktemplates/qquickpopup.cpp)中的finalizeExitTransition核对。正式库按各版本行为处理。
 
 ## 红基线与归档
 

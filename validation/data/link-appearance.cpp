@@ -5,13 +5,13 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
-#include <QQuickWindow>
-#include <QQuickRenderControl>
 #include <QSignalSpy>
 #include <QJsonObject>
 #include <QApplication>
+#include <QQuickWindow>
 #include <QJsonDocument>
 #include <QQmlComponent>
+#include <QQuickRenderControl>
 #include <QQuickItemGrabResult>
 
 #include "ELink.h"
@@ -36,8 +36,11 @@ int main(int argc, char **argv)
     for (bool dark : {false, true})
         for (int size : {0, 1, 2})
             for (const QString &variant : {QString("normal"),
+                                           QString("fits"),
                                            QString("narrow"),
                                            QString("tiny"),
+                                           QString("no-space"),
+                                           QString("rich-no-space"),
                                            QString("empty"),
                                            QString("rich"),
                                            QString("chinese"),
@@ -59,14 +62,17 @@ int main(int argc, char **argv)
                     if (argc > 3 && !name.contains(QString::fromLocal8Bit(argv[3])))
                         continue;
                     const QString text    = variant == "empty"           ? QString()
+                                            : variant == "fits"          ? "EUI Home"
                                             : variant.startsWith("rich") ? "<b>Read</b> <i>more</i>"
                                             : variant == "chinese"       ? QString::fromUtf8("查看详细文档")
                                                                          : "Read documentation";
                     const QString content = variant == "rich-lines" ? "<b>Read</b><br><i>more</i>" : text;
                     const QStringList styles{"default", "primary", "success", "info", "warning", "danger"};
                     const int style          = qMax(0, styles.indexOf(variant));
-                    const int width          = variant == "narrow" || variant == "rich-narrow" ? 65
+                    const int width          = variant == "fits"                              ? 100
+                                               : variant == "narrow" || variant == "rich-narrow" ? 65
                                                : variant == "tiny"                             ? 10
+                                               : variant.endsWith("no-space")                  ? 22 + size * 8
                                                                                                : 180;
                     const int height         = size == 0 ? 24 : size == 2 ? 40 : 32;
                     const QVariant underline = variant == "always" || variant == "never" || variant == "hover"

@@ -1,13 +1,123 @@
 ﻿#include <QFile>
 #include <QTimer>
+#include <QPainter>
+#include <QScroller>
 #include <QJsonArray>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QVBoxLayout>
 #include <QJsonDocument>
+#include <QRandomGenerator>
 #include <QStyledItemDelegate>
 
 #include "ExampleCatalog.h"
 #include "../../source/EUI.h"
+#include "../../source/style/EControlStyle.h"
 
 using namespace EUI;
+
+namespace
+{
+QJsonObject chartOptions(bool chinese)
+{
+    QFile file(":/example/echarts-options.json");
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    auto json = file.readAll();
+    if (chinese)
+    {
+        const QPair<QByteArray, QByteArray> labels[] = {
+            {"Fri", "周五"},
+            {"Mon", "周一"},
+            {"Sat", "周六"},
+            {"Sun", "周日"},
+            {"Thu", "周四"},
+            {"Tue", "周二"},
+            {"Wed", "周三"},
+            {"Cost", "成本"},
+            {"Cache", "缓存"},
+            {"Speed", "速度"},
+            {"Engine", "引擎"},
+            {"Orders", "订单"},
+            {"Search", "搜索"},
+            {"Social", "社交"},
+            {"Trials", "试用"},
+            {"Client", "客户端"},
+            {"Gateway", "网关"},
+            {"Mobile", "移动端"},
+            {"Product", "产品"},
+            {"Quality", "质量"},
+            {"Service", "服务"},
+            {"Signups", "注册"},
+            {"Storage", "存储"},
+            {"Controls", "控件"},
+            {"Desktop", "桌面端"},
+            {"Direct", "直接访问"},
+            {"Referral", "外链"},
+            {"Renewals", "续费"},
+            {"Visitors", "访问"},
+            {"Coverage", "覆盖率"},
+            {"Interface", "界面"},
+            {"Rendering", "渲染"},
+            {"Completion", "完成率"},
+            {"Reliability", "可靠性"},
+        };
+        for (const auto &label : labels)
+            json.replace('"' + label.first + '"', '"' + label.second + '"');
+    }
+    return QJsonDocument::fromJson(json).object();
+}
+
+QString chartSource(const QJsonObject &option, bool chinese)
+{
+    return QStringLiteral("#include <EUI.h>\n#include <QJsonDocument>\n\nusing namespace EUI;\n\n"
+                          "auto *chart = new EECharts(parent);\n"
+                          "chart->setFixedHeight(360);\n"
+                          "chart->setLanguage(\"%1\");\n"
+                          "chart->setOption(QJsonDocument::fromJson(R\"chart(")
+               .arg(chinese ? "zh" : "en") +
+           QString::fromUtf8(QJsonDocument(option).toJson(QJsonDocument::Indented)).trimmed() +
+           QStringLiteral(")chart\").object());\n");
+}
+
+void updateChartData(EECharts *chart)
+{
+    auto option = chart->option();
+    auto series = option.value("series").toArray();
+    const auto next = [](double value, int delta)
+    { return qMax(1., value + QRandomGenerator::global()->bounded(-delta, delta + 1)); };
+    for (int i = 0; i < series.size(); ++i)
+    {
+        auto row  = series[i].toObject();
+        auto data = row.value("data").toArray();
+        for (int j = 0; j < data.size(); ++j)
+        {
+            const auto point = data.at(j);
+            if (point.isDouble())
+                data[j] = next(point.toDouble(), 15);
+            else if (point.isObject())
+            {
+                auto item     = point.toObject();
+                item["value"] = next(item.value("value").toDouble(), 30);
+                data[j]       = item;
+            }
+            else if (point.isArray())
+            {
+                auto coordinates = point.toArray();
+                if (coordinates.size() > 1)
+                {
+                    coordinates[1] = next(coordinates.at(1).toDouble(), 5);
+                    data[j]        = coordinates;
+                }
+            }
+        }
+        row["data"] = data;
+        series[i]   = row;
+    }
+    option["series"] = series;
+    chart->setOption(option);
+}
+}
 
 QList<ExampleCase> dataViewExamples(const QString &name, bool chinese, QWidget *parent)
 {
@@ -19,56 +129,101 @@ QList<ExampleCase> dataViewExamples(const QString &name, bool chinese, QWidget *
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            preview->setSpacing(16);
             preview->setSpacing(12);
-            auto *pages = new EPagination(preview);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            struct ResponsivePager : EPagination
+            {
+                using EPagination::EPagination;
+
+                void resizeEvent(QResizeEvent *event) override
+                {
+                    EPagination::resizeEvent(event);
+                    const bool narrow = width() < 760;
+                    const QString layout = narrow ? "total, sizes, ->, jumper" : "total, sizes, prev, pager, next, jumper";
+                    if (pageLayout() != layout)
+                        setPageLayout(layout);
+                    numbers->setVisible(narrow);
+                }
+
+                EPagination *numbers = nullptr;
+            };
+            auto *pages = new ResponsivePager(preview);
+            auto *numbers = new EPagination(preview);
+            numbers->setObjectName("galleryPageNumbers");
+            pages->numbers = numbers;
             pages->setTotal(258);
             pages->setPageSizes({10, 20, 50, 100});
-            pages->setPageLayout("total, sizes, prev, pager, next, jumper");
+            numbers->setTotal(pages->total());
+            numbers->setPageLayout("prev, pager, next");
+            numbers->hide();
             preview->addWidget(pages);
+            preview->addWidget(numbers);
+            QObject::connect(pages, &EPagination::pageChanged, numbers, &EPagination::setPage);
+            QObject::connect(pages, &EPagination::pageSizeChanged, numbers, &EPagination::setPageSize);
+            QObject::connect(numbers, &EPagination::currentChange, pages, &EPagination::setPage);
             auto *status = new EText(preview);
             preview->addWidget(status);
-            const auto update = [pages, status, pattern = tr("PageSizeStatus")] { status->setText(pattern.arg(pages->page()).arg(pages->pageSize())); };
-            QObject::connect(pages, &EPagination::changed, status, [update](int, int) { update(); });
+            const auto update = [pages, status, pattern = text("PageSizeStatus")]
+            {
+                status->setText(pattern.arg(pages->page()).arg(pages->pageSize()));
+            };
+            QObject::connect(pages, &EPagination::changed, status, update);
             update();
-            cases.append({tr("PageSizeAndPageJump"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append(
+                {tr("PageSizeAndPageJump"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
+const bool chinese = true;
 
 auto *preview = new EContainer(parent);
 preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
 preview->setSpacing(12);
-auto *pages = new EPagination(preview);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+struct ResponsivePager : EPagination
+{
+    using EPagination::EPagination;
+
+    void resizeEvent(QResizeEvent *event) override
+    {
+        EPagination::resizeEvent(event);
+        const bool narrow = width() < 760;
+        const QString layout = narrow ? "total, sizes, ->, jumper" : "total, sizes, prev, pager, next, jumper";
+        if (pageLayout() != layout)
+            setPageLayout(layout);
+        numbers->setVisible(narrow);
+    }
+
+    EPagination *numbers = nullptr;
+};
+auto *pages = new ResponsivePager(preview);
+auto *numbers = new EPagination(preview);
+numbers->setObjectName("galleryPageNumbers");
+pages->numbers = numbers;
 pages->setTotal(258);
 pages->setPageSizes({10, 20, 50, 100});
-pages->setPageLayout("total, sizes, prev, pager, next, jumper");
+numbers->setTotal(pages->total());
+numbers->setPageLayout("prev, pager, next");
+numbers->hide();
 preview->addWidget(pages);
+preview->addWidget(numbers);
+QObject::connect(pages, &EPagination::pageChanged, numbers, &EPagination::setPage);
+QObject::connect(pages, &EPagination::pageSizeChanged, numbers, &EPagination::setPageSize);
+QObject::connect(numbers, &EPagination::currentChange, pages, &EPagination::setPage);
 auto *status = new EText(preview);
 preview->addWidget(status);
-const auto update = [pages, status, pattern = QStringLiteral("第 %1 页，每页 %2 条")] { status->setText(pattern.arg(pages->page()).arg(pages->pageSize())); };
-QObject::connect(pages, &EPagination::changed, status, [update](int, int) { update(); });
-update();)CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
-
-using namespace EUI;
-
-auto *preview = new EContainer(parent);
-preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
-preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
-preview->setSpacing(12);
-auto *pages = new EPagination(preview);
-pages->setTotal(258);
-pages->setPageSizes({10, 20, 50, 100});
-pages->setPageLayout("total, sizes, prev, pager, next, jumper");
-preview->addWidget(pages);
-auto *status = new EText(preview);
-preview->addWidget(status);
-const auto update = [pages, status, pattern = QStringLiteral("Page %1; items per page: %2")] { status->setText(pattern.arg(pages->page()).arg(pages->pageSize())); };
-QObject::connect(pages, &EPagination::changed, status, [update](int, int) { update(); });
-update();)CPP"), preview});
+const auto update = [pages, status, pattern = text("PageSizeStatus")]
+{
+    status->setText(pattern.arg(pages->page()).arg(pages->pageSize()));
+};
+QObject::connect(pages, &EPagination::changed, status, update);
+update();
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -130,14 +285,27 @@ update();)CPP"), preview});
             preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
-            auto *pages = new EPagination(preview);
+            struct ResponsivePager : EPagination
+            {
+                using EPagination::EPagination;
+
+                void resizeEvent(QResizeEvent *event) override
+                {
+                    EPagination::resizeEvent(event);
+                    const QString layout = width() < 760 ? "sizes, prev, pager, next" : "total, sizes, prev, pager, next, jumper";
+                    if (pageLayout() != layout)
+                        setPageLayout(layout);
+                }
+            };
+            auto *pages = new ResponsivePager(preview);
             pages->setTotal(240);
             pages->setPageSize(20);
             pages->setButtonBackground(true);
             pages->setPageSizes({10, 20, 50});
-            pages->setPageLayout("total, sizes, prev, pager, next, jumper");
             preview->addWidget(pages);
-            cases.append({tr("FullPagination"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append(
+                {tr("FullPagination"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
 
@@ -145,28 +313,26 @@ auto *preview = new EContainer(parent);
 preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
-auto *pages = new EPagination(preview);
+struct ResponsivePager : EPagination
+{
+    using EPagination::EPagination;
+
+    void resizeEvent(QResizeEvent *event) override
+    {
+        EPagination::resizeEvent(event);
+        const QString layout = width() < 760 ? "sizes, prev, pager, next" : "total, sizes, prev, pager, next, jumper";
+        if (pageLayout() != layout)
+            setPageLayout(layout);
+    }
+};
+auto *pages = new ResponsivePager(preview);
 pages->setTotal(240);
 pages->setPageSize(20);
 pages->setButtonBackground(true);
 pages->setPageSizes({10, 20, 50});
-pages->setPageLayout("total, sizes, prev, pager, next, jumper");
-preview->addWidget(pages);)CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
-
-using namespace EUI;
-
-auto *preview = new EContainer(parent);
-preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
-preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
-auto *pages = new EPagination(preview);
-pages->setTotal(240);
-pages->setPageSize(20);
-pages->setButtonBackground(true);
-pages->setPageSizes({10, 20, 50});
-pages->setPageLayout("total, sizes, prev, pager, next, jumper");
-preview->addWidget(pages);)CPP"), preview});
+preview->addWidget(pages);
+)CPP"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -226,9 +392,9 @@ preview->addWidget(hidden);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *pages = new EPagination(preview);
-            pages->setPage(3);
             pages->setTotal(360);
             pages->setPageSize(20);
+            pages->setPage(3);
             pages->setShowTotal(true);
             preview->addWidget(pages);
             auto *status = new EText(preview);
@@ -245,9 +411,9 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *pages = new EPagination(preview);
-pages->setPage(3);
 pages->setTotal(360);
 pages->setPageSize(20);
+pages->setPage(3);
 pages->setShowTotal(true);
 preview->addWidget(pages);
 auto *status = new EText(preview);
@@ -264,9 +430,9 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *pages = new EPagination(preview);
-pages->setPage(3);
 pages->setTotal(360);
 pages->setPageSize(20);
+pages->setPage(3);
 pages->setShowTotal(true);
 preview->addWidget(pages);
 auto *status = new EText(preview);
@@ -282,9 +448,17 @@ update();)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->setSpacing(12);
+            auto *filter = new EInput(preview);
+            filter->setMaximumWidth(360);
+            filter->setPlaceholderText(chinese ? QStringLiteral("过滤节点") : QString("Filter nodes"));
+            preview->addWidget(filter);
             auto *tree = new ETree(preview);
+            tree->setMaximumWidth(440);
+            tree->setShowCheckbox(true);
+            tree->setDraggable(true);
+            tree->setExpandOnClickNode(true);
             tree->setNodes(
                 {QVariantMap{
                      {"id", "team"},
@@ -293,9 +467,9 @@ update();)CPP"), preview});
                       QVariantList{QVariantMap{{"id", "design"},
                                                {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
                                    QVariantMap{{"id", "engineering"},
-                                               {"label", chinese ? QStringLiteral("研发") : QString("Engineering")}},
+                                               {"label", chinese ? QStringLiteral("开发") : QString("Engineering")}},
                                    QVariantMap{{"id", "archived"},
-                                               {"label", chinese ? QStringLiteral("已归档") : QString("Archived")},
+                                               {"label", chinese ? QStringLiteral("归档") : QString("Archived")},
                                                {"disabled", true}}}}},
                  QVariantMap{
                      {"id", "operations"},
@@ -303,292 +477,336 @@ update();)CPP"), preview});
                      {"children",
                       QVariantList{QVariantMap{{"id", "support"},
                                                {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
-            tree->setMinimumHeight(220);
-            preview->addWidget(tree);
             tree->setExpandedKeys({"team"});
-            tree->setCurrentKey("design");
-            cases.append({tr("BasicUsage"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nauto *tree = new "
-                              "ETree(preview);\ntree->setNodes({QVariantMap{{\"id\",\"team\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"产品团队\") : QString(\"Product "
-                              "team\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"design\"},{\"label\",chinese "
-                              "? QStringLiteral(\"设计\") : "
-                              "QString(\"Design\")}},QVariantMap{{\"id\",\"engineering\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"研发\") : "
-                              "QString(\"Engineering\")}},QVariantMap{{\"id\",\"archived\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"已归档\") : "
-                              "QString(\"Archived\")},{\"disabled\",true}}}}},QVariantMap{{\"id\",\"operations\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"运营\") : "
-                              "QString(\"Operations\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"support\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"支持\") : "
-                              "QString(\"Support\")}}}}}});\ntree->setMinimumHeight(220);\npreview->addWidget(tree);"
-                              "\ntree->setExpandedKeys({\"team\"});\ntree->setCurrentKey(\"design\");")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
+            tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            preview->addWidget(tree);
+            QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
+            auto *actions = new ESpace(preview);
+            actions->setSize(8);
+            actions->setWrap(false);
+            auto *check = new EButton(chinese ? QStringLiteral("勾选团队") : QString("Check team"), actions);
+            auto *clear = new EButton(chinese ? QStringLiteral("清空") : QString("Clear"), actions);
+            auto *strict = new ECheckBox(actions);
+            strict->setText(chinese ? QStringLiteral("严格勾选") : QString("Strict checking"));
+            actions->addWidget(check);
+            actions->addWidget(clear);
+            actions->addWidget(strict);
+            actions->contentLayout()->addStretch();
+            preview->addWidget(actions);
+            QObject::connect(check, &EButton::clicked, tree, [tree] { tree->setCheckedKeys({"team"}); });
+            QObject::connect(clear, &EButton::clicked, tree, [tree] { tree->setCheckedKeys({}); });
+            QObject::connect(strict, &ECheckBox::toggled, tree, &ETree::setCheckStrictly);
+            auto *status = new EText(preview);
+            status->setWordWrap(true);
+            preview->addWidget(status);
+            const auto refresh = [tree, status, chinese]
+            {
+                const auto format = chinese ? QStringLiteral("已勾选：%1    半选：%2") : QString("Checked: %1    Partial: %2");
+                status->setText(format.arg(QVariant(tree->getCheckedKeys()).toStringList().join(", "),
+                                           QVariant(tree->halfCheckedKeys()).toStringList().join(", ")));
+            };
+            QObject::connect(tree, &ETree::checkedKeysChanged, status, refresh);
+            QObject::connect(strict, &ECheckBox::toggled, status, refresh);
+            refresh();
+            cases.append({tr("CheckingPartialSelectionFilteringAndDragAndDrop"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setSpacing(12);
+auto *filter = new EInput(preview);
+filter->setMaximumWidth(360);
+filter->setPlaceholderText(chinese ? QStringLiteral("过滤节点") : QString("Filter nodes"));
+preview->addWidget(filter);
+auto *tree = new ETree(preview);
+tree->setMaximumWidth(440);
+tree->setShowCheckbox(true);
+tree->setDraggable(true);
+tree->setExpandOnClickNode(true);
+tree->setNodes(
+    {QVariantMap{
+         {"id", "team"},
+         {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+         {"children",
+          QVariantList{QVariantMap{{"id", "design"},
+                                   {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                       QVariantMap{{"id", "engineering"},
+                                   {"label", chinese ? QStringLiteral("开发") : QString("Engineering")}},
+                       QVariantMap{{"id", "archived"},
+                                   {"label", chinese ? QStringLiteral("归档") : QString("Archived")},
+                                   {"disabled", true}}}}},
+     QVariantMap{
+         {"id", "operations"},
+         {"label", chinese ? QStringLiteral("运营") : QString("Operations")},
+         {"children",
+          QVariantList{QVariantMap{{"id", "support"},
+                                   {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
+tree->setExpandedKeys({"team"});
+tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(tree);
+QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
+auto *actions = new ESpace(preview);
+actions->setSize(8);
+actions->setWrap(false);
+auto *check = new EButton(chinese ? QStringLiteral("勾选团队") : QString("Check team"), actions);
+auto *clear = new EButton(chinese ? QStringLiteral("清空") : QString("Clear"), actions);
+auto *strict = new ECheckBox(actions);
+strict->setText(chinese ? QStringLiteral("严格勾选") : QString("Strict checking"));
+actions->addWidget(check);
+actions->addWidget(clear);
+actions->addWidget(strict);
+actions->contentLayout()->addStretch();
+preview->addWidget(actions);
+QObject::connect(check, &EButton::clicked, tree, [tree] { tree->setCheckedKeys({"team"}); });
+QObject::connect(clear, &EButton::clicked, tree, [tree] { tree->setCheckedKeys({}); });
+QObject::connect(strict, &ECheckBox::toggled, tree, &ETree::setCheckStrictly);
+auto *status = new EText(preview);
+status->setWordWrap(true);
+preview->addWidget(status);
+const auto refresh = [tree, status, chinese]
+{
+    const auto format = chinese ? QStringLiteral("已勾选：%1    半选：%2") : QString("Checked: %1    Partial: %2");
+    status->setText(format.arg(QVariant(tree->getCheckedKeys()).toStringList().join(", "),
+                               QVariant(tree->halfCheckedKeys()).toStringList().join(", ")));
+};
+QObject::connect(tree, &ETree::checkedKeysChanged, status, refresh);
+QObject::connect(strict, &ECheckBox::toggled, status, refresh);
+refresh();
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             auto *tree = new ETree(preview);
-            tree->setNodes(
-                {QVariantMap{
-                     {"id", "team"},
-                     {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "design"},
-                                               {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
-                                   QVariantMap{{"id", "engineering"},
-                                               {"label", chinese ? QStringLiteral("研发") : QString("Engineering")}},
-                                   QVariantMap{{"id", "archived"},
-                                               {"label", chinese ? QStringLiteral("已归档") : QString("Archived")},
-                                               {"disabled", true}}}}},
-                 QVariantMap{
-                     {"id", "operations"},
-                     {"label", chinese ? QStringLiteral("运营") : QString("Operations")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "support"},
-                                               {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
-            tree->setMinimumHeight(220);
+            const QVariantList files{QVariantMap{{"id", "main"}, {"label", "main.qml"}},
+                                     QVariantMap{{"id", "style"}, {"label", "AGENTS.md"}}};
+            const QVariantList children{
+                QVariantMap{{"id", "src"}, {"label", chinese ? QStringLiteral("源代码") : QString("Source code")}, {"children", files}},
+                QVariantMap{{"id", "docs"}, {"label", chinese ? QStringLiteral("文档") : QString("Documentation")}}};
+            tree->setNodes({QVariantMap{{"id", "workspace"},
+                                        {"label", chinese ? QStringLiteral("工作区") : QString("Workspace")},
+                                        {"children", children}},
+                            QVariantMap{{"id", "archive"},
+                                        {"label", chinese ? QStringLiteral("归档") : QString("Archive")},
+                                        {"disabled", true}}});
+            tree->setExpandedKeys({"workspace"});
+            tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             preview->addWidget(tree);
-            tree->setShowCheckbox(true);
-            tree->setDraggable(true);
-            tree->setExpandedKeys({"team"});
-            tree->setExpandOnClickNode(true);
-            auto *filter = new EInput(preview);
-            filter->setPlaceholderText(chinese ? QStringLiteral("筛选节点") : QString("Filter nodes"));
-            QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
-            preview->addWidget(filter);
-            auto *check = new EButton(chinese ? QStringLiteral("勾选团队") : QString("Check team"), preview);
-            QObject::connect(check, &EButton::clicked, tree, [tree] { tree->setCheckedKeys({"team"}); });
-            preview->addWidget(check);
-            auto *status = new EText(preview);
-            status->setWordWrap(true);
-            QObject::connect(tree,
-                             &ETree::checkedKeysChanged,
-                             status,
-                             [tree, status]
-                             {
-                                 QStringList full, half;
-                                 for (const auto &key : tree->checkedKeys())
-                                     full.append(key.toString());
-                                 for (const auto &key : tree->halfCheckedKeys())
-                                     half.append(key.toString());
-                                 status->setText(
-                                     QString("Checked: %1 | Partial: %2").arg(full.join(", "), half.join(", ")));
-                             });
-            preview->addWidget(status);
-            cases.append(
-                {tr("CheckingPartialSelectionFilteringAndDragAndDrop"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nauto *tree = new "
-                     "ETree(preview);\ntree->setNodes({QVariantMap{{\"id\",\"team\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"产品团队\") : QString(\"Product "
-                     "team\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"design\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")}},QVariantMap{{\"id\",\"engineering\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Engineering\")}},QVariantMap{{\"id\",\"archived\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"已归档\") : "
-                     "QString(\"Archived\")},{\"disabled\",true}}}}},QVariantMap{{\"id\",\"operations\"},{\"label\","
-                     "chinese ? QStringLiteral(\"运营\") : "
-                     "QString(\"Operations\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"support\"},{\"label\","
-                     "chinese ? QStringLiteral(\"支持\") : "
-                     "QString(\"Support\")}}}}}});\ntree->setMinimumHeight(220);\npreview->addWidget(tree);\ntree->"
-                     "setShowCheckbox(true);tree->setDraggable(true);tree->setExpandedKeys({\"team\"});tree->"
-                     "setExpandOnClickNode(true);\nauto *filter = new "
-                     "EInput(preview);filter->setPlaceholderText(chinese ? QStringLiteral(\"筛选节点\") : "
-                     "QString(\"Filter "
-                     "nodes\"));\nQObject::connect(filter,&EInput::textChanged,tree,&ETree::filter);preview->addWidget("
-                     "filter);\nauto *check = new EButton(chinese ? QStringLiteral(\"勾选团队\") : QString(\"Check "
-                     "team\"),preview);\nQObject::connect(check,&EButton::clicked,tree,[tree] "
-                     "{tree->setCheckedKeys({\"team\"});});preview->addWidget(check);\nauto *status = new "
-                     "EText(preview);status->setWordWrap(true);\nQObject::connect(tree,&ETree::checkedKeysChanged,"
-                     "status,[tree,status] {QStringList full,half;for(const auto "
-                     "&key:tree->checkedKeys())full.append(key.toString());for(const auto "
-                     "&key:tree->halfCheckedKeys())half.append(key.toString());status->setText(QString(\"Checked: %1 | "
-                     "Partial: %2\").arg(full.join(\", \"),half.join(\", \")));});preview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("BasicUsage"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *tree = new ETree(preview);
+const QVariantList files{QVariantMap{{"id", "main"}, {"label", "main.qml"}},
+                         QVariantMap{{"id", "style"}, {"label", "AGENTS.md"}}};
+const QVariantList children{
+    QVariantMap{{"id", "src"}, {"label", chinese ? QStringLiteral("源代码") : QString("Source code")}, {"children", files}},
+    QVariantMap{{"id", "docs"}, {"label", chinese ? QStringLiteral("文档") : QString("Documentation")}}};
+tree->setNodes({QVariantMap{{"id", "workspace"},
+                            {"label", chinese ? QStringLiteral("工作区") : QString("Workspace")},
+                            {"children", children}},
+                QVariantMap{{"id", "archive"},
+                            {"label", chinese ? QStringLiteral("归档") : QString("Archive")},
+                            {"disabled", true}}});
+tree->setExpandedKeys({"workspace"});
+tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(tree);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 260, [chinese](EContainer *content)
+            {
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                auto *tree = new ETree(content);
+                tree->setFixedHeight(260);
+                QVariantList nodes;
+                nodes.reserve(1000);
+                for (int i = 0; i < 1000; ++i)
+                    nodes.append(QVariantMap{{"id", QString::number(i)},
+                                             {"label", (chinese ? QStringLiteral("节点 %1") : QString("Node %1")).arg(i + 1)}});
+                tree->setNodes(nodes);
+                content->addWidget(tree);
+            });
+            cases.append({tr("LargeData"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *tree = new ETree(preview);
+tree->setFixedHeight(260);
+QVariantList nodes;
+nodes.reserve(1000);
+for (int i = 0; i < 1000; ++i)
+    nodes.append(QVariantMap{{"id", QString::number(i)},
+                             {"label", (chinese ? QStringLiteral("节点 %1") : QString("Node %1")).arg(i + 1)}});
+tree->setNodes(nodes);
+preview->addWidget(tree);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             auto *tree = new ETree(preview);
-            tree->setNodes(
-                {QVariantMap{
-                     {"id", "team"},
-                     {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "design"},
-                                               {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
-                                   QVariantMap{{"id", "engineering"},
-                                               {"label", chinese ? QStringLiteral("研发") : QString("Engineering")}},
-                                   QVariantMap{{"id", "archived"},
-                                               {"label", chinese ? QStringLiteral("已归档") : QString("Archived")},
-                                               {"disabled", true}}}}},
-                 QVariantMap{
-                     {"id", "operations"},
-                     {"label", chinese ? QStringLiteral("运营") : QString("Operations")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "support"},
-                                               {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
-            tree->setMinimumHeight(220);
-            preview->addWidget(tree);
+            tree->setMaximumWidth(480);
+            tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                                      QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+            const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+            tree->setNodes({QVariantMap{{"id", "design"},
+                                        {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                                        {"children", design}},
+                            QVariantMap{{"id", "dev"},
+                                        {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                                        {"children", languages}}});
             tree->setShowCheckbox(true);
             tree->setCheckStrictly(true);
             tree->setDefaultExpandAll(true);
-            tree->setCheckedKeys({"team", "support"});
+            tree->setCheckedKeys({"icon"});
+            preview->addWidget(tree);
             cases.append({tr("IndependentTreeChecks"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nauto *tree = new "
-                              "ETree(preview);\ntree->setNodes({QVariantMap{{\"id\",\"team\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"产品团队\") : QString(\"Product "
-                              "team\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"design\"},{\"label\",chinese "
-                              "? QStringLiteral(\"设计\") : "
-                              "QString(\"Design\")}},QVariantMap{{\"id\",\"engineering\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"研发\") : "
-                              "QString(\"Engineering\")}},QVariantMap{{\"id\",\"archived\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"已归档\") : "
-                              "QString(\"Archived\")},{\"disabled\",true}}}}},QVariantMap{{\"id\",\"operations\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"运营\") : "
-                              "QString(\"Operations\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"support\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"支持\") : "
-                              "QString(\"Support\")}}}}}});\ntree->setMinimumHeight(220);\npreview->addWidget(tree);"
-                              "\ntree->setShowCheckbox(true);tree->setCheckStrictly(true);tree->setDefaultExpandAll("
-                              "true);tree->setCheckedKeys({\"team\",\"support\"});")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *tree = new ETree(preview);
+tree->setMaximumWidth(480);
+tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                          QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+tree->setNodes({QVariantMap{{"id", "design"},
+                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                            {"children", design}},
+                QVariantMap{{"id", "dev"},
+                            {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                            {"children", languages}}});
+tree->setShowCheckbox(true);
+tree->setCheckStrictly(true);
+tree->setDefaultExpandAll(true);
+tree->setCheckedKeys({"icon"});
+preview->addWidget(tree);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *tree = new ETree(preview);
-            tree->setNodes(
-                {QVariantMap{
-                     {"id", "team"},
-                     {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "design"},
-                                               {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
-                                   QVariantMap{{"id", "engineering"},
-                                               {"label", chinese ? QStringLiteral("研发") : QString("Engineering")}},
-                                   QVariantMap{{"id", "archived"},
-                                               {"label", chinese ? QStringLiteral("已归档") : QString("Archived")},
-                                               {"disabled", true}}}}},
-                 QVariantMap{
-                     {"id", "operations"},
-                     {"label", chinese ? QStringLiteral("运营") : QString("Operations")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "support"},
-                                               {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
-            tree->setMinimumHeight(220);
-            preview->addWidget(tree);
-            tree->setDefaultExpandAll(true);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->setSpacing(16);
             auto *filter = new EInput(preview);
-            filter->setPlaceholderText(chinese ? QStringLiteral("按节点名称筛选") : QString("Filter by node label"));
-            QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
+            filter->setMaximumWidth(480);
+            filter->setClearable(true);
+            filter->setPlaceholderText(chinese ? QStringLiteral("筛选节点") : QString("Filter nodes"));
             preview->addWidget(filter);
+            auto *tree = new ETree(preview);
+            tree->setMaximumWidth(480);
+            tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                                      QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+            const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+            tree->setNodes({QVariantMap{{"id", "design"},
+                                        {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                                        {"children", design}},
+                            QVariantMap{{"id", "dev"},
+                                        {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                                        {"children", languages}}});
+            tree->setDefaultExpandAll(true);
+            QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
+            preview->addWidget(tree);
             cases.append({tr("TreeFiltering"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nauto *tree = new "
-                              "ETree(preview);\ntree->setNodes({QVariantMap{{\"id\",\"team\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"产品团队\") : QString(\"Product "
-                              "team\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"design\"},{\"label\",chinese "
-                              "? QStringLiteral(\"设计\") : "
-                              "QString(\"Design\")}},QVariantMap{{\"id\",\"engineering\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"研发\") : "
-                              "QString(\"Engineering\")}},QVariantMap{{\"id\",\"archived\"},{\"label\",chinese ? "
-                              "QStringLiteral(\"已归档\") : "
-                              "QString(\"Archived\")},{\"disabled\",true}}}}},QVariantMap{{\"id\",\"operations\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"运营\") : "
-                              "QString(\"Operations\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"support\"},{"
-                              "\"label\",chinese ? QStringLiteral(\"支持\") : "
-                              "QString(\"Support\")}}}}}});\ntree->setMinimumHeight(220);\npreview->addWidget(tree);"
-                              "\ntree->setDefaultExpandAll(true);\nauto *filter = new "
-                              "EInput(preview);filter->setPlaceholderText(chinese ? QStringLiteral(\"按节点名称筛选\") "
-                              ": QString(\"Filter by node "
-                              "label\"));\nQObject::connect(filter,&EInput::textChanged,tree,&ETree::filter);preview->"
-                              "addWidget(filter);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setSpacing(16);
+auto *filter = new EInput(preview);
+filter->setMaximumWidth(480);
+filter->setClearable(true);
+filter->setPlaceholderText(chinese ? QStringLiteral("筛选节点") : QString("Filter nodes"));
+preview->addWidget(filter);
+auto *tree = new ETree(preview);
+tree->setMaximumWidth(480);
+tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                          QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+tree->setNodes({QVariantMap{{"id", "design"},
+                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                            {"children", design}},
+                QVariantMap{{"id", "dev"},
+                            {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                            {"children", languages}}});
+tree->setDefaultExpandAll(true);
+QObject::connect(filter, &EInput::textChanged, tree, &ETree::filter);
+preview->addWidget(tree);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             auto *tree = new ETree(preview);
-            tree->setNodes(
-                {QVariantMap{
-                     {"id", "team"},
-                     {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "design"},
-                                               {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
-                                   QVariantMap{{"id", "engineering"},
-                                               {"label", chinese ? QStringLiteral("研发") : QString("Engineering")}},
-                                   QVariantMap{{"id", "archived"},
-                                               {"label", chinese ? QStringLiteral("已归档") : QString("Archived")},
-                                               {"disabled", true}}}}},
-                 QVariantMap{
-                     {"id", "operations"},
-                     {"label", chinese ? QStringLiteral("运营") : QString("Operations")},
-                     {"children",
-                      QVariantList{QVariantMap{{"id", "support"},
-                                               {"label", chinese ? QStringLiteral("支持") : QString("Support")}}}}}});
-            tree->setMinimumHeight(220);
-            preview->addWidget(tree);
+            tree->setMaximumWidth(480);
+            tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                                      QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+            const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+            tree->setNodes({QVariantMap{{"id", "design"},
+                                        {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                                        {"children", design}},
+                            QVariantMap{{"id", "dev"},
+                                        {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                                        {"children", languages}}});
             tree->setAccordion(true);
-            tree->setExpandOnClickNode(true);
-            tree->setExpandedKeys({"team"});
-            cases.append(
-                {tr("AccordionTree"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nauto *tree = new "
-                     "ETree(preview);\ntree->setNodes({QVariantMap{{\"id\",\"team\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"产品团队\") : QString(\"Product "
-                     "team\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"design\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")}},QVariantMap{{\"id\",\"engineering\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Engineering\")}},QVariantMap{{\"id\",\"archived\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"已归档\") : "
-                     "QString(\"Archived\")},{\"disabled\",true}}}}},QVariantMap{{\"id\",\"operations\"},{\"label\","
-                     "chinese ? QStringLiteral(\"运营\") : "
-                     "QString(\"Operations\")},{\"children\",QVariantList{QVariantMap{{\"id\",\"support\"},{\"label\","
-                     "chinese ? QStringLiteral(\"支持\") : "
-                     "QString(\"Support\")}}}}}});\ntree->setMinimumHeight(220);\npreview->addWidget(tree);\ntree->"
-                     "setAccordion(true);tree->setExpandOnClickNode(true);tree->setExpandedKeys({\"team\"});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            tree->setHighlightCurrent(true);
+            tree->setExpandedKeys({"design"});
+            tree->setCurrentKey("icon");
+            preview->addWidget(tree);
+            cases.append({tr("AccordionTree"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *tree = new ETree(preview);
+tree->setMaximumWidth(480);
+tree->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+const QVariantList design{QVariantMap{{"id", "icon"}, {"label", chinese ? QStringLiteral("图标") : QString("Icon")}},
+                          QVariantMap{{"id", "theme"}, {"label", chinese ? QStringLiteral("主题") : QString("Theme")}}};
+const QVariantList languages{QVariantMap{{"id", "qml"}, {"label", "QML"}}, QVariantMap{{"id", "cpp"}, {"label", "C++"}}};
+tree->setNodes({QVariantMap{{"id", "design"},
+                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
+                            {"children", design}},
+                QVariantMap{{"id", "dev"},
+                            {"label", chinese ? QStringLiteral("开发") : QString("Engineering")},
+                            {"children", languages}}});
+tree->setAccordion(true);
+tree->setHighlightCurrent(true);
+tree->setExpandedKeys({"design"});
+tree->setCurrentKey("icon");
+preview->addWidget(tree);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -657,1337 +875,1261 @@ update();)CPP"), preview});
     if (name == "EList")
     {
         QList<ExampleCase> cases;
+        const auto alpha       = tr("CoreSampleAlpha");
+        const auto beta        = chinese ? QStringLiteral("项目 Beta") : QString("Project Beta");
+        const auto gamma       = chinese ? QStringLiteral("项目 Gamma") : QString("Project Gamma");
+        const auto description = tr("CoreSampleDescription");
+        const QVariantList items{QVariantMap{{"key", "a"}, {"title", alpha}, {"description", description}},
+                                 QVariantMap{{"key", "b"}, {"title", beta}, {"description", description}},
+                                 QVariantMap{{"key", "c"}, {"title", gamma}, {"description", description}}};
+        const auto source = QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+const auto alpha       = QStringLiteral("%1");
+const auto beta        = QStringLiteral("%2");
+const auto gamma       = QStringLiteral("%3");
+const auto description = QStringLiteral("%4");
+const QVariantList items{QVariantMap{{"key", "a"}, {"title", alpha}, {"description", description}},
+                         QVariantMap{{"key", "b"}, {"title", beta}, {"description", description}},
+                         QVariantMap{{"key", "c"}, {"title", gamma}, {"description", description}}};
+
+auto *list = new EList(parent);
+list->setFixedHeight(270);
+)CPP").arg(alpha, beta, gamma, description);
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 30; ++index)
-                items.append(QVariantMap{
-                    {"key", index},
-                    {"label", (chinese ? QStringLiteral("项目 ") : QString("Item ")) + QString::number(index + 1)},
-                    {"category",
-                     index < 10   ? "Design"
-                     : index < 20 ? "Engineering"
-                                  : "Operations"}});
-            auto *list = new EList(preview);
-            list->setModelData(items);
-            list->setMinimumHeight(260);
-            preview->addWidget(list);
-            list->setSplit(true);
+            auto *list = new EList(parent);
+            list->setFixedHeight(270);
             list->setBordered(true);
-            cases.append({tr("CoreListBasic"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                              "index=0;index<30;++index)items.append(QVariantMap{{\"key\",index},{\"label\",(chinese ? "
-                              "QStringLiteral(\"项目 \") : QString(\"Item "
-                              "\"))+QString::number(index+1)},{\"category\",index<10?\"Design\":index<20?"
-                              "\"Engineering\":\"Operations\"}});\nauto *list = new "
-                              "EList(preview);list->setModelData(items);list->setMinimumHeight(260);preview->addWidget("
-                              "list);\nlist->setSplit(true);list->setBordered(true);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            list->setModelData(items);
+            cases.append({tr("CoreListBasic"), source + QString::fromUtf8(R"CPP(list->setBordered(true);)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 30; ++index)
-                items.append(QVariantMap{
-                    {"key", index},
-                    {"label", (chinese ? QStringLiteral("项目 ") : QString("Item ")) + QString::number(index + 1)},
-                    {"category",
-                     index < 10   ? "Design"
-                     : index < 20 ? "Engineering"
-                                  : "Operations"}});
-            auto *list = new EList(preview);
+            auto *list = new EList(parent);
+            list->setFixedHeight(270);
+            list->setHeaderText(alpha);
+            list->setFooterText(description);
             list->setModelData(items);
-            list->setMinimumHeight(260);
-            preview->addWidget(list);
-            list->setHeaderText(chinese ? QStringLiteral("团队项目") : QString("Team projects"));
-            list->setFooterText(chinese ? QStringLiteral("点击列表项查看业务数据")
-                                        : QString("Click an item to inspect its data"));
-            auto *status = new EText(preview);
-            QObject::connect(
-                list,
-                &EList::itemActivated,
-                status,
-                [status](const QVariant &item, int index)
-                { status->setText(QString("%1: %2").arg(index).arg(item.toMap().value("label").toString())); });
-            preview->addWidget(status);
-            cases.append(
-                {tr("CoreListHeader"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<30;++index)items.append(QVariantMap{{\"key\",index},{\"label\",(chinese ? "
-                     "QStringLiteral(\"项目 \") : QString(\"Item "
-                     "\"))+QString::number(index+1)},{\"category\",index<10?\"Design\":index<20?\"Engineering\":"
-                     "\"Operations\"}});\nauto *list = new "
-                     "EList(preview);list->setModelData(items);list->setMinimumHeight(260);preview->addWidget(list);"
-                     "\nlist->setHeaderText(chinese ? QStringLiteral(\"团队项目\") : QString(\"Team "
-                     "projects\"));\nlist->setFooterText(chinese ? QStringLiteral(\"点击列表项查看业务数据\") : "
-                     "QString(\"Click an item to inspect its data\"));\nauto *status = new "
-                     "EText(preview);QObject::connect(list,&EList::itemActivated,status,[status](const QVariant "
-                     "&item,int index) {status->setText(QString(\"%1: "
-                     "%2\").arg(index).arg(item.toMap().value(\"label\").toString()));});preview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListHeader"), source + QString::fromUtf8(R"CPP(list->setHeaderText(alpha);
+list->setFooterText(description);)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 30; ++index)
-                items.append(QVariantMap{
-                    {"key", index},
-                    {"label", (chinese ? QStringLiteral("项目 ") : QString("Item ")) + QString::number(index + 1)},
-                    {"category",
-                     index < 10   ? "Design"
-                     : index < 20 ? "Engineering"
-                                  : "Operations"}});
-            auto *list = new EList(preview);
-            list->setModelData(items);
-            list->setMinimumHeight(260);
-            preview->addWidget(list);
+            auto *list = new EList(parent);
+            list->setFixedHeight(270);
+            list->setPageSize(2);
+            list->setBordered(true);
             list->setPagination(true);
-            list->setPageSize(5);
-            cases.append({tr("CoreListPagination"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                              "index=0;index<30;++index)items.append(QVariantMap{{\"key\",index},{\"label\",(chinese ? "
-                              "QStringLiteral(\"项目 \") : QString(\"Item "
-                              "\"))+QString::number(index+1)},{\"category\",index<10?\"Design\":index<20?"
-                              "\"Engineering\":\"Operations\"}});\nauto *list = new "
-                              "EList(preview);list->setModelData(items);list->setMinimumHeight(260);preview->addWidget("
-                              "list);\nlist->setPagination(true);list->setPageSize(5);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 30; ++index)
-                items.append(QVariantMap{
-                    {"key", index},
-                    {"label", (chinese ? QStringLiteral("项目 ") : QString("Item ")) + QString::number(index + 1)},
-                    {"category",
-                     index < 10   ? "Design"
-                     : index < 20 ? "Engineering"
-                                  : "Operations"}});
-            auto *list = new EList(preview);
             list->setModelData(items);
-            list->setMinimumHeight(260);
-            preview->addWidget(list);
-            list->setGrid({{"columns", 3}, {"xs", 1}, {"sm", 2}, {"lg", 3}, {"gutter", 12}});
-            list->setItemHeight(100);
-            list->setItemFactory(
-                [](const QVariant &item, int, QWidget *parent)
-                {
-                    auto *card = new ECard(parent);
-                    card->setTitle(item.toMap().value("label").toString());
-                    card->addWidget(new EText(item.toMap().value("category").toString(), card));
-                    return card;
-                });
-            cases.append({tr("CoreListGrid"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                              "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                              "index=0;index<30;++index)items.append(QVariantMap{{\"key\",index},{\"label\",(chinese ? "
-                              "QStringLiteral(\"项目 \") : QString(\"Item "
-                              "\"))+QString::number(index+1)},{\"category\",index<10?\"Design\":index<20?"
-                              "\"Engineering\":\"Operations\"}});\nauto *list = new "
-                              "EList(preview);list->setModelData(items);list->setMinimumHeight(260);preview->addWidget("
-                              "list);\nlist->setGrid({{\"columns\",3},{\"xs\",1},{\"sm\",2},{\"lg\",3},{\"gutter\",12}}"
-                              ");list->setItemHeight(100);\nlist->setItemFactory([](const QVariant &item,int,QWidget "
-                              "*parent) {auto *card=new "
-                              "ECard(parent);card->setTitle(item.toMap().value(\"label\").toString());card->addWidget("
-                              "new EText(item.toMap().value(\"category\").toString(),card));return card;});")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append({tr("CoreListPagination"), source + QString::fromUtf8(R"CPP(list->setPageSize(2);
+list->setBordered(true);
+list->setPagination(true);)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *list = new EList(preview);
-            list->setBordered(true);
-            list->setEmptyText(chinese ? QStringLiteral("暂无项目") : QString("No projects yet"));
-            preview->addWidget(list);
-            auto *loading = new ECheckBox(chinese ? QStringLiteral("加载状态") : QString("Loading state"), preview);
-            QObject::connect(loading, &ECheckBox::toggled, list, &EList::setLoading);
-            preview->addWidget(loading);
-            cases.append(
-                {tr("CoreListEmpty"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nauto *list = new "
-                     "EList(preview);list->setBordered(true);list->setEmptyText(chinese ? QStringLiteral(\"暂无项目\") "
-                     ": QString(\"No projects yet\"));preview->addWidget(list);\nauto *loading = new ECheckBox(chinese "
-                     "? QStringLiteral(\"加载状态\") : QString(\"Loading "
-                     "state\"),preview);QObject::connect(loading,&ECheckBox::toggled,list,&EList::setLoading);preview->"
-                     "addWidget(loading);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            auto *list = new EList(parent);
+            list->setFixedHeight(270);
+            list->setSplit(false);
+            list->setGrid({{"xs", 1}, {"sm", 2}, {"md", 3}, {"gutter", 12}, {"itemHeight", 130}});
+            list->setModelData(items);
+            cases.append({tr("CoreListGrid"), source + QString::fromUtf8(R"CPP(list->setSplit(false);
+list->setGrid({{"xs", 1}, {"sm", 2}, {"md", 3}, {"gutter", 12}, {"itemHeight", 130}});)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
+        auto *empty = new EList(parent);
+        empty->setFixedHeight(270);
+        empty->setBordered(true);
+        cases.append({tr("CoreListEmpty"), QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *list = new EList(parent);
+list->setFixedHeight(270);
+list->setBordered(true);)CPP"), empty});
         return cases;
     }
     if (name == "EListy")
     {
         QList<ExampleCase> cases;
+        const auto label = tr("CoreSampleAlpha");
+        QVariantList items;
+        items.reserve(500);
+        for (int index = 0; index < 500; ++index)
+            items.append(QVariantMap{{"key", index},
+                                     {"label", label + " " + QString::number(index)},
+                                     {"kind", index < 250 ? "A" : "B"}});
+        const auto source = QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+const bool chinese = %1;
+const auto label = QStringLiteral("%2");
+QVariantList items;
+items.reserve(500);
+for (int index = 0; index < 500; ++index)
+    items.append(QVariantMap{{"key", index},
+                             {"label", label + " " + QString::number(index)},
+                             {"kind", index < 250 ? "A" : "B"}});
+
+auto *list = new EListy(parent);
+list->setFixedHeight(270);
+)CPP").arg(chinese ? "true" : "false", label);
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 10000; ++index)
-                items.append(QVariantMap{{"key", index},
-                                         {"label", QString("Row %1").arg(index + 1)},
-                                         {"category", QString("Group %1").arg(index / 1000 + 1)}});
-            auto *list = new EListy(preview);
+            auto *list = new EListy(parent);
+            list->setFixedHeight(270);
+            list->setOverscan(80);
             list->setModelData(items);
-            list->setMinimumHeight(280);
-            preview->addWidget(list);
-            list->setVirtual(true);
-            list->setOverscan(240);
-            cases.append(
-                {tr("CoreListyVirtual"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<10000;++index)items.append(QVariantMap{{\"key\",index},{\"label\",QString(\"Row "
-                     "%1\").arg(index+1)},{\"category\",QString(\"Group %1\").arg(index/1000+1)}});\nauto *list = new "
-                     "EListy(preview);list->setModelData(items);list->setMinimumHeight(280);preview->addWidget(list);"
-                     "\nlist->setVirtual(true);list->setOverscan(240);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListyVirtual"), source + QString::fromUtf8(R"CPP(list->setOverscan(80);)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 10000; ++index)
-                items.append(QVariantMap{{"key", index},
-                                         {"label", QString("Row %1").arg(index + 1)},
-                                         {"category", QString("Group %1").arg(index / 1000 + 1)}});
-            auto *list = new EListy(preview);
+            auto *list = new EListy(parent);
+            list->setFixedHeight(270);
+            list->setGroupMethod([](const QVariant &item) { return item.toMap().value("kind"); });
+            list->setGroupTitleMethod([](const QVariant &key, const QVariantList &group)
+                                      { return key.toString() + QStringLiteral(" · ") + QString::number(group.size()); });
             list->setModelData(items);
-            list->setMinimumHeight(280);
-            preview->addWidget(list);
-            list->setGroup("category");
-            list->setGroupTitleMethod([](const QVariant &key, const QVariantList &items)
-                                      { return QString("%1 (%2)").arg(key.toString()).arg(items.size()); });
-            cases.append(
-                {tr("CoreListyGroups"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<10000;++index)items.append(QVariantMap{{\"key\",index},{\"label\",QString(\"Row "
-                     "%1\").arg(index+1)},{\"category\",QString(\"Group %1\").arg(index/1000+1)}});\nauto *list = new "
-                     "EListy(preview);list->setModelData(items);list->setMinimumHeight(280);preview->addWidget(list);"
-                     "\nlist->setGroup(\"category\");list->setGroupTitleMethod([](const QVariant &key,const "
-                     "QVariantList &items){return QString(\"%1 (%2)\").arg(key.toString()).arg(items.size());});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListyGroups"), source + QString::fromUtf8(R"CPP(list->setGroupMethod([](const QVariant &item) { return item.toMap().value("kind"); });
+list->setGroupTitleMethod([](const QVariant &key, const QVariantList &group)
+                          { return key.toString() + QStringLiteral(" · ") + QString::number(group.size()); });)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 10000; ++index)
-                items.append(QVariantMap{{"key", index},
-                                         {"label", QString("Row %1").arg(index + 1)},
-                                         {"category", QString("Group %1").arg(index / 1000 + 1)}});
-            auto *list = new EListy(preview);
-            list->setModelData(items);
-            list->setMinimumHeight(280);
-            preview->addWidget(list);
-            list->setGroup("category");
+            auto *list = new EListy(parent);
+            list->setFixedHeight(270);
+            list->setGroup("kind");
             list->setSticky(true);
-            cases.append(
-                {tr("CoreListySticky"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<10000;++index)items.append(QVariantMap{{\"key\",index},{\"label\",QString(\"Row "
-                     "%1\").arg(index+1)},{\"category\",QString(\"Group %1\").arg(index/1000+1)}});\nauto *list = new "
-                     "EListy(preview);list->setModelData(items);list->setMinimumHeight(280);preview->addWidget(list);"
-                     "\nlist->setGroup(\"category\");list->setSticky(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            list->setModelData(items);
+            cases.append({tr("CoreListySticky"), source + QString::fromUtf8(R"CPP(list->setGroup("kind");
+list->setSticky(true);)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 10000; ++index)
-                items.append(QVariantMap{{"key", index},
-                                         {"label", QString("Row %1").arg(index + 1)},
-                                         {"category", QString("Group %1").arg(index / 1000 + 1)}});
-            auto *list = new EListy(preview);
-            list->setModelData(items);
-            list->setMinimumHeight(280);
-            preview->addWidget(list);
-            list->setItemHeight(58);
-            list->setItemDelegate(new QStyledItemDelegate(list));
-            list->setModelData(items.mid(0, 30));
+            auto *list = new EListy(parent);
+            list->setFixedHeight(270);
             list->setItemFactory(
-                [](const QVariant &item, int index, QWidget *parent)
+                [](const QVariant &data, int index, QWidget *parent)
                 {
-                    auto *row    = new ESpace(parent);
-                    auto *avatar = new EAvatar(row);
-                    avatar->setName(QString::number(index + 1));
-                    row->addWidget(avatar);
-                    row->addWidget(new EText(item.toMap().value("label").toString(), row));
+                    auto *row = new EListItem(parent);
+                    row->setItemData(data);
+                    row->setItemIndex(index);
+                    row->setAvatarText("Q");
+                    row->setExtra(data.toMap().value("key").toString());
                     return row;
                 });
-            cases.append(
-                {tr("CoreListyDelegate"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<10000;++index)items.append(QVariantMap{{\"key\",index},{\"label\",QString(\"Row "
-                     "%1\").arg(index+1)},{\"category\",QString(\"Group %1\").arg(index/1000+1)}});\nauto *list = new "
-                     "EListy(preview);list->setModelData(items);list->setMinimumHeight(280);preview->addWidget(list);"
-                     "\nlist->setItemHeight(58);\nlist->setItemDelegate(new "
-                     "QStyledItemDelegate(list));\nlist->setModelData(items.mid(0,30));\nlist->setItemFactory([](const "
-                     "QVariant &item,int index,QWidget *parent) {auto *row=new ESpace(parent);auto *avatar=new "
-                     "EAvatar(row);avatar->setName(QString::number(index+1));row->addWidget(avatar);row->addWidget(new "
-                     "EText(item.toMap().value(\"label\").toString(),row));return row;});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            list->setModelData(items);
+            cases.append({tr("CoreListyDelegate"), source + QString::fromUtf8(R"CPP(list->setItemFactory(
+    [](const QVariant &data, int index, QWidget *parent)
+    {
+        auto *row = new EListItem(parent);
+        row->setItemData(data);
+        row->setItemIndex(index);
+        row->setAvatarText("Q");
+        row->setExtra(data.toMap().value("key").toString());
+        return row;
+    });)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            QVariantList items;
-            for (int index = 0; index < 10000; ++index)
-                items.append(QVariantMap{{"key", index},
-                                         {"label", QString("Row %1").arg(index + 1)},
-                                         {"category", QString("Group %1").arg(index / 1000 + 1)}});
-            auto *list = new EListy(preview);
+            auto *list = new EListy(parent);
+            list->setFixedHeight(270);
+            auto *locate = new EButton(chinese ? QStringLiteral("定位到第 200 项") : QString("Locate item 200"), list);
+            locate->setFixedWidth(locate->sizeHint().width());
+            list->setHeaderWidget(locate);
+            QObject::connect(locate, &EButton::clicked, list, [list] { list->scrollTo({{"key", 200}, {"align", "top"}}); });
             list->setModelData(items);
-            list->setMinimumHeight(280);
-            preview->addWidget(list);
-            list->setGroup("category");
-            list->setSticky(true);
-            auto *locate =
-                new EButton(chinese ? QStringLiteral("定位到第 5001 项") : QString("Locate row 5001"), preview);
-            QObject::connect(locate,
-                             &EButton::clicked,
-                             list,
-                             [list] { list->scrollTo({{"key", 5000}, {"align", "top"}, {"offset", -36}}); });
-            preview->addWidget(locate);
-            auto *group = new EButton(chinese ? QStringLiteral("定位到第 8 组") : QString("Locate group 8"), preview);
-            QObject::connect(group,
-                             &EButton::clicked,
-                             list,
-                             [list] { list->scrollTo({{"groupKey", "Group 8"}, {"align", "top"}}); });
-            preview->addWidget(group);
-            cases.append(
-                {tr("CoreListyLocate"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese, QLocale::China) : QLocale(QLocale::English, "
-                     "QLocale::UnitedStates));\nQVariantList items;\nfor(int "
-                     "index=0;index<10000;++index)items.append(QVariantMap{{\"key\",index},{\"label\",QString(\"Row "
-                     "%1\").arg(index+1)},{\"category\",QString(\"Group %1\").arg(index/1000+1)}});\nauto *list = new "
-                     "EListy(preview);list->setModelData(items);list->setMinimumHeight(280);preview->addWidget(list);"
-                     "\nlist->setGroup(\"category\");list->setSticky(true);\nauto *locate = new EButton(chinese ? "
-                     "QStringLiteral(\"定位到第 5001 项\") : QString(\"Locate row "
-                     "5001\"),preview);\nQObject::connect(locate,&EButton::clicked,list,[list]{list->scrollTo({{"
-                     "\"key\",5000},{\"align\",\"top\"},{\"offset\",-36}});});preview->addWidget(locate);\nauto *group "
-                     "= new EButton(chinese ? QStringLiteral(\"定位到第 8 组\") : QString(\"Locate group "
-                     "8\"),preview);QObject::connect(group,&EButton::clicked,list,[list]{list->scrollTo({{\"groupKey\","
-                     "\"Group 8\"},{\"align\",\"top\"}});});preview->addWidget(group);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListyLocate"), source + QString::fromUtf8(R"CPP(auto *locate = new EButton(chinese ? QStringLiteral("定位到第 200 项") : QString("Locate item 200"), list);
+locate->setFixedWidth(locate->sizeHint().width());
+list->setHeaderWidget(locate);
+QObject::connect(locate, &EButton::clicked, list, [list] { list->scrollTo({{"key", 200}, {"align", "top"}}); });)CPP") + QStringLiteral("\nlist->setModelData(items);"), list});
         }
         return cases;
     }
     if (name == "ETable")
     {
         QList<ExampleCase> cases;
+        QFile sample(":/example/src/ExampleAvatarTable.cpp");
+        if (!sample.open(QIODevice::ReadOnly))
+            qFatal("Cannot open the avatar table example");
+        const auto source = QString::fromUtf8(sample.readAll());
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setStripe(true);
-            table->setBorderMode("full");
-            cases.append({tr("BasicUsage"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                              "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                              "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                              "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\","
-                              "chinese ? QStringLiteral(\"名称\") : "
-                              "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\","
-                              "\"department\"},{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                              "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\","
-                              "chinese ? QStringLiteral(\"得分\") : "
-                              "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{"
-                              "\"type\",\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"}"
-                              ",{\"department\",\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"}"
-                              ",{\"department\",\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\","
-                              "\"Cedar\"},{\"department\",\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{"
-                              "\"name\",\"Nova\"},{\"department\",\"Operations\"},{\"score\",72}}});\npreview->"
-                              "addWidget(table);\ntable->setStripe(true);table->setBorderMode(\"full\");")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            populateAvatarTable(preview, true);
+            cases.append({tr("TableEditingExample"), source + "\npopulateAvatarTable(preview, true);\n", preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            auto columns        = table->columnDefinitions();
-            auto nameColumn     = columns[1].toMap();
-            nameColumn["fixed"] = "left";
-            columns[1]          = nameColumn;
-            auto score          = columns[3].toMap();
-            score["fixed"]      = "right";
-            columns[3]          = score;
-            columns.prepend(QVariantMap{{"type", "selection"}, {"width", 44}, {"fixed", "left"}});
-            table->setColumnDefinitions(columns);
-            table->setSelectionReserve(true);
-            table->setShowColumnSettings(true);
-            table->setShowSummary(true);
-            auto *filter = new ESelect(preview);
-            filter->setOptions(
-                {QVariantMap{{"label", chinese ? QStringLiteral("全部部门") : QString("All departments")},
-                             {"value", ""}},
-                 QVariantMap{{"label", "Engineering"}, {"value", "Engineering"}},
-                 QVariantMap{{"label", "Design"}, {"value", "Design"}}});
-            QObject::connect(
-                filter,
-                &ESelect::changed,
-                table,
-                [table](const QVariant &value)
-                { table->setFilter("department", value.toString().isEmpty() ? QVariantList() : QVariantList{value}); });
-            preview->addWidget(filter);
-            cases.append({tr("ColumnsSelectionFiltersAndFixedColumns"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                              "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                              "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                              "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\","
-                              "chinese ? QStringLiteral(\"名称\") : "
-                              "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\","
-                              "\"department\"},{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                              "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\","
-                              "chinese ? QStringLiteral(\"得分\") : "
-                              "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{"
-                              "\"type\",\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"}"
-                              ",{\"department\",\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"}"
-                              ",{\"department\",\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\","
-                              "\"Cedar\"},{\"department\",\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{"
-                              "\"name\",\"Nova\"},{\"department\",\"Operations\"},{\"score\",72}}});\npreview->"
-                              "addWidget(table);\nauto columns=table->columnDefinitions();auto "
-                              "nameColumn=columns[1].toMap();nameColumn[\"fixed\"]=\"left\";columns[1]=nameColumn;auto "
-                              "score=columns[3].toMap();score[\"fixed\"]=\"right\";columns[3]=score;columns.prepend("
-                              "QVariantMap{{\"type\",\"selection\"},{\"width\",44},{\"fixed\",\"left\"}});table->"
-                              "setColumnDefinitions(columns);table->setSelectionReserve(true);table->"
-                              "setShowColumnSettings(true);table->setShowSummary(true);\nauto *filter=new "
-                              "ESelect(preview);filter->setOptions({QVariantMap{{\"label\",chinese ? "
-                              "QStringLiteral(\"全部部门\") : QString(\"All "
-                              "departments\")},{\"value\",\"\"}},QVariantMap{{\"label\",\"Engineering\"},{\"value\","
-                              "\"Engineering\"}},QVariantMap{{\"label\",\"Design\"},{\"value\",\"Design\"}}});QObject::"
-                              "connect(filter,&ESelect::changed,table,[table](const QVariant "
-                              "&value){table->setFilter(\"department\",value.toString().isEmpty()?QVariantList():"
-                              "QVariantList{value});});preview->addWidget(filter);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setLazy(true);
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"label", chinese ? QStringLiteral("项目") : QString("Project")},
-                             {"children",
-                              QVariantList{QVariantMap{{"prop", "name"},
-                                                       {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                                                       {"width", 220}},
-                                           QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 100}}}}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("状态") : QString("Status")},
-                             {"children",
-                              QVariantList{QVariantMap{{"prop", "score"},
-                                                       {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                                                       {"sortable", true},
-                                                       {"width", 120}}}}}});
-            table->setRows(
-                {QVariantMap{{"id", "project"}, {"name", "Project Aurora"}, {"score", 94}, {"hasChildren", true}}});
-            table->setLoad(
-                [table](const QVariantMap &, auto done)
+            auto *preview = deferredPreview(parent, 374, [](EContainer *content)
+            {
+                content->setSpacing(12);
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                const QVariantList records{
+                    QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}, {"score", 80}},
+                    QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}, {"score", 90}},
+                    QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}, {"score", 70}}};
+                auto *table = new ETable(content);
+                table->setObjectName("advancedSpreadsheetTable");
+                table->setFixedHeight(330);
+                table->setRowKey("id");
+                table->setEditable(true);
+                table->setKeepSource(true);
+                table->setShowToolbar(true);
+                table->setBorderMode("full");
+                table->setRangeSelection(true);
+                table->setKeyboardNavigation(true);
+                table->setTypingEdit(true);
+                table->setEditRules({{"name", QVariantList{QVariantMap{{"required", true}}}},
+                                     {"score", QVariantList{QVariantMap{{"type", "number"}, {"min", 0}, {"max", 100}}}}});
+                table->setColumnDefinitions({
+                    QVariantMap{{"prop", "name"}, {"label", text("Name2")}},
+                    QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}},
+                    QVariantMap{{"prop", "score"}, {"label", text("TableScore")}, {"editRender", QVariantMap{{"type", "number"}}}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                table->setRows(records);
+                table->selectCell(0, 0);
+                content->addWidget(table);
+                auto *paste = new EButton(text("TablePasteExample"), content);
+                paste->setObjectName("pasteSampleRows");
+                content->contentLayout()->addWidget(paste, 0, Qt::AlignLeft);
+                QObject::connect(paste, &EButton::clicked, table, [table]
                 {
-                    QTimer::singleShot(350,
-                                       table,
-                                       [done]
-                                       {
-                                           done(
-                                               {QVariantMap{{"id", "design"}, {"name", "Design system"}, {"score", 96}},
-                                                QVariantMap{{"id", "delivery"}, {"name", "Delivery"}, {"score", 91}}},
-                                               QString());
-                                       });
+                    table->selectCell(0, 0);
+                    table->pasteCellArea("Ada\tDesign\t95\nBen\tDevelopment\t88");
                 });
-            preview->addWidget(table);
+            });
             cases.append(
-                {tr("GroupedHeadersTreeRowsAndLazyLoading"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table=new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setLazy(true);table->setMinimumHeight(300);"
-                     "\ntable->setColumnDefinitions({QVariantMap{{\"label\",chinese ? QStringLiteral(\"项目\") : "
-                     "QString(\"Project\")},{\"children\",QVariantList{QVariantMap{{\"prop\",\"name\"},{\"label\","
-                     "chinese ? QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"width\",220}},QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\","
-                     "100}}}}},QVariantMap{{\"label\",chinese ? QStringLiteral(\"状态\") : "
-                     "QString(\"Status\")},{\"children\",QVariantList{QVariantMap{{\"prop\",\"score\"},{\"label\","
-                     "chinese ? QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"sortable\",true},{\"width\",120}}}}}});\ntable->setRows({QVariantMap{{"
-                     "\"id\",\"project\"},{\"name\",\"Project "
-                     "Aurora\"},{\"score\",94},{\"hasChildren\",true}}});\ntable->setLoad([table](const QVariantMap "
-                     "&,auto "
-                     "done){QTimer::singleShot(350,table,[done]{done({QVariantMap{{\"id\",\"design\"},{\"name\","
-                     "\"Design "
-                     "system\"},{\"score\",96}},QVariantMap{{\"id\",\"delivery\"},{\"name\",\"Delivery\"},{\"score\","
-                     "91}}},QString());});});preview->addWidget(table);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("TableSpreadsheetExample"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(12);
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+const QVariantList records{
+    QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}, {"score", 80}},
+    QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}, {"score", 90}},
+    QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}, {"score", 70}}};
+auto *table = new ETable(preview);
+table->setObjectName("advancedSpreadsheetTable");
+table->setFixedHeight(330);
+table->setRowKey("id");
+table->setEditable(true);
+table->setKeepSource(true);
+table->setShowToolbar(true);
+table->setBorderMode("full");
+table->setRangeSelection(true);
+table->setKeyboardNavigation(true);
+table->setTypingEdit(true);
+table->setEditRules({{"name", QVariantList{QVariantMap{{"required", true}}}},
+                     {"score", QVariantList{QVariantMap{{"type", "number"}, {"min", 0}, {"max", 100}}}}});
+table->setColumnDefinitions({
+    QVariantMap{{"prop", "name"}, {"label", text("Name2")}},
+    QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}},
+    QVariantMap{{"prop", "score"}, {"label", text("TableScore")}, {"editRender", QVariantMap{{"type", "number"}}}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+table->setRows(records);
+table->selectCell(0, 0);
+preview->addWidget(table);
+auto *paste = new EButton(text("TablePasteExample"), preview);
+paste->setObjectName("pasteSampleRows");
+preview->contentLayout()->addWidget(paste, 0, Qt::AlignLeft);
+QObject::connect(paste, &EButton::clicked, table, [table]
+{
+    table->selectCell(0, 0);
+    table->pasteCellArea("Ada\tDesign\t95\nBen\tDevelopment\t88");
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            auto columns = table->columnDefinitions();
-            columns.prepend(QVariantMap{{"type", "expand"}, {"width", 44}});
-            table->setColumnDefinitions(columns);
-            table->setExpandFactory(
-                [chinese](const QVariantMap &row, QWidget *parent)
+            auto *preview = deferredPreview(parent, 835, [](EContainer *content)
+            {
+                content->setSpacing(12);
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                const QVariantList records{
+                    QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}, {"score", 80}},
+                    QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}, {"score", 90}},
+                    QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}, {"score", 70}}};
+                auto *table = new ETable(content);
+                table->setObjectName("advancedGroupingTable");
+                table->setFixedHeight(380);
+                table->setMultiSort(true);
+                table->setShowFooter(true);
+                table->setGroupFields({"department"});
+                table->setColumnDefinitions({
+                    QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}, {"sortable", true}},
+                    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"sortable", true}},
+                    QVariantMap{{"prop", "score"}, {"label", text("TableScore")}, {"sortable", true}, {"aggregate", "sum"}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                table->setRows(records);
+                table->setMergeFooterCells({QVariantMap{{"row", 0}, {"col", 0}, {"colspan", 2}},
+                                            QVariantMap{{"row", 1}, {"col", 0}, {"colspan", 2}}});
+                table->setFooterMethod([table, text](const QVariantList &, const QVariantList &rows)
                 {
-                    auto *details = new EContainer(parent);
-                    details->addWidget(
-                        new EText((chinese ? QStringLiteral("项目详情：") : QString("Project details: ")) +
-                                      row.value("name").toString(),
-                                  details));
-                    auto *tag = new ETag(details);
-                    tag->setText(row.value("department").toString());
-                    details->addWidget(tag);
-                    return details;
+                    const auto total = rows.isEmpty() ? QVariant(0) : table->aggregate("score", "sum", rows);
+                    const auto mean  = rows.isEmpty() ? QVariant() : table->aggregate("score", "avg", rows);
+                    return QVariantList{QVariant(QVariantList{text("Total"), "", total}),
+                                        QVariant(QVariantList{text("TableAverage"), "", mean})};
                 });
-            auto *merged = new ETable(preview);
-            merged->setColumns({"team", "name"});
-            merged->setRows({QVariantMap{{"team", "Design"}, {"name", "Alice"}},
-                             QVariantMap{{"team", "Design"}, {"name", "Bob"}},
-                             QVariantMap{{"team", "Engineering"}, {"name", "Carol"}}});
-            merged->setMergeCells({QVariantMap{{"row", 0}, {"col", 0}, {"rowspan", 2}, {"colspan", 1}}});
-            merged->setMinimumHeight(200);
-            preview->addWidget(merged);
-            cases.append(
-                {tr("ExpandedDetailsAndMergedCells"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\nauto "
-                     "columns=table->columnDefinitions();columns.prepend(QVariantMap{{\"type\",\"expand\"},{\"width\","
-                     "44}});table->setColumnDefinitions(columns);\ntable->setExpandFactory([chinese](const QVariantMap "
-                     "&row,QWidget *parent){auto *details=new EContainer(parent);details->addWidget(new EText((chinese "
-                     "? QStringLiteral(\"项目详情：\") : QString(\"Project details: "
-                     "\"))+row.value(\"name\").toString(),details));auto *tag=new "
-                     "ETag(details);tag->setText(row.value(\"department\").toString());details->addWidget(tag);return "
-                     "details;});\nauto *merged=new "
-                     "ETable(preview);merged->setColumns({\"team\",\"name\"});merged->setRows({QVariantMap{{\"team\","
-                     "\"Design\"},{\"name\",\"Alice\"}},QVariantMap{{\"team\",\"Design\"},{\"name\",\"Bob\"}},"
-                     "QVariantMap{{\"team\",\"Engineering\"},{\"name\",\"Carol\"}}});merged->setMergeCells({"
-                     "QVariantMap{{\"row\",0},{\"col\",0},{\"rowspan\",2},{\"colspan\",1}}});merged->setMinimumHeight("
-                     "200);preview->addWidget(merged);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setEditable(true);
-            table->setKeepSource(true);
-            table->setShowToolbar(true);
-            table->setShowColumnSettings(true);
-            table->setColumnDraggable(true);
-            table->setPagination(true);
-            table->setPageSize(3);
-            table->setEditRules({{"name", QVariantList{QVariantMap{{"required", true}}}},
-                                 {"score", QVariantList{QVariantMap{{"type", "number"}, {"min", 0}, {"max", 100}}}}});
-            auto *revert = new EButton(chinese ? QStringLiteral("还原数据") : QString("Revert data"), preview);
-            QObject::connect(revert, &EButton::clicked, table, &ETable::revertData);
-            preview->addWidget(revert);
-            cases.append(
-                {tr("TableEditingExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setEditable(true);table->"
-                     "setKeepSource(true);table->setShowToolbar(true);table->setShowColumnSettings(true);table->"
-                     "setColumnDraggable(true);table->setPagination(true);table->setPageSize(3);\ntable->setEditRules({"
-                     "{\"name\",QVariantList{QVariantMap{{\"required\",true}}}},{\"score\",QVariantList{QVariantMap{{"
-                     "\"type\",\"number\"},{\"min\",0},{\"max\",100}}}}});\nauto *revert=new EButton(chinese ? "
-                     "QStringLiteral(\"还原数据\") : QString(\"Revert "
-                     "data\"),preview);QObject::connect(revert,&EButton::clicked,table,&ETable::revertData);preview->"
-                     "addWidget(revert);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setEditable(true);
-            table->setRangeSelection(true);
-            table->setTypingEdit(true);
-            table->setShowToolbar(true);
-            table->selectCell(0, 1);
-            table->selectCell(1, 3, true);
-            auto *find = new EInput(preview);
-            find->setPlaceholderText(chinese ? QStringLiteral("查找文本") : QString("Find text"));
-            auto *status = new EText(preview);
-            QObject::connect(find,
-                             &EInput::textChanged,
-                             status,
-                             [table, status](const QString &query)
-                             { status->setText(QString("%1 matches").arg(table->findCells(query).size())); });
-            preview->addWidget(find);
-            preview->addWidget(status);
-            cases.append({tr("TableSpreadsheetExample"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                              "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                              "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                              "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\","
-                              "chinese ? QStringLiteral(\"名称\") : "
-                              "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\","
-                              "\"department\"},{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                              "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\","
-                              "chinese ? QStringLiteral(\"得分\") : "
-                              "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{"
-                              "\"type\",\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"}"
-                              ",{\"department\",\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"}"
-                              ",{\"department\",\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\","
-                              "\"Cedar\"},{\"department\",\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{"
-                              "\"name\",\"Nova\"},{\"department\",\"Operations\"},{\"score\",72}}});\npreview->"
-                              "addWidget(table);\ntable->setEditable(true);table->setRangeSelection(true);table->"
-                              "setTypingEdit(true);table->setShowToolbar(true);table->selectCell(0,1);table->"
-                              "selectCell(1,3,true);\nauto *find=new EInput(preview);find->setPlaceholderText(chinese "
-                              "? QStringLiteral(\"查找文本\") : QString(\"Find text\"));auto *status=new "
-                              "EText(preview);QObject::connect(find,&EInput::textChanged,status,[table,status](const "
-                              "QString &query){status->setText(QString(\"%1 "
-                              "matches\").arg(table->findCells(query).size()));});preview->addWidget(find);preview->"
-                              "addWidget(status);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setGroupFields({"department"});
-            table->setShowSummary(true);
-            auto *pivot  = new EButton(chinese ? QStringLiteral("查看数据透视") : QString("Pivot data"), preview);
-            auto *status = new EText(preview);
-            QObject::connect(pivot,
-                             &EButton::clicked,
-                             status,
-                             [table, status]
-                             {
-                                 const auto result = table->pivot({"department"}, "name", "score");
-                                 status->setText(QString("%1 groups, %2 columns")
-                                                     .arg(result.value("rows").toList().size())
-                                                     .arg(result.value("columns").toList().size()));
-                             });
-            preview->addWidget(pivot);
-            preview->addWidget(status);
+                table->setSorts({QVariantMap{{"prop", "department"}, {"order", "ascending"}},
+                                 QVariantMap{{"prop", "score"}, {"order", "descending"}}});
+                content->addWidget(table);
+                content->addWidget(new EText(text("TablePivot"), content));
+                const auto data = table->pivot({"department"}, "name", "score");
+                auto *pivot = new ETable(content);
+                pivot->setObjectName("advancedPivotTable");
+                pivot->setFixedHeight(180);
+                pivot->setColumnDefinitions(data.value("columns").toList());
+                pivot->horizontalHeader()->setStretchLastSection(false);
+                pivot->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                pivot->setRows(data.value("rows").toList());
+                content->addWidget(pivot);
+                auto *chart = new EChart(content);
+                chart->setFixedHeight(220);
+                chart->setType(EChart::Bar);
+                chart->setModel(table->chartData("name", "score", records));
+                content->addWidget(chart);
+            });
             cases.append(
                 {tr("TableGroupingExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setGroupFields({"
-                     "\"department\"});table->setShowSummary(true);\nauto *pivot=new EButton(chinese ? "
-                     "QStringLiteral(\"查看数据透视\") : QString(\"Pivot data\"),preview);auto *status=new "
-                     "EText(preview);QObject::connect(pivot,&EButton::clicked,status,[table,status]{const auto "
-                     "result=table->pivot({\"department\"},\"name\",\"score\");status->setText(QString(\"%1 groups, %2 "
-                     "columns\").arg(result.value(\"rows\").toList().size()).arg(result.value(\"columns\").toList()."
-                     "size()));});preview->addWidget(pivot);preview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(12);
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+const QVariantList records{
+    QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}, {"score", 80}},
+    QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}, {"score", 90}},
+    QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}, {"score", 70}}};
+auto *table = new ETable(preview);
+table->setObjectName("advancedGroupingTable");
+table->setFixedHeight(380);
+table->setMultiSort(true);
+table->setShowFooter(true);
+table->setGroupFields({"department"});
+table->setColumnDefinitions({
+    QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}, {"sortable", true}},
+    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"sortable", true}},
+    QVariantMap{{"prop", "score"}, {"label", text("TableScore")}, {"sortable", true}, {"aggregate", "sum"}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+table->setRows(records);
+table->setMergeFooterCells({QVariantMap{{"row", 0}, {"col", 0}, {"colspan", 2}},
+                            QVariantMap{{"row", 1}, {"col", 0}, {"colspan", 2}}});
+table->setFooterMethod([table, text](const QVariantList &, const QVariantList &rows)
+{
+    const auto total = rows.isEmpty() ? QVariant(0) : table->aggregate("score", "sum", rows);
+    const auto mean  = rows.isEmpty() ? QVariant() : table->aggregate("score", "avg", rows);
+    return QVariantList{QVariant(QVariantList{text("Total"), "", total}),
+                        QVariant(QVariantList{text("TableAverage"), "", mean})};
+});
+table->setSorts({QVariantMap{{"prop", "department"}, {"order", "ascending"}},
+                 QVariantMap{{"prop", "score"}, {"order", "descending"}}});
+preview->addWidget(table);
+preview->addWidget(new EText(text("TablePivot"), preview));
+const auto data = table->pivot({"department"}, "name", "score");
+auto *pivot = new ETable(preview);
+pivot->setObjectName("advancedPivotTable");
+pivot->setFixedHeight(180);
+pivot->setColumnDefinitions(data.value("columns").toList());
+pivot->horizontalHeader()->setStretchLastSection(false);
+pivot->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+pivot->setRows(data.value("rows").toList());
+preview->addWidget(pivot);
+auto *chart = new EChart(preview);
+chart->setFixedHeight(220);
+chart->setType(EChart::Bar);
+chart->setModel(table->chartData("name", "score", records));
+preview->addWidget(chart);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setMinimumHeight(320);
-            table->setRowKey("id");
-            table->setVirtualColumns(true);
-            QVariantList columns{QVariantMap{{"prop", "id"}, {"label", "ID"}, {"fixed", "left"}, {"width", 90}}};
-            for (int index = 0; index < 80; ++index)
-                columns.append(QVariantMap{{"prop", "score"},
-                                           {"columnKey", QString("score-%1").arg(index)},
-                                           {"label", QString("C%1").arg(index + 1)},
-                                           {"width", 110}});
-            columns.append(QVariantMap{{"prop", "name"},
-                                       {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                                       {"fixed", "right"},
-                                       {"width", 150}});
-            table->setColumnDefinitions(columns);
-            QVariantList rows;
-            for (int index = 0; index < 10000; ++index)
-                rows.append(QVariantMap{
-                    {"id", index + 1}, {"name", QString("Record %1").arg(index + 1)}, {"score", index % 101}});
-            table->setRows(rows);
-            preview->addWidget(table);
+            auto *preview = deferredPreview(parent, 320, [](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setFixedHeight(320);
+                table->setRowKey("id");
+                table->setObjectName("advancedVirtualTable");
+                table->setVirtualColumns(true);
+                QVariantList columns{QVariantMap{{"prop", "id"}, {"label", text("RecordId")}, {"fixed", "left"}, {"width", 90}}};
+                for (int index = 0; index < 80; ++index)
+                    columns.append(QVariantMap{{"prop", "score"},
+                                               {"columnKey", QString("score-%1").arg(index)},
+                                               {"label", QString("C%1").arg(index + 1)},
+                                               {"width", 110}});
+                columns.append(QVariantMap{{"prop", "name"},
+                                           {"label", text("Name2")},
+                                           {"fixed", "right"},
+                                           {"width", 150}});
+                table->setColumnDefinitions(columns);
+                QVariantList rows;
+                rows.reserve(10000);
+                for (int index = 0; index < 10000; ++index)
+                    rows.append(QVariantMap{
+                        {"id", index + 1}, {"name", QString("Record %1").arg(index + 1)}, {"score", index % 101}});
+                table->setRows(rows);
+                content->addWidget(table);
+            });
             cases.append(
                 {tr("TableVirtualExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table=new "
-                     "ETable(preview);table->setMinimumHeight(320);table->setRowKey(\"id\");table->setVirtualColumns("
-                     "true);\nQVariantList "
-                     "columns{QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"fixed\",\"left\"},{\"width\",90}}};"
-                     "\nfor(int "
-                     "index=0;index<80;++index)columns.append(QVariantMap{{\"prop\",\"score\"},{\"columnKey\",QString("
-                     "\"score-%1\").arg(index)},{\"label\",QString(\"C%1\").arg(index+1)},{\"width\",110}});\ncolumns."
-                     "append(QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"fixed\",\"right\"},{\"width\",150}});table->setColumnDefinitions(columns);"
-                     "\nQVariantList rows;for(int "
-                     "index=0;index<10000;++index)rows.append(QVariantMap{{\"id\",index+1},{\"name\",QString(\"Record "
-                     "%1\").arg(index+1)},{\"score\",index%101}});table->setRows(rows);preview->addWidget(table);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setFixedHeight(320);
+table->setRowKey("id");
+table->setObjectName("advancedVirtualTable");
+table->setVirtualColumns(true);
+QVariantList columns{QVariantMap{{"prop", "id"}, {"label", text("RecordId")}, {"fixed", "left"}, {"width", 90}}};
+for (int index = 0; index < 80; ++index)
+    columns.append(QVariantMap{{"prop", "score"},
+                               {"columnKey", QString("score-%1").arg(index)},
+                               {"label", QString("C%1").arg(index + 1)},
+                               {"width", 110}});
+columns.append(QVariantMap{{"prop", "name"},
+                           {"label", text("Name2")},
+                           {"fixed", "right"},
+                           {"width", 150}});
+table->setColumnDefinitions(columns);
+QVariantList rows;
+rows.reserve(10000);
+for (int index = 0; index < 10000; ++index)
+    rows.append(QVariantMap{
+        {"id", index + 1}, {"name", QString("Record %1").arg(index + 1)}, {"score", index % 101}});
+table->setRows(rows);
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setRowDraggable(true);
-            table->setColumnDraggable(true);
-            auto *move =
-                new EButton(chinese ? QStringLiteral("首行移到末尾") : QString("Move first row to last"), preview);
-            QObject::connect(move, &EButton::clicked, table, [table] { table->moveRow(0, table->rows().size() - 1); });
-            preview->addWidget(move);
+            auto *preview = deferredPreview(parent, 300, [](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("advancedDragTable");
+                table->setFixedHeight(300);
+                table->setRowKey("id");
+                table->setShowToolbar(true);
+                table->setRowDraggable(true);
+                table->setColumnDraggable(true);
+                table->setShowColumnSettings(true);
+                table->setColumnDefinitions({QVariantMap{{"type", "radio"}, {"label", text("TableRadio")}, {"width", 60}},
+                                             QVariantMap{{"prop", "id"}, {"label", text("RecordId")}, {"width", 90}},
+                                             QVariantMap{{"prop", "name"}, {"label", text("Name2")}},
+                                             QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+                table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+                table->setRows({QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}},
+                                QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}},
+                                QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}},
+                                QVariantMap{{"id", 4}, {"name", "Dora"}, {"department", "Development"}}});
+                table->setLayoutKey("gallery-drag-table");
+                content->addWidget(table);
+            });
             cases.append(
                 {tr("TableDragExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setRowDraggable(true);"
-                     "table->setColumnDraggable(true);\nauto *move=new EButton(chinese ? "
-                     "QStringLiteral(\"首行移到末尾\") : QString(\"Move first row to "
-                     "last\"),preview);QObject::connect(move,&EButton::clicked,table,[table]{table->moveRow(0,table->"
-                     "rows().size()-1);});preview->addWidget(move);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("advancedDragTable");
+table->setFixedHeight(300);
+table->setRowKey("id");
+table->setShowToolbar(true);
+table->setRowDraggable(true);
+table->setColumnDraggable(true);
+table->setShowColumnSettings(true);
+table->setColumnDefinitions({QVariantMap{{"type", "radio"}, {"label", text("TableRadio")}, {"width", 60}},
+                             QVariantMap{{"prop", "id"}, {"label", text("RecordId")}, {"width", 90}},
+                             QVariantMap{{"prop", "name"}, {"label", text("Name2")}},
+                             QVariantMap{{"prop", "department"}, {"label", text("TableDepartment")}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+table->setRows({QVariantMap{{"id", 1}, {"name", "Alice"}, {"department", "Design"}},
+                QVariantMap{{"id", 2}, {"name", "Bob"}, {"department", "Development"}},
+                QVariantMap{{"id", 3}, {"name", "Carol"}, {"department", "Design"}},
+                QVariantMap{{"id", 4}, {"name", "Dora"}, {"department", "Development"}}});
+table->setLayoutKey("gallery-drag-table");
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setPagination(true);
-            table->setPageSize(5);
-            table->setMinimumHeight(360);
-            table->setShowToolbar(true);
-            table->setQuery(
-                [table, chinese](const QVariantMap &context, auto done)
+            auto *preview = deferredPreview(parent, 394, populateAvatarQuery);
+            cases.append({tr("TableProxyExample"), source + "\npopulateAvatarQuery(preview);\n", preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 542, [](EContainer *content) { populateAvatarTable(content, false); });
+            cases.append({tr("AvatarTable"), source + "\npopulateAvatarTable(preview, false);\n", preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 364, [](EContainer *content)
+            {
+                content->setSpacing(12);
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("webTableSelection");
+                table->setFixedHeight(320);
+                table->setRowKey("id");
+                table->setStripe(true);
+                table->setBorderMode("full");
+                table->setShowColumnSettings(true);
+                table->setSelectionReserve(true);
+                table->setShowSummary(true);
+                const QVariantList filters{QVariantMap{{"text", "Active"}, {"value", "Active"}},
+                                           QVariantMap{{"text", "Review"}, {"value", "Review"}},
+                                           QVariantMap{{"text", "Paused"}, {"value", "Paused"}}};
+                table->setColumnDefinitions({
+                    QVariantMap{{"type", "selection"}, {"label", text("Selection")}, {"fixed", "left"}, {"width", 52}},
+                    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"fixed", "left"}, {"width", 150}, {"sortable", true}},
+                    QVariantMap{{"type", "index"}, {"label", "#"}, {"width", 56}},
+                    QVariantMap{{"prop", "department"}, {"label", text("Department")}, {"minWidth", 160}},
+                    QVariantMap{{"prop", "status"}, {"label", text("Status")}, {"width", 140}, {"filters", filters}},
+                    QVariantMap{{"prop", "score"}, {"label", text("Score")}, {"width", 110}, {"align", "right"}, {"sortable", true}},
+                    QVariantMap{{"prop", "action"}, {"label", text("Action")}, {"width", 100}, {"fixed", "right"}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+                table->setSummaryMethod([table, text](const QVariantList &columns, const QVariantList &rows)
                 {
-                    QTimer::singleShot(
-                        250,
-                        table,
-                        [context, done, chinese]
-                        {
-                            const int page = context.value("page").toInt(), size = context.value("pageSize").toInt();
-                            QVariantList rows;
-                            for (int index = (page - 1) * size; index < qMin(page * size, 37); ++index)
-                                rows.append(
-                                    QVariantMap{{"id", index + 1},
-                                                {"name",
-                                                 (chinese ? QStringLiteral("远程记录 ") : QString("Remote record ")) +
-                                                     QString::number(index + 1)},
-                                                {"department", index % 2 ? "Design" : "Engineering"},
-                                                {"score", 60 + index % 41}});
-                            done(QVariantMap{{"rows", rows}, {"total", 37}}, QString());
-                        });
+                    QVariantList values;
+                    for (const auto &column : columns)
+                    {
+                        const auto field = column.toMap().value("prop").toString();
+                        if (field == "name")
+                            values.append(text("Total"));
+                        else if (field == "score")
+                            values.append(rows.isEmpty() ? QVariant(0) : table->aggregate("score", "sum", rows));
+                        else
+                            values.append(QString());
+                    }
+                    return values;
                 });
-            table->commitProxy("reload");
-            auto *reload = new EButton(chinese ? QStringLiteral("重新查询") : QString("Reload query"), preview);
-            QObject::connect(reload, &EButton::clicked, table, [table] { table->commitProxy("reload"); });
-            preview->addWidget(reload);
+                table->setFormatter("status", [](const QVariant &, const QVariantMap &, int) { return QString(); });
+                table->setCellFactory("status", [](const QVariantMap &row, const QVariantMap &, QWidget *parent)
+                {
+                    auto *host = new QWidget(parent);
+                    host->setAttribute(Qt::WA_TransparentForMouseEvents);
+                    auto *box = new QHBoxLayout(host);
+                    box->setContentsMargins(16, 0, 0, 0);
+                    const auto status = row.value("status").toString();
+                    auto *tag = new ETag(host);
+                    tag->setText(status);
+                    tag->setSize(ESize::Small);
+                    tag->setStyleType(status == "Active" ? EStyle::Success : status == "Review" ? EStyle::Warning : EStyle::Info);
+                    box->addWidget(tag, 0, Qt::AlignLeft | Qt::AlignVCenter);
+                    return host;
+                });
+                table->setCellFactory("action", [text](const QVariantMap &row, const QVariantMap &, QWidget *parent)
+                {
+                    auto *view = new ETextButton(text("View"), parent);
+                    view->setObjectName("tableViewRow");
+                    view->setStyleType(EStyle::Primary);
+                    view->setEnabled(!row.value("disabled").toBool());
+                    QObject::connect(view, &EButton::clicked, view, [view, row]
+                    {
+                        EMessage::show(view->window(), row.value("name").toString(), 2000);
+                    });
+                    return view;
+                });
+                table->setRows({
+                    QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"status", "Active"}, {"score", 94}},
+                    QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"status", "Review"}, {"score", 87}},
+                    QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"status", "Active"}, {"score", 96}},
+                    QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"status", "Paused"},
+                                {"score", 72}, {"disabled", true}}});
+                content->addWidget(table);
+                auto *actions = new ESpace(content);
+                actions->setSize(12);
+                actions->setWrap(true);
+                auto *status = new ETag(actions);
+                status->setEffect("plain");
+                status->setText(text("Selected") + "0");
+                auto *clear   = new EButton(text("ClearSelection"), actions);
+                auto *filtersOff = new EButton(text("ResetFilters"), actions);
+                auto *sortOff = new EButton(text("ResetSort"), actions);
+                actions->addWidget(status);
+                actions->addWidget(clear);
+                actions->addWidget(filtersOff);
+                actions->addWidget(sortOff);
+                content->addWidget(actions);
+                QObject::connect(table, &ETable::selectionChange, status, [status, text](const QVariantList &rows)
+                {
+                    status->setText(text("Selected") + QString::number(rows.size()));
+                });
+                QObject::connect(clear, &EButton::clicked, table, &ETable::clearRowSelection);
+                QObject::connect(filtersOff, &EButton::clicked, table, &ETable::clearFilter);
+                QObject::connect(sortOff, &EButton::clicked, table, &ETable::clearSort);
+            });
             cases.append(
-                {tr("TableProxyExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setPagination(true);table-"
-                     ">setPageSize(5);table->setMinimumHeight(360);table->setShowToolbar(true);\ntable->setQuery(["
-                     "table,chinese](const QVariantMap &context,auto "
-                     "done){QTimer::singleShot(250,table,[context,done,chinese]{const int "
-                     "page=context.value(\"page\").toInt(),size=context.value(\"pageSize\").toInt();QVariantList "
-                     "rows;for(int "
-                     "index=(page-1)*size;index<qMin(page*size,37);++index)rows.append(QVariantMap{{\"id\",index+1},{"
-                     "\"name\",(chinese ? QStringLiteral(\"远程记录 \") : QString(\"Remote record "
-                     "\"))+QString::number(index+1)},{\"department\",index%2?\"Design\":\"Engineering\"},{\"score\",60+"
-                     "index%41}});done(QVariantMap{{\"rows\",rows},{\"total\",37}},QString());});});\ntable->"
-                     "commitProxy(\"reload\");\nauto *reload=new EButton(chinese ? QStringLiteral(\"重新查询\") : "
-                     "QString(\"Reload "
-                     "query\"),preview);QObject::connect(reload,&EButton::clicked,table,[table]{table->commitProxy("
-                     "\"reload\");});preview->addWidget(reload);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("ColumnsSelectionFiltersAndFixedColumns"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+#include <QHBoxLayout>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(12);
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("webTableSelection");
+table->setFixedHeight(320);
+table->setRowKey("id");
+table->setStripe(true);
+table->setBorderMode("full");
+table->setShowColumnSettings(true);
+table->setSelectionReserve(true);
+table->setShowSummary(true);
+const QVariantList filters{QVariantMap{{"text", "Active"}, {"value", "Active"}},
+                           QVariantMap{{"text", "Review"}, {"value", "Review"}},
+                           QVariantMap{{"text", "Paused"}, {"value", "Paused"}}};
+table->setColumnDefinitions({
+    QVariantMap{{"type", "selection"}, {"label", text("Selection")}, {"fixed", "left"}, {"width", 52}},
+    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"fixed", "left"}, {"width", 150}, {"sortable", true}},
+    QVariantMap{{"type", "index"}, {"label", "#"}, {"width", 56}},
+    QVariantMap{{"prop", "department"}, {"label", text("Department")}, {"minWidth", 160}},
+    QVariantMap{{"prop", "status"}, {"label", text("Status")}, {"width", 140}, {"filters", filters}},
+    QVariantMap{{"prop", "score"}, {"label", text("Score")}, {"width", 110}, {"align", "right"}, {"sortable", true}},
+    QVariantMap{{"prop", "action"}, {"label", text("Action")}, {"width", 100}, {"fixed", "right"}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+table->setSummaryMethod([table, text](const QVariantList &columns, const QVariantList &rows)
+{
+    QVariantList values;
+    for (const auto &column : columns)
+    {
+        const auto field = column.toMap().value("prop").toString();
+        if (field == "name")
+            values.append(text("Total"));
+        else if (field == "score")
+            values.append(rows.isEmpty() ? QVariant(0) : table->aggregate("score", "sum", rows));
+        else
+            values.append(QString());
+    }
+    return values;
+});
+table->setFormatter("status", [](const QVariant &, const QVariantMap &, int) { return QString(); });
+table->setCellFactory("status", [](const QVariantMap &row, const QVariantMap &, QWidget *parent)
+{
+    auto *host = new QWidget(parent);
+    host->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto *box = new QHBoxLayout(host);
+    box->setContentsMargins(16, 0, 0, 0);
+    const auto status = row.value("status").toString();
+    auto *tag = new ETag(host);
+    tag->setText(status);
+    tag->setSize(ESize::Small);
+    tag->setStyleType(status == "Active" ? EStyle::Success : status == "Review" ? EStyle::Warning : EStyle::Info);
+    box->addWidget(tag, 0, Qt::AlignLeft | Qt::AlignVCenter);
+    return host;
+});
+table->setCellFactory("action", [text](const QVariantMap &row, const QVariantMap &, QWidget *parent)
+{
+    auto *view = new ETextButton(text("View"), parent);
+    view->setObjectName("tableViewRow");
+    view->setStyleType(EStyle::Primary);
+    view->setEnabled(!row.value("disabled").toBool());
+    QObject::connect(view, &EButton::clicked, view, [view, row]
+    {
+        EMessage::show(view->window(), row.value("name").toString(), 2000);
+    });
+    return view;
+});
+table->setRows({
+    QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"status", "Active"}, {"score", 94}},
+    QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"status", "Review"}, {"score", 87}},
+    QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"status", "Active"}, {"score", 96}},
+    QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"status", "Paused"},
+                {"score", 72}, {"disabled", true}}});
+preview->addWidget(table);
+auto *actions = new ESpace(preview);
+actions->setSize(12);
+actions->setWrap(true);
+auto *status = new ETag(actions);
+status->setEffect("plain");
+status->setText(text("Selected") + "0");
+auto *clear   = new EButton(text("ClearSelection"), actions);
+auto *filtersOff = new EButton(text("ResetFilters"), actions);
+auto *sortOff = new EButton(text("ResetSort"), actions);
+actions->addWidget(status);
+actions->addWidget(clear);
+actions->addWidget(filtersOff);
+actions->addWidget(sortOff);
+preview->addWidget(actions);
+QObject::connect(table, &ETable::selectionChange, status, [status, text](const QVariantList &rows)
+{
+    status->setText(text("Selected") + QString::number(rows.size()));
+});
+QObject::connect(clear, &EButton::clicked, table, &ETable::clearRowSelection);
+QObject::connect(filtersOff, &EButton::clicked, table, &ETable::clearFilter);
+QObject::connect(sortOff, &EButton::clicked, table, &ETable::clearSort);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setRowHeight(32);
-            table->setHeaderHeight(32);
-            table->setShowSummary(true);
-            table->setStripe(true);
-            table->setBorderMode("none");
-            cases.append({tr("CompactSummaryTable"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                              "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                              "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                              "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\","
-                              "chinese ? QStringLiteral(\"名称\") : "
-                              "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\","
-                              "\"department\"},{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                              "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\","
-                              "chinese ? QStringLiteral(\"得分\") : "
-                              "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{"
-                              "\"type\",\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"}"
-                              ",{\"department\",\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"}"
-                              ",{\"department\",\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\","
-                              "\"Cedar\"},{\"department\",\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{"
-                              "\"name\",\"Nova\"},{\"department\",\"Operations\"},{\"score\",72}}});\npreview->"
-                              "addWidget(table);\ntable->setRowHeight(32);table->setHeaderHeight(32);table->"
-                              "setShowSummary(true);table->setStripe(true);table->setBorderMode(\"none\");")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            auto *preview = deferredPreview(parent, 280, [](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("webTableTree");
+                table->setFixedHeight(280);
+                table->setRowKey("id");
+                table->setLazy(true);
+                table->setShowColumnSettings(true);
+                const QVariantList project{QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"minWidth", 220}},
+                                           QVariantMap{{"prop", "owner"}, {"label", text("Owner")}, {"minWidth", 130}}};
+                table->setColumnDefinitions({
+                    QVariantMap{{"label", text("Project")}, {"children", project}},
+                    QVariantMap{{"prop", "progress"}, {"label", text("Progress")}, {"minWidth", 140}, {"sortable", true}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                table->setFormatter("progress", [](const QVariant &value, const QVariantMap &, int)
+                {
+                    return value.toString() + "%";
+                });
+                const QVariantList tasks{
+                    QVariantMap{{"id", "gallery"}, {"name", "Gallery"}, {"owner", "Design"}, {"progress", 95}},
+                    QVariantMap{{"id", "controls"}, {"name", "Controls"}, {"owner", "Engineering"}, {"progress", 75}}};
+                table->setRows({
+                    QVariantMap{{"id", "workspace"}, {"name", "Workspace"}, {"owner", "EUI"}, {"progress", 80}, {"children", tasks}},
+                    QVariantMap{{"id", "remote"}, {"name", "Remote workspace"}, {"owner", "Operations"},
+                                {"progress", 60}, {"hasChildren", true}}});
+                table->setExpandRowKeys({"workspace"});
+                table->setLoad([](const QVariantMap &row, auto done)
+                {
+                    const auto id = row.value("id").toString();
+                    done({QVariantMap{{"id", id + "-a"}, {"name", "Loaded task A"}, {"owner", "Operations"}, {"progress", 68}},
+                          QVariantMap{{"id", id + "-b"}, {"name", "Loaded task B"}, {"owner", "Support"}, {"progress", 54}}}, {});
+                });
+                content->addWidget(table);
+            });
+            cases.append(
+                {tr("GroupedHeadersTreeRowsAndLazyLoading"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("webTableTree");
+table->setFixedHeight(280);
+table->setRowKey("id");
+table->setLazy(true);
+table->setShowColumnSettings(true);
+const QVariantList project{QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"minWidth", 220}},
+                           QVariantMap{{"prop", "owner"}, {"label", text("Owner")}, {"minWidth", 130}}};
+table->setColumnDefinitions({
+    QVariantMap{{"label", text("Project")}, {"children", project}},
+    QVariantMap{{"prop", "progress"}, {"label", text("Progress")}, {"minWidth", 140}, {"sortable", true}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+table->setFormatter("progress", [](const QVariant &value, const QVariantMap &, int)
+{
+    return value.toString() + "%";
+});
+const QVariantList tasks{
+    QVariantMap{{"id", "gallery"}, {"name", "Gallery"}, {"owner", "Design"}, {"progress", 95}},
+    QVariantMap{{"id", "controls"}, {"name", "Controls"}, {"owner", "Engineering"}, {"progress", 75}}};
+table->setRows({
+    QVariantMap{{"id", "workspace"}, {"name", "Workspace"}, {"owner", "EUI"}, {"progress", 80}, {"children", tasks}},
+    QVariantMap{{"id", "remote"}, {"name", "Remote workspace"}, {"owner", "Operations"},
+                {"progress", 60}, {"hasChildren", true}}});
+table->setExpandRowKeys({"workspace"});
+table->setLoad([](const QVariantMap &row, auto done)
+{
+    const auto id = row.value("id").toString();
+    done({QVariantMap{{"id", id + "-a"}, {"name", "Loaded task A"}, {"owner", "Operations"}, {"progress", 68}},
+          QVariantMap{{"id", id + "-b"}, {"name", "Loaded task B"}, {"owner", "Support"}, {"progress", 54}}}, {});
+});
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setShowColumnSettings(true);
-            table->setCurrentRow(2);
-            auto *current = new EText(preview);
-            QObject::connect(table,
-                             &ETable::currentChange,
-                             current,
-                             [current](const QVariantMap &row, const QVariantMap &)
-                             { current->setText(row.value("name").toString()); });
-            preview->addWidget(current);
-            table->setCellStyle(
-                [](const QVariantMap &row, const QVariantMap &column, int, int)
+            auto *preview = deferredPreview(parent, 360, [](EContainer *content)
+            {
+                content->setSpacing(16);
+                auto *table = new ETable(content);
+                table->setObjectName("webTableDetails");
+                table->setColumnDefinitions({QVariantMap{{"type", "expand"}, {"width", 52}},
+                                             QVariantMap{{"prop", "name"}, {"label", "Project"}},
+                                             QVariantMap{{"prop", "owner"}, {"label", "Owner"}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+                table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+                table->setExpandFactory([](const QVariantMap &row, QWidget *parent)
                 {
-                    return column.value("prop") == "score" && row.value("score").toDouble() >= 90
-                               ? QVariantMap{{"color", "#67c23a"}}
-                               : QVariantMap();
+                    auto *label = new EText(row.value("detail").toString(), parent);
+                    label->setContentsMargins(24, 0, 24, 0);
+                    label->setWordWrap(true);
+                    label->setFixedHeight(70);
+                    return label;
                 });
+                table->setRows({QVariantMap{{"name", "Design system"}, {"owner", "Aurora"},
+                                            {"detail", "Tokens, components and accessible interaction."}},
+                                QVariantMap{{"name", "Desktop gallery"}, {"owner", "Atlas"},
+                                            {"detail", "Qt Quick controls with light and dark themes."}}});
+                table->setFixedHeight(166);
+                QObject::connect(table, &ETable::expandChange, table, [table]
+                {
+                    table->setFixedHeight(166 + (table->rowCount() - 2) * 70);
+                });
+                content->addWidget(table);
+                auto *merged = new ETable(content);
+                merged->setObjectName("webTableMerged");
+                merged->setFixedHeight(178);
+                merged->setBorderMode("full");
+                merged->setColumnDefinitions({QVariantMap{{"prop", "team"}, {"label", "Team"}},
+                                              QVariantMap{{"prop", "name"}, {"label", "Member"}}});
+                merged->horizontalHeader()->setStretchLastSection(false);
+                merged->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                merged->setRows({QVariantMap{{"team", "Design"}, {"name", "Aurora"}},
+                                 QVariantMap{{"team", "Design"}, {"name", "Nova"}},
+                                 QVariantMap{{"team", "Engineering"}, {"name", "Atlas"}}});
+                merged->setSpanMethod([](const QVariantMap &, const QVariantMap &, int row, int column)
+                {
+                    return column == 0 && row == 0 ? QSize(1, 2) : QSize(1, 1);
+                });
+                content->addWidget(merged);
+            });
+            cases.append(
+                {tr("ExpandedDetailsAndMergedCells"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(16);
+auto *table = new ETable(preview);
+table->setObjectName("webTableDetails");
+table->setColumnDefinitions({QVariantMap{{"type", "expand"}, {"width", 52}},
+                             QVariantMap{{"prop", "name"}, {"label", "Project"}},
+                             QVariantMap{{"prop", "owner"}, {"label", "Owner"}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+table->setExpandFactory([](const QVariantMap &row, QWidget *parent)
+{
+    auto *label = new EText(row.value("detail").toString(), parent);
+    label->setContentsMargins(24, 0, 24, 0);
+    label->setWordWrap(true);
+    label->setFixedHeight(70);
+    return label;
+});
+table->setRows({QVariantMap{{"name", "Design system"}, {"owner", "Aurora"},
+                            {"detail", "Tokens, components and accessible interaction."}},
+                QVariantMap{{"name", "Desktop gallery"}, {"owner", "Atlas"},
+                            {"detail", "Qt Quick controls with light and dark themes."}}});
+table->setFixedHeight(166);
+QObject::connect(table, &ETable::expandChange, table, [table]
+{
+    table->setFixedHeight(166 + (table->rowCount() - 2) * 70);
+});
+preview->addWidget(table);
+auto *merged = new ETable(preview);
+merged->setObjectName("webTableMerged");
+merged->setFixedHeight(178);
+merged->setBorderMode("full");
+merged->setColumnDefinitions({QVariantMap{{"prop", "team"}, {"label", "Team"}},
+                              QVariantMap{{"prop", "name"}, {"label", "Member"}}});
+merged->horizontalHeader()->setStretchLastSection(false);
+merged->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+merged->setRows({QVariantMap{{"team", "Design"}, {"name", "Aurora"}},
+                 QVariantMap{{"team", "Design"}, {"name", "Nova"}},
+                 QVariantMap{{"team", "Engineering"}, {"name", "Atlas"}}});
+merged->setSpanMethod([](const QVariantMap &, const QVariantMap &, int row, int column)
+{
+    return column == 0 && row == 0 ? QSize(1, 2) : QSize(1, 1);
+});
+preview->addWidget(merged);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 366, [chinese](EContainer *content)
+            {
+                content->setSpacing(16);
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *actions = new ESpace(content);
+                actions->setSize(10);
+                actions->setWrap(true);
+                actions->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+                auto *count = new ETag(actions);
+                auto *selected = new EText(text("NoSelection"), actions);
+                selected->setObjectName("galleryTableSelection");
+                selected->setFixedHeight(28);
+                selected->setType("info");
+                auto font = selected->font();
+                font.setPixelSize(13);
+                selected->setFont(font);
+                auto *order = new ETag(actions);
+                order->setObjectName("galleryTableSortStatus");
+                const auto unsorted = chinese ? QStringLiteral("原始顺序") : QString("Original order");
+                order->setText(unsorted);
+                for (auto *tag : {count, order})
+                {
+                    tag->setEffect("plain");
+                    tag->setSize(ESize::Small);
+                    tag->setStyleType(EStyle::Info);
+                }
+                auto *clear = new ETextButton(chinese ? QStringLiteral("清除选择") : QString("Clear selection"), actions);
+                auto *reset = new ETextButton(chinese ? QStringLiteral("清除排序") : QString("Clear sorting"), actions);
+                clear->setObjectName("galleryTableClearSelection");
+                reset->setObjectName("galleryTableClearSorting");
+                for (auto *button : {clear, reset})
+                {
+                    button->setSize(ESize::Small);
+                    button->setEnabled(false);
+                }
+                actions->addWidget(count);
+                actions->addWidget(selected);
+                actions->addWidget(order);
+                actions->addWidget(clear);
+                actions->addWidget(reset);
+                content->addWidget(actions);
+                auto *table = new ETable(content);
+                table->setObjectName("galleryTable");
+                table->setFixedHeight(322);
+                table->setStripe(true);
+                table->setRowHeight(46);
+                table->setColumnDefinitions({
+                    QVariantMap{{"prop", "name"}, {"label", chinese ? QStringLiteral("姓名") : QString("Name")}, {"sortable", true}},
+                    QVariantMap{{"prop", "date"}, {"label", chinese ? QStringLiteral("日期") : QString("Date")}, {"sortable", true}},
+                    QVariantMap{{"prop", "city"}, {"label", chinese ? QStringLiteral("城市") : QString("City")}},
+                    QVariantMap{{"prop", "age"}, {"label", chinese ? QStringLiteral("年龄") : QString("Age")},
+                                {"width", 90}, {"align", "right"}, {"sortable", true}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                for (int column = 0; column < 3; ++column)
+                    table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Stretch);
+                const auto record = [](const QString &name, const QString &date, const QString &city, int age, bool disabled = false)
+                {
+                    return QVariantMap{{"name", name}, {"date", date}, {"city", city}, {"age", age}, {"disabled", disabled}};
+                };
+                table->setRows({
+                    record(chinese ? QStringLiteral("张三") : QString("Alice"), "2026-10-10", text("Shanghai"), 24),
+                    record(chinese ? QStringLiteral("李四") : QString("Bob"), "2026-10-08", text("Beijing"), 31),
+                    record(chinese ? QStringLiteral("王五") : QString("Carol"), "2026-10-09", text("Hangzhou"), 28),
+                    record(chinese ? QStringLiteral("禁用行") : QString("Disabled row"), "2026-10-07",
+                           chinese ? QStringLiteral("深圳") : QString("Shenzhen"), 36, true),
+                    record("David", "2026-10-08", chinese ? QStringLiteral("广州") : QString("Guangzhou"), 22),
+                    record("Charlie", "2026-10-10", chinese ? QStringLiteral("深圳") : QString("Shenzhen"), 42)});
+                count->setText((chinese ? QStringLiteral("%1 条记录") : QString("%1 records")).arg(table->rowCount()));
+                content->addWidget(table);
+                QObject::connect(table, &ETable::currentChange, selected, [chinese, text, selected, clear](const QVariantMap &row)
+                {
+                    const auto label = chinese ? QStringLiteral("已选择：%1") : QString("Selected: %1");
+                    selected->setText(row.isEmpty() ? text("NoSelection") : label.arg(row.value("name").toString()));
+                    clear->setEnabled(!row.isEmpty());
+                });
+                QObject::connect(table, &ETable::sortChange, order, [chinese, unsorted, order, reset](const QVariantList &sorts)
+                {
+                    const auto ascending  = chinese ? QStringLiteral("升序") : QString("Ascending");
+                    const auto descending = chinese ? QStringLiteral("降序") : QString("Descending");
+                    order->setText(sorts.isEmpty() ? unsorted : sorts.first().toMap().value("order") == "ascending" ? ascending : descending);
+                    reset->setEnabled(!sorts.isEmpty());
+                });
+                QObject::connect(clear, &EButton::clicked, table, [table]
+                {
+                    table->clearRowSelection();
+                    table->setCurrentRow({});
+                });
+                QObject::connect(reset, &EButton::clicked, table, &ETable::clearSort);
+            });
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(16);
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *actions = new ESpace(preview);
+actions->setSize(10);
+actions->setWrap(true);
+actions->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+auto *count = new ETag(actions);
+auto *selected = new EText(text("NoSelection"), actions);
+selected->setObjectName("galleryTableSelection");
+selected->setFixedHeight(28);
+selected->setType("info");
+auto font = selected->font();
+font.setPixelSize(13);
+selected->setFont(font);
+auto *order = new ETag(actions);
+order->setObjectName("galleryTableSortStatus");
+const auto unsorted = chinese ? QStringLiteral("原始顺序") : QString("Original order");
+order->setText(unsorted);
+for (auto *tag : {count, order})
+{
+    tag->setEffect("plain");
+    tag->setSize(ESize::Small);
+    tag->setStyleType(EStyle::Info);
+}
+auto *clear = new ETextButton(chinese ? QStringLiteral("清除选择") : QString("Clear selection"), actions);
+auto *reset = new ETextButton(chinese ? QStringLiteral("清除排序") : QString("Clear sorting"), actions);
+clear->setObjectName("galleryTableClearSelection");
+reset->setObjectName("galleryTableClearSorting");
+for (auto *button : {clear, reset})
+{
+    button->setSize(ESize::Small);
+    button->setEnabled(false);
+}
+actions->addWidget(count);
+actions->addWidget(selected);
+actions->addWidget(order);
+actions->addWidget(clear);
+actions->addWidget(reset);
+preview->addWidget(actions);
+auto *table = new ETable(preview);
+table->setObjectName("galleryTable");
+table->setFixedHeight(322);
+table->setStripe(true);
+table->setRowHeight(46);
+table->setColumnDefinitions({
+    QVariantMap{{"prop", "name"}, {"label", chinese ? QStringLiteral("姓名") : QString("Name")}, {"sortable", true}},
+    QVariantMap{{"prop", "date"}, {"label", chinese ? QStringLiteral("日期") : QString("Date")}, {"sortable", true}},
+    QVariantMap{{"prop", "city"}, {"label", chinese ? QStringLiteral("城市") : QString("City")}},
+    QVariantMap{{"prop", "age"}, {"label", chinese ? QStringLiteral("年龄") : QString("Age")},
+                {"width", 90}, {"align", "right"}, {"sortable", true}}});
+table->horizontalHeader()->setStretchLastSection(false);
+for (int column = 0; column < 3; ++column)
+    table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Stretch);
+const auto record = [](const QString &name, const QString &date, const QString &city, int age, bool disabled = false)
+{
+    return QVariantMap{{"name", name}, {"date", date}, {"city", city}, {"age", age}, {"disabled", disabled}};
+};
+table->setRows({
+    record(chinese ? QStringLiteral("张三") : QString("Alice"), "2026-10-10", text("Shanghai"), 24),
+    record(chinese ? QStringLiteral("李四") : QString("Bob"), "2026-10-08", text("Beijing"), 31),
+    record(chinese ? QStringLiteral("王五") : QString("Carol"), "2026-10-09", text("Hangzhou"), 28),
+    record(chinese ? QStringLiteral("禁用行") : QString("Disabled row"), "2026-10-07",
+           chinese ? QStringLiteral("深圳") : QString("Shenzhen"), 36, true),
+    record("David", "2026-10-08", chinese ? QStringLiteral("广州") : QString("Guangzhou"), 22),
+    record("Charlie", "2026-10-10", chinese ? QStringLiteral("深圳") : QString("Shenzhen"), 42)});
+count->setText((chinese ? QStringLiteral("%1 条记录") : QString("%1 records")).arg(table->rowCount()));
+preview->addWidget(table);
+QObject::connect(table, &ETable::currentChange, selected, [chinese, text, selected, clear](const QVariantMap &row)
+{
+    const auto label = chinese ? QStringLiteral("已选择：%1") : QString("Selected: %1");
+    selected->setText(row.isEmpty() ? text("NoSelection") : label.arg(row.value("name").toString()));
+    clear->setEnabled(!row.isEmpty());
+});
+QObject::connect(table, &ETable::sortChange, order, [chinese, unsorted, order, reset](const QVariantList &sorts)
+{
+    const auto ascending  = chinese ? QStringLiteral("升序") : QString("Ascending");
+    const auto descending = chinese ? QStringLiteral("降序") : QString("Descending");
+    order->setText(sorts.isEmpty() ? unsorted : sorts.first().toMap().value("order") == "ascending" ? ascending : descending);
+    reset->setEnabled(!sorts.isEmpty());
+});
+QObject::connect(clear, &EButton::clicked, table, [table]
+{
+    table->clearRowSelection();
+    table->setCurrentRow({});
+});
+QObject::connect(reset, &EButton::clicked, table, &ETable::clearSort);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 260, [chinese](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("galleryLargeTable");
+                table->setFixedHeight(260);
+                table->setStripe(true);
+                table->setRowHeight(46);
+                table->setColumnDefinitions({
+                    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"sortable", true}},
+                    QVariantMap{{"prop", "value"}, {"label", chinese ? QStringLiteral("数值") : QString("Value")}, {"sortable", true}}});
+                table->horizontalHeader()->setStretchLastSection(false);
+                table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+                const auto label = chinese ? QStringLiteral("记录 %1") : QString("Record %1");
+                QVariantList rows;
+                rows.reserve(1000);
+                for (int index = 1; index <= 1000; ++index)
+                    rows.append(QVariantMap{{"value", index}, {"name", label.arg(index)}});
+                table->setRows(rows);
+                content->addWidget(table);
+            });
+            cases.append(
+                {tr("LargeData"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QHeaderView>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("galleryLargeTable");
+table->setFixedHeight(260);
+table->setStripe(true);
+table->setRowHeight(46);
+table->setColumnDefinitions({
+    QVariantMap{{"prop", "name"}, {"label", text("Name2")}, {"sortable", true}},
+    QVariantMap{{"prop", "value"}, {"label", chinese ? QStringLiteral("数值") : QString("Value")}, {"sortable", true}}});
+table->horizontalHeader()->setStretchLastSection(false);
+table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+const auto label = chinese ? QStringLiteral("记录 %1") : QString("Record %1");
+QVariantList rows;
+rows.reserve(1000);
+for (int index = 1; index <= 1000; ++index)
+    rows.append(QVariantMap{{"value", index}, {"name", label.arg(index)}});
+table->setRows(rows);
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 190, [](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("gallerySummaryTable");
+                table->setFixedHeight(190);
+                table->setStripe(true);
+                table->setRowHeight(32);
+                table->setHeaderHeight(36);
+                table->setShowSummary(true);
+                table->setColumnDefinitions({QVariantMap{{"prop", "name"}, {"label", text("Project")}, {"width", 180}},
+                                             QVariantMap{{"prop", "version"}, {"label", text("Version")}, {"width", 120}},
+                                             QVariantMap{{"prop", "score"}, {"label", text("Score2")}, {"sortable", true}}});
+                table->setRows({QVariantMap{{"id", 1}, {"name", text("Desktop")}, {"version", "1.0"}, {"score", 92}},
+                                QVariantMap{{"id", 2}, {"name", text("Web")}, {"version", "2.0"}, {"score", 86}},
+                                QVariantMap{{"id", 3}, {"name", text("Mobile")}, {"version", "1.5"}, {"score", 78}}});
+                content->addWidget(table);
+            });
+            cases.append(
+                {tr("CompactSummaryTable"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("gallerySummaryTable");
+table->setFixedHeight(190);
+table->setStripe(true);
+table->setRowHeight(32);
+table->setHeaderHeight(36);
+table->setShowSummary(true);
+table->setColumnDefinitions({QVariantMap{{"prop", "name"}, {"label", text("Project")}, {"width", 180}},
+                             QVariantMap{{"prop", "version"}, {"label", text("Version")}, {"width", 120}},
+                             QVariantMap{{"prop", "score"}, {"label", text("Score2")}, {"sortable", true}}});
+table->setRows({QVariantMap{{"id", 1}, {"name", text("Desktop")}, {"version", "1.0"}, {"score", 92}},
+                QVariantMap{{"id", 2}, {"name", text("Web")}, {"version", "2.0"}, {"score", 86}},
+                QVariantMap{{"id", 3}, {"name", text("Mobile")}, {"version", "1.5"}, {"score", 78}}});
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
+                auto *table = new ETable(content);
+                table->setObjectName("galleryCurrentRowTable");
+                table->setFixedHeight(220);
+                table->setBorderMode("full");
+                table->setShowColumnSettings(true);
+                table->setRowKey("id");
+                table->setColumnDefinitions({QVariantMap{{"prop", "name"}, {"label", text("Project")}, {"width", 180}},
+                                             QVariantMap{{"prop", "version"}, {"label", text("Version")}, {"width", 120}},
+                                             QVariantMap{{"prop", "score"}, {"label", text("Score2")}, {"sortable", true}}});
+                table->setRows({QVariantMap{{"id", 1}, {"name", text("Desktop")}, {"version", "1.0"}, {"score", 92}},
+                                QVariantMap{{"id", 2}, {"name", text("Web")}, {"version", "2.0"}, {"score", 86}},
+                                QVariantMap{{"id", 3}, {"name", text("Mobile")}, {"version", "1.5"}, {"score", 78}}});
+                table->setCurrentRow(2);
+                table->selectRow(1);
+                content->addWidget(table);
+            });
             cases.append(
                 {tr("ColumnsAndCurrentRow"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setShowColumnSettings("
-                     "true);table->setCurrentRow(2);\nauto *current=new "
-                     "EText(preview);QObject::connect(table,&ETable::currentChange,current,[current](const QVariantMap "
-                     "&row,const QVariantMap "
-                     "&){current->setText(row.value(\"name\").toString());});preview->addWidget(current);\ntable->"
-                     "setCellStyle([](const QVariantMap &row,const QVariantMap &column,int,int){return "
-                     "column.value(\"prop\")==\"score\"&&row.value(\"score\").toDouble()>=90?QVariantMap{{\"color\",\"#"
-                     "67c23a\"}}:QVariantMap();});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *table = new ETable(preview);
-            table->setRowKey("id");
-            table->setMinimumHeight(300);
-            table->setColumnDefinitions(
-                {QVariantMap{{"prop", "id"}, {"label", "ID"}, {"width", 70}, {"sortable", true}, {"editable", false}},
-                 QVariantMap{{"prop", "name"},
-                             {"label", chinese ? QStringLiteral("名称") : QString("Name")},
-                             {"minWidth", 150},
-                             {"sortable", true}},
-                 QVariantMap{{"prop", "department"},
-                             {"label", chinese ? QStringLiteral("部门") : QString("Department")},
-                             {"width", 140}},
-                 QVariantMap{{"prop", "score"},
-                             {"label", chinese ? QStringLiteral("得分") : QString("Score")},
-                             {"width", 100},
-                             {"sortable", true},
-                             {"editRender", QVariantMap{{"type", "number"}}}}});
-            table->setRows({QVariantMap{{"id", 1}, {"name", "Aurora"}, {"department", "Design"}, {"score", 94}},
-                            QVariantMap{{"id", 2}, {"name", "Atlas"}, {"department", "Engineering"}, {"score", 87}},
-                            QVariantMap{{"id", 3}, {"name", "Cedar"}, {"department", "Engineering"}, {"score", 96}},
-                            QVariantMap{{"id", 4}, {"name", "Nova"}, {"department", "Operations"}, {"score", 72}}});
-            preview->addWidget(table);
-            table->setEditable(true);
-            auto *code = new ECodeView(preview);
-            code->setCode(table->exportText({{"type", "csv"}, {"mode", "all"}}));
-            preview->addWidget(code);
-            auto *exportButton =
-                new EButton(chinese ? QStringLiteral("导出 CSV 到预览") : QString("Export CSV to preview"), preview);
-            QObject::connect(exportButton,
-                             &EButton::clicked,
-                             code,
-                             [table, code] { code->setCode(table->exportText({{"type", "csv"}, {"mode", "all"}})); });
-            preview->addWidget(exportButton);
-            auto *importButton =
-                new EButton(chinese ? QStringLiteral("重新导入示例数据") : QString("Import sample data"), preview);
-            QObject::connect(importButton,
-                             &EButton::clicked,
-                             table,
-                             [table] { table->importText("id,name,department,score\n9,Imported,Design,92"); });
-            preview->addWidget(importButton);
-            cases.append(
-                {tr("TableImportExport"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *table = new "
-                     "ETable(preview);table->setRowKey(\"id\");table->setMinimumHeight(300);\ntable->"
-                     "setColumnDefinitions({QVariantMap{{\"prop\",\"id\"},{\"label\",\"ID\"},{\"width\",70},{"
-                     "\"sortable\",true},{\"editable\",false}},QVariantMap{{\"prop\",\"name\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"名称\") : "
-                     "QString(\"Name\")},{\"minWidth\",150},{\"sortable\",true}},QVariantMap{{\"prop\",\"department\"},"
-                     "{\"label\",chinese ? QStringLiteral(\"部门\") : "
-                     "QString(\"Department\")},{\"width\",140}},QVariantMap{{\"prop\",\"score\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"得分\") : "
-                     "QString(\"Score\")},{\"width\",100},{\"sortable\",true},{\"editRender\",QVariantMap{{\"type\","
-                     "\"number\"}}}}});\ntable->setRows({QVariantMap{{\"id\",1},{\"name\",\"Aurora\"},{\"department\","
-                     "\"Design\"},{\"score\",94}},QVariantMap{{\"id\",2},{\"name\",\"Atlas\"},{\"department\","
-                     "\"Engineering\"},{\"score\",87}},QVariantMap{{\"id\",3},{\"name\",\"Cedar\"},{\"department\","
-                     "\"Engineering\"},{\"score\",96}},QVariantMap{{\"id\",4},{\"name\",\"Nova\"},{\"department\","
-                     "\"Operations\"},{\"score\",72}}});\npreview->addWidget(table);\ntable->setEditable(true);auto "
-                     "*code=new "
-                     "ECodeView(preview);code->setCode(table->exportText({{\"type\",\"csv\"},{\"mode\",\"all\"}}));"
-                     "preview->addWidget(code);\nauto *exportButton=new EButton(chinese ? QStringLiteral(\"导出 CSV "
-                     "到预览\") : QString(\"Export CSV to "
-                     "preview\"),preview);QObject::connect(exportButton,&EButton::clicked,code,[table,code]{code->"
-                     "setCode(table->exportText({{\"type\",\"csv\"},{\"mode\",\"all\"}}));});preview->addWidget("
-                     "exportButton);\nauto *importButton=new EButton(chinese ? QStringLiteral(\"重新导入示例数据\") : "
-                     "QString(\"Import sample "
-                     "data\"),preview);QObject::connect(importButton,&EButton::clicked,table,[table]{table->importText("
-                     "\"id,name,department,score\\n9,Imported,Design,92\");});preview->addWidget(importButton);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *table = new ETable(preview);
+table->setObjectName("galleryCurrentRowTable");
+table->setFixedHeight(220);
+table->setBorderMode("full");
+table->setShowColumnSettings(true);
+table->setRowKey("id");
+table->setColumnDefinitions({QVariantMap{{"prop", "name"}, {"label", text("Project")}, {"width", 180}},
+                             QVariantMap{{"prop", "version"}, {"label", text("Version")}, {"width", 120}},
+                             QVariantMap{{"prop", "score"}, {"label", text("Score2")}, {"sortable", true}}});
+table->setRows({QVariantMap{{"id", 1}, {"name", text("Desktop")}, {"version", "1.0"}, {"score", 92}},
+                QVariantMap{{"id", 2}, {"name", text("Web")}, {"version", "2.0"}, {"score", 86}},
+                QVariantMap{{"id", 3}, {"name", text("Mobile")}, {"version", "1.5"}, {"score", 78}}});
+table->setCurrentRow(2);
+table->selectRow(1);
+preview->addWidget(table);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -2004,17 +2146,17 @@ update();)CPP"), preview});
             chart->setMaximumWidth(700);
             chart->setModel(QVariantMap{
                 {"key", "team"},
-                {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+                {"label", EConfigProvider::textFor(chart, "DemoTeam")},
                 {"children",
                  QVariantList{
-                     QVariantMap{{"key", "design"}, {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                     QVariantMap{{"key", "design"}, {"label", EConfigProvider::textFor(chart, "Design")}},
                      QVariantMap{
                          {"key", "dev"},
-                         {"label", chinese ? QStringLiteral("研发") : QString("Development")},
+                         {"label", EConfigProvider::textFor(chart, "DemoDevelopment")},
                          {"children",
                           QVariantList{QVariantMap{
                               {"key", "qa"},
-                              {"label", chinese ? QStringLiteral("质量保障") : QString("Quality assurance")}}}}}}}});
+                              {"label", EConfigProvider::textFor(chart, "DemoQualityAssurance")}}}}}}}});
             preview->addWidget(chart);
             cases.append(
                 {tr("PrimeOrgChartCase1"),
@@ -2023,14 +2165,13 @@ update();)CPP"), preview});
                      "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)\n        "
                      "                   : QLocale(QLocale::English, QLocale::UnitedStates));\nauto *chart = new "
                      "EOrgChart(preview);\nchart->setFixedHeight(270);\nchart->setMaximumWidth(700);\nchart->setModel("
-                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", chinese ? QStringLiteral(\"产品团队\") : "
-                     "QString(\"Product team\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
-                     "\"design\"}, {\"label\", chinese ? QStringLiteral(\"设计\") : QString(\"Design\")}},\n         "
-                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", chinese ? "
-                     "QStringLiteral(\"研发\") : QString(\"Development\")},\n             {\"children\",\n              "
+                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", EConfigProvider::textFor(chart, "
+                     "\"DemoTeam\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
+                     "\"design\"}, {\"label\", EConfigProvider::textFor(chart, \"Design\")}},\n         "
+                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", "
+                     "EConfigProvider::textFor(chart, \"DemoDevelopment\")},\n             {\"children\",\n              "
                      "QVariantList{QVariantMap{\n                  {\"key\", \"qa\"},\n                  {\"label\", "
-                     "chinese ? QStringLiteral(\"质量保障\") : QString(\"Quality "
-                     "assurance\")}}}}}}}});\npreview->addWidget(chart);\n")
+                     "EConfigProvider::textFor(chart, \"DemoQualityAssurance\")}}}}}}}});\npreview->addWidget(chart);\n")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -2044,17 +2185,17 @@ update();)CPP"), preview});
             chart->setMaximumWidth(700);
             chart->setModel(QVariantMap{
                 {"key", "team"},
-                {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+                {"label", EConfigProvider::textFor(chart, "DemoTeam")},
                 {"children",
                  QVariantList{
-                     QVariantMap{{"key", "design"}, {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                     QVariantMap{{"key", "design"}, {"label", EConfigProvider::textFor(chart, "Design")}},
                      QVariantMap{
                          {"key", "dev"},
-                         {"label", chinese ? QStringLiteral("研发") : QString("Development")},
+                         {"label", EConfigProvider::textFor(chart, "DemoDevelopment")},
                          {"children",
                           QVariantList{QVariantMap{
                               {"key", "qa"},
-                              {"label", chinese ? QStringLiteral("质量保障") : QString("Quality assurance")}}}}}}}});
+                              {"label", EConfigProvider::textFor(chart, "DemoQualityAssurance")}}}}}}}});
             preview->addWidget(chart);
             chart->setCollapsedKeys({"dev"});
             cases.append(
@@ -2064,14 +2205,14 @@ update();)CPP"), preview});
                      "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)\n        "
                      "                   : QLocale(QLocale::English, QLocale::UnitedStates));\nauto *chart = new "
                      "EOrgChart(preview);\nchart->setFixedHeight(270);\nchart->setMaximumWidth(700);\nchart->setModel("
-                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", chinese ? QStringLiteral(\"产品团队\") : "
-                     "QString(\"Product team\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
-                     "\"design\"}, {\"label\", chinese ? QStringLiteral(\"设计\") : QString(\"Design\")}},\n         "
-                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", chinese ? "
-                     "QStringLiteral(\"研发\") : QString(\"Development\")},\n             {\"children\",\n              "
+                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", EConfigProvider::textFor(chart, "
+                     "\"DemoTeam\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
+                     "\"design\"}, {\"label\", EConfigProvider::textFor(chart, \"Design\")}},\n         "
+                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", "
+                     "EConfigProvider::textFor(chart, \"DemoDevelopment\")},\n             {\"children\",\n              "
                      "QVariantList{QVariantMap{\n                  {\"key\", \"qa\"},\n                  {\"label\", "
-                     "chinese ? QStringLiteral(\"质量保障\") : QString(\"Quality "
-                     "assurance\")}}}}}}}});\npreview->addWidget(chart);\nchart->setCollapsedKeys({\"dev\"});\n")
+                     "EConfigProvider::textFor(chart, \"DemoQualityAssurance\")}}}}}}}});\npreview->addWidget(chart);\n"
+                     "chart->setCollapsedKeys({\"dev\"});\n")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -2085,17 +2226,17 @@ update();)CPP"), preview});
             chart->setMaximumWidth(700);
             chart->setModel(QVariantMap{
                 {"key", "team"},
-                {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+                {"label", EConfigProvider::textFor(chart, "DemoTeam")},
                 {"children",
                  QVariantList{
-                     QVariantMap{{"key", "design"}, {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                     QVariantMap{{"key", "design"}, {"label", EConfigProvider::textFor(chart, "Design")}},
                      QVariantMap{
                          {"key", "dev"},
-                         {"label", chinese ? QStringLiteral("研发") : QString("Development")},
+                         {"label", EConfigProvider::textFor(chart, "DemoDevelopment")},
                          {"children",
                           QVariantList{QVariantMap{
                               {"key", "qa"},
-                              {"label", chinese ? QStringLiteral("质量保障") : QString("Quality assurance")}}}}}}}});
+                              {"label", EConfigProvider::textFor(chart, "DemoQualityAssurance")}}}}}}}});
             preview->addWidget(chart);
             chart->setSelectionMode("multiple");
             chart->setSelectedKeys({"design", "qa"});
@@ -2106,14 +2247,14 @@ update();)CPP"), preview});
                      "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)\n        "
                      "                   : QLocale(QLocale::English, QLocale::UnitedStates));\nauto *chart = new "
                      "EOrgChart(preview);\nchart->setFixedHeight(270);\nchart->setMaximumWidth(700);\nchart->setModel("
-                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", chinese ? QStringLiteral(\"产品团队\") : "
-                     "QString(\"Product team\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
-                     "\"design\"}, {\"label\", chinese ? QStringLiteral(\"设计\") : QString(\"Design\")}},\n         "
-                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", chinese ? "
-                     "QStringLiteral(\"研发\") : QString(\"Development\")},\n             {\"children\",\n              "
+                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", EConfigProvider::textFor(chart, "
+                     "\"DemoTeam\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
+                     "\"design\"}, {\"label\", EConfigProvider::textFor(chart, \"Design\")}},\n         "
+                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", "
+                     "EConfigProvider::textFor(chart, \"DemoDevelopment\")},\n             {\"children\",\n              "
                      "QVariantList{QVariantMap{\n                  {\"key\", \"qa\"},\n                  {\"label\", "
-                     "chinese ? QStringLiteral(\"质量保障\") : QString(\"Quality "
-                     "assurance\")}}}}}}}});\npreview->addWidget(chart);\nchart->setSelectionMode(\"multiple\");\nchart->"
+                     "EConfigProvider::textFor(chart, \"DemoQualityAssurance\")}}}}}}}});\npreview->addWidget(chart);\n"
+                     "chart->setSelectionMode(\"multiple\");\nchart->"
                      "setSelectedKeys({\"design\", \"qa\"});\n")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
@@ -2128,17 +2269,17 @@ update();)CPP"), preview});
             chart->setMaximumWidth(700);
             chart->setModel(QVariantMap{
                 {"key", "team"},
-                {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+                {"label", EConfigProvider::textFor(chart, "DemoTeam")},
                 {"children",
                  QVariantList{
-                     QVariantMap{{"key", "design"}, {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                     QVariantMap{{"key", "design"}, {"label", EConfigProvider::textFor(chart, "Design")}},
                      QVariantMap{
                          {"key", "dev"},
-                         {"label", chinese ? QStringLiteral("研发") : QString("Development")},
+                         {"label", EConfigProvider::textFor(chart, "DemoDevelopment")},
                          {"children",
                           QVariantList{QVariantMap{
                               {"key", "qa"},
-                              {"label", chinese ? QStringLiteral("质量保障") : QString("Quality assurance")}}}}}}}});
+                              {"label", EConfigProvider::textFor(chart, "DemoQualityAssurance")}}}}}}}});
             preview->addWidget(chart);
             chart->setSelectionMode("checkbox");
             cases.append(
@@ -2148,14 +2289,14 @@ update();)CPP"), preview});
                      "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)\n        "
                      "                   : QLocale(QLocale::English, QLocale::UnitedStates));\nauto *chart = new "
                      "EOrgChart(preview);\nchart->setFixedHeight(270);\nchart->setMaximumWidth(700);\nchart->setModel("
-                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", chinese ? QStringLiteral(\"产品团队\") : "
-                     "QString(\"Product team\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
-                     "\"design\"}, {\"label\", chinese ? QStringLiteral(\"设计\") : QString(\"Design\")}},\n         "
-                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", chinese ? "
-                     "QStringLiteral(\"研发\") : QString(\"Development\")},\n             {\"children\",\n              "
+                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", EConfigProvider::textFor(chart, "
+                     "\"DemoTeam\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
+                     "\"design\"}, {\"label\", EConfigProvider::textFor(chart, \"Design\")}},\n         "
+                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", "
+                     "EConfigProvider::textFor(chart, \"DemoDevelopment\")},\n             {\"children\",\n              "
                      "QVariantList{QVariantMap{\n                  {\"key\", \"qa\"},\n                  {\"label\", "
-                     "chinese ? QStringLiteral(\"质量保障\") : QString(\"Quality "
-                     "assurance\")}}}}}}}});\npreview->addWidget(chart);\nchart->setSelectionMode(\"checkbox\");\n")
+                     "EConfigProvider::textFor(chart, \"DemoQualityAssurance\")}}}}}}}});\npreview->addWidget(chart);\n"
+                     "chart->setSelectionMode(\"checkbox\");\n")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -2169,17 +2310,17 @@ update();)CPP"), preview});
             chart->setMaximumWidth(700);
             chart->setModel(QVariantMap{
                 {"key", "team"},
-                {"label", chinese ? QStringLiteral("产品团队") : QString("Product team")},
+                {"label", EConfigProvider::textFor(chart, "DemoTeam")},
                 {"children",
                  QVariantList{
-                     QVariantMap{{"key", "design"}, {"label", chinese ? QStringLiteral("设计") : QString("Design")}},
+                     QVariantMap{{"key", "design"}, {"label", EConfigProvider::textFor(chart, "Design")}},
                      QVariantMap{
                          {"key", "dev"},
-                         {"label", chinese ? QStringLiteral("研发") : QString("Development")},
+                         {"label", EConfigProvider::textFor(chart, "DemoDevelopment")},
                          {"children",
                           QVariantList{QVariantMap{
                               {"key", "qa"},
-                              {"label", chinese ? QStringLiteral("质量保障") : QString("Quality assurance")}}}}}}}});
+                              {"label", EConfigProvider::textFor(chart, "DemoQualityAssurance")}}}}}}}});
             preview->addWidget(chart);
             chart->setNodeFactory(
                 [](const QVariantMap &node, bool, QWidget *parent)
@@ -2196,14 +2337,14 @@ update();)CPP"), preview});
                      "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)\n        "
                      "                   : QLocale(QLocale::English, QLocale::UnitedStates));\nauto *chart = new "
                      "EOrgChart(preview);\nchart->setFixedHeight(270);\nchart->setMaximumWidth(700);\nchart->setModel("
-                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", chinese ? QStringLiteral(\"产品团队\") : "
-                     "QString(\"Product team\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
-                     "\"design\"}, {\"label\", chinese ? QStringLiteral(\"设计\") : QString(\"Design\")}},\n         "
-                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", chinese ? "
-                     "QStringLiteral(\"研发\") : QString(\"Development\")},\n             {\"children\",\n              "
+                     "QVariantMap{\n    {\"key\", \"team\"},\n    {\"label\", EConfigProvider::textFor(chart, "
+                     "\"DemoTeam\")},\n    {\"children\",\n     QVariantList{\n         QVariantMap{{\"key\", "
+                     "\"design\"}, {\"label\", EConfigProvider::textFor(chart, \"Design\")}},\n         "
+                     "QVariantMap{\n             {\"key\", \"dev\"},\n             {\"label\", "
+                     "EConfigProvider::textFor(chart, \"DemoDevelopment\")},\n             {\"children\",\n              "
                      "QVariantList{QVariantMap{\n                  {\"key\", \"qa\"},\n                  {\"label\", "
-                     "chinese ? QStringLiteral(\"质量保障\") : QString(\"Quality "
-                     "assurance\")}}}}}}}});\npreview->addWidget(chart);\nchart->setNodeFactory(\n    [](const QVariantMap "
+                     "EConfigProvider::textFor(chart, \"DemoQualityAssurance\")}}}}}}}});\npreview->addWidget(chart);\n"
+                     "chart->setNodeFactory(\n    [](const QVariantMap "
                      "&node, bool, QWidget *parent)\n    {\n        auto *label = new EText(QStringLiteral(\"★ \") + "
                      "node.value(\"label\").toString(), parent);\n        label->setAlignment(Qt::AlignLeft | "
                      "Qt::AlignTop);\n        label->setAttribute(Qt::WA_TransparentForMouseEvents);\n        return "
@@ -2222,7 +2363,8 @@ update();)CPP"), preview});
             preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
                                        : QLocale(QLocale::English, QLocale::UnitedStates));
             auto *scheduler = new EScheduler(preview);
-            scheduler->setMinimumHeight(500);
+            scheduler->setFixedHeight(500);
+            scheduler->setMaximumWidth(860);
             scheduler->setDate(QDate(2026, 10, 15));
             scheduler->setEvents(
                 {QVariantMap{{"key", "design"},
@@ -2243,7 +2385,7 @@ update();)CPP"), preview});
                               "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
                               "? QLocale(QLocale::Chinese,QLocale::China) : "
                               "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *scheduler = new "
-                              "EScheduler(preview);scheduler->setMinimumHeight(500);scheduler->setDate(QDate(2026,10,"
+                              "EScheduler(preview);scheduler->setFixedHeight(500);scheduler->setMaximumWidth(860);scheduler->setDate(QDate(2026,10,"
                               "15));\nscheduler->setEvents({QVariantMap{{\"key\",\"design\"},{\"title\",chinese ? "
                               "QStringLiteral(\"设计评审\") : QString(\"Design "
                               "review\")},{\"start\",QDateTime(QDate(2026,10,15),QTime(9,0))},{\"end\",QDateTime(QDate("
@@ -2257,25 +2399,26 @@ update();)CPP"), preview});
                           preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *scheduler = new EScheduler(preview);
-            scheduler->setMinimumHeight(500);
-            scheduler->setDate(QDate(2026, 10, 15));
-            scheduler->setEvents(
-                {QVariantMap{{"key", "design"},
-                             {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
-                             {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
-                 QVariantMap{{"key", "release"},
-                             {"title", chinese ? QStringLiteral("发布") : QString("Release")},
-                             {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
-                             {"allDay", true},
-                             {"color", "#67c23a"}}});
-            preview->addWidget(scheduler);
-            scheduler->setView("week");
+            auto *preview = deferredPreview(parent, 500, [chinese](EContainer *content)
+            {
+                auto *scheduler = new EScheduler(content);
+                scheduler->setFixedHeight(500);
+                scheduler->setMaximumWidth(860);
+                scheduler->setDate(QDate(2026, 10, 15));
+                scheduler->setEvents(
+                    {QVariantMap{{"key", "design"},
+                                 {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
+                                 {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
+                     QVariantMap{{"key", "release"},
+                                 {"title", chinese ? QStringLiteral("发布") : QString("Release")},
+                                 {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
+                                 {"allDay", true},
+                                 {"color", "#67c23a"}}});
+                content->addWidget(scheduler);
+                scheduler->setView("week");
+            });
             cases.append({tr("PrimeSchedulerCase2"),
                           QString::fromUtf8(
                               "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
@@ -2283,7 +2426,7 @@ update();)CPP"), preview});
                               "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
                               "? QLocale(QLocale::Chinese,QLocale::China) : "
                               "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *scheduler = new "
-                              "EScheduler(preview);scheduler->setMinimumHeight(500);scheduler->setDate(QDate(2026,10,"
+                              "EScheduler(preview);scheduler->setFixedHeight(500);scheduler->setMaximumWidth(860);scheduler->setDate(QDate(2026,10,"
                               "15));\nscheduler->setEvents({QVariantMap{{\"key\",\"design\"},{\"title\",chinese ? "
                               "QStringLiteral(\"设计评审\") : QString(\"Design "
                               "review\")},{\"start\",QDateTime(QDate(2026,10,15),QTime(9,0))},{\"end\",QDateTime(QDate("
@@ -2297,25 +2440,26 @@ update();)CPP"), preview});
                           preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *scheduler = new EScheduler(preview);
-            scheduler->setMinimumHeight(500);
-            scheduler->setDate(QDate(2026, 10, 15));
-            scheduler->setEvents(
-                {QVariantMap{{"key", "design"},
-                             {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
-                             {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
-                 QVariantMap{{"key", "release"},
-                             {"title", chinese ? QStringLiteral("发布") : QString("Release")},
-                             {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
-                             {"allDay", true},
-                             {"color", "#67c23a"}}});
-            preview->addWidget(scheduler);
-            scheduler->setView("day");
+            auto *preview = deferredPreview(parent, 500, [chinese](EContainer *content)
+            {
+                auto *scheduler = new EScheduler(content);
+                scheduler->setFixedHeight(500);
+                scheduler->setMaximumWidth(860);
+                scheduler->setDate(QDate(2026, 10, 15));
+                scheduler->setEvents(
+                    {QVariantMap{{"key", "design"},
+                                 {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
+                                 {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
+                     QVariantMap{{"key", "release"},
+                                 {"title", chinese ? QStringLiteral("发布") : QString("Release")},
+                                 {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
+                                 {"allDay", true},
+                                 {"color", "#67c23a"}}});
+                content->addWidget(scheduler);
+                scheduler->setView("day");
+            });
             cases.append({tr("PrimeSchedulerCase3"),
                           QString::fromUtf8(
                               "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
@@ -2323,7 +2467,7 @@ update();)CPP"), preview});
                               "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
                               "? QLocale(QLocale::Chinese,QLocale::China) : "
                               "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *scheduler = new "
-                              "EScheduler(preview);scheduler->setMinimumHeight(500);scheduler->setDate(QDate(2026,10,"
+                              "EScheduler(preview);scheduler->setFixedHeight(500);scheduler->setMaximumWidth(860);scheduler->setDate(QDate(2026,10,"
                               "15));\nscheduler->setEvents({QVariantMap{{\"key\",\"design\"},{\"title\",chinese ? "
                               "QStringLiteral(\"设计评审\") : QString(\"Design "
                               "review\")},{\"start\",QDateTime(QDate(2026,10,15),QTime(9,0))},{\"end\",QDateTime(QDate("
@@ -2337,34 +2481,35 @@ update();)CPP"), preview});
                           preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *scheduler = new EScheduler(preview);
-            scheduler->setMinimumHeight(500);
-            scheduler->setDate(QDate(2026, 10, 15));
-            scheduler->setEvents(
-                {QVariantMap{{"key", "design"},
-                             {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
-                             {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
-                 QVariantMap{{"key", "release"},
-                             {"title", chinese ? QStringLiteral("发布") : QString("Release")},
-                             {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
-                             {"allDay", true},
-                             {"color", "#67c23a"}}});
-            preview->addWidget(scheduler);
-            auto *status = new EText(preview);
-            preview->addWidget(status);
-            QObject::connect(scheduler,
-                             &EScheduler::eventClicked,
-                             status,
-                             [status](const QVariantMap &event) { status->setText(event.value("title").toString()); });
-            QObject::connect(scheduler,
-                             &EScheduler::slotClicked,
-                             status,
-                             [status](const QDate &day) { status->setText(day.toString("yyyy-MM-dd")); });
+            auto *preview = deferredPreview(parent, 500, [chinese](EContainer *content)
+            {
+                auto *scheduler = new EScheduler(content);
+                scheduler->setFixedHeight(500);
+                scheduler->setMaximumWidth(860);
+                scheduler->setDate(QDate(2026, 10, 15));
+                scheduler->setEvents(
+                    {QVariantMap{{"key", "design"},
+                                 {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
+                                 {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
+                     QVariantMap{{"key", "release"},
+                                 {"title", chinese ? QStringLiteral("发布") : QString("Release")},
+                                 {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
+                                 {"allDay", true},
+                                 {"color", "#67c23a"}}});
+                content->addWidget(scheduler);
+                auto *feedback = new EMessage(scheduler);
+                feedback->setType(EStyle::Info);
+                QObject::connect(scheduler,
+                                 &EScheduler::eventClicked,
+                                 feedback,
+                                 [feedback](const QVariantMap &event) { feedback->open(event.value("title").toString()); });
+                QObject::connect(scheduler,
+                                 &EScheduler::slotClicked,
+                                 feedback,
+                                 [feedback](const QDate &day) { feedback->open(day.toString("yyyy-MM-dd")); });
+            });
             cases.append({tr("PrimeSchedulerCase4"),
                           QString::fromUtf8(
                               "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
@@ -2372,7 +2517,7 @@ update();)CPP"), preview});
                               "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
                               "? QLocale(QLocale::Chinese,QLocale::China) : "
                               "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *scheduler = new "
-                              "EScheduler(preview);scheduler->setMinimumHeight(500);scheduler->setDate(QDate(2026,10,"
+                              "EScheduler(preview);scheduler->setFixedHeight(500);scheduler->setMaximumWidth(860);scheduler->setDate(QDate(2026,10,"
                               "15));\nscheduler->setEvents({QVariantMap{{\"key\",\"design\"},{\"title\",chinese ? "
                               "QStringLiteral(\"设计评审\") : QString(\"Design "
                               "review\")},{\"start\",QDateTime(QDate(2026,10,15),QTime(9,0))},{\"end\",QDateTime(QDate("
@@ -2380,36 +2525,37 @@ update();)CPP"), preview});
                               "QStringLiteral(\"发布\") : "
                               "QString(\"Release\")},{\"start\",QDateTime(QDate(2026,10,16),QTime(0,0))},{\"end\","
                               "QDateTime(QDate(2026,10,18),QTime(0,0))},{\"allDay\",true},{\"color\",\"#67c23a\"}}});"
-                              "preview->addWidget(scheduler);\nauto *status = new "
-                              "EText(preview);preview->addWidget(status);QObject::connect(scheduler,&EScheduler::"
-                              "eventClicked,status,[status](const QVariantMap "
-                              "&event){status->setText(event.value(\"title\").toString());});QObject::connect("
-                              "scheduler,&EScheduler::slotClicked,status,[status](const QDate "
-                              "&day){status->setText(day.toString(\"yyyy-MM-dd\"));});")
+                              "preview->addWidget(scheduler);\nauto *feedback = new EMessage(scheduler);\n"
+                              "feedback->setType(EStyle::Info);\n"
+                              "QObject::connect(scheduler,&EScheduler::eventClicked,feedback,[feedback](const "
+                              "QVariantMap &event){feedback->open(event.value(\"title\").toString());});\n"
+                              "QObject::connect(scheduler,&EScheduler::slotClicked,feedback,[feedback](const QDate "
+                              "&day){feedback->open(day.toString(\"yyyy-MM-dd\"));});")
                               .replace("const bool chinese = true",
                                        chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *scheduler = new EScheduler(preview);
-            scheduler->setMinimumHeight(500);
-            scheduler->setDate(QDate(2026, 10, 15));
-            scheduler->setEvents(
-                {QVariantMap{{"key", "design"},
-                             {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
-                             {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
-                 QVariantMap{{"key", "release"},
-                             {"title", chinese ? QStringLiteral("发布") : QString("Release")},
-                             {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
-                             {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
-                             {"allDay", true},
-                             {"color", "#67c23a"}}});
-            preview->addWidget(scheduler);
-            scheduler->setReadOnly(true);
+            auto *preview = deferredPreview(parent, 500, [chinese](EContainer *content)
+            {
+                auto *scheduler = new EScheduler(content);
+                scheduler->setFixedHeight(500);
+                scheduler->setMaximumWidth(860);
+                scheduler->setDate(QDate(2026, 10, 15));
+                scheduler->setEvents(
+                    {QVariantMap{{"key", "design"},
+                                 {"title", chinese ? QStringLiteral("设计评审") : QString("Design review")},
+                                 {"start", QDateTime(QDate(2026, 10, 15), QTime(9, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 15), QTime(10, 0))}},
+                     QVariantMap{{"key", "release"},
+                                 {"title", chinese ? QStringLiteral("发布") : QString("Release")},
+                                 {"start", QDateTime(QDate(2026, 10, 16), QTime(0, 0))},
+                                 {"end", QDateTime(QDate(2026, 10, 18), QTime(0, 0))},
+                                 {"allDay", true},
+                                 {"color", "#67c23a"}}});
+                content->addWidget(scheduler);
+                scheduler->setReadOnly(true);
+            });
             cases.append({tr("PrimeSchedulerCase5"),
                           QString::fromUtf8(
                               "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
@@ -2417,7 +2563,7 @@ update();)CPP"), preview});
                               "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
                               "? QLocale(QLocale::Chinese,QLocale::China) : "
                               "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *scheduler = new "
-                              "EScheduler(preview);scheduler->setMinimumHeight(500);scheduler->setDate(QDate(2026,10,"
+                              "EScheduler(preview);scheduler->setFixedHeight(500);scheduler->setMaximumWidth(860);scheduler->setDate(QDate(2026,10,"
                               "15));\nscheduler->setEvents({QVariantMap{{\"key\",\"design\"},{\"title\",chinese ? "
                               "QStringLiteral(\"设计评审\") : QString(\"Design "
                               "review\")},{\"start\",QDateTime(QDate(2026,10,15),QTime(9,0))},{\"end\",QDateTime(QDate("
@@ -2435,169 +2581,92 @@ update();)CPP"), preview});
     if (name == "EListItem")
     {
         QList<ExampleCase> cases;
+        const auto alpha       = tr("CoreSampleAlpha");
+        const auto beta        = chinese ? QStringLiteral("项目 Beta") : QString("Project Beta");
+        const auto gamma       = chinese ? QStringLiteral("项目 Gamma") : QString("Project Gamma");
+        const auto description = tr("CoreSampleDescription");
+        const auto details     = tr("CoreSampleDetails");
+        const auto source = QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+const auto alpha       = QStringLiteral("%1");
+const auto beta        = QStringLiteral("%2");
+const auto gamma       = QStringLiteral("%3");
+const auto description = QStringLiteral("%4");
+const auto details     = QStringLiteral("%5");
+
+auto *item = new EListItem(parent);
+)CPP").arg(alpha, beta, gamma, description, details);
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMinimumHeight(80);
             auto *item = new EListItem(preview);
-            item->setTitle(chinese ? QStringLiteral("设计系统") : QString("Design system"));
-            item->setDescription(chinese ? QStringLiteral("统一组件与交互体验。")
-                                         : QString("Shared components and interaction patterns."));
+            item->setTitle(alpha);
+            item->setDescription(description);
             preview->addWidget(item);
-            cases.append({tr("CoreListItemBasic"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *item = new EListItem(preview);item->setTitle(chinese "
-                              "? QStringLiteral(\"设计系统\") : QString(\"Design "
-                              "system\"));item->setDescription(chinese ? QStringLiteral(\"统一组件与交互体验。\") : "
-                              "QString(\"Shared components and interaction patterns.\"));preview->addWidget(item);\n")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append({tr("CoreListItemBasic"), source + QString::fromUtf8(R"CPP(item->setTitle(alpha);
+item->setDescription(description);)CPP"), preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMinimumHeight(80);
             auto *item = new EListItem(preview);
-            item->setTitle(chinese ? QStringLiteral("设计系统") : QString("Design system"));
-            item->setDescription(chinese ? QStringLiteral("统一组件与交互体验。")
-                                         : QString("Shared components and interaction patterns."));
+            item->setExtra("12:30");
+            item->setAvatarText("B");
+            item->setTitle(beta);
+            item->setAvatarSource(":/example/images/gallery/avatar-03.jpg");
             preview->addWidget(item);
-            item->setAvatarText("DS");
-            item->setExtra(chinese ? QStringLiteral("今天") : QString("Today"));
-            cases.append(
-                {tr("CoreListItemAvatar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *item = new EListItem(preview);item->setTitle(chinese ? "
-                     "QStringLiteral(\"设计系统\") : QString(\"Design system\"));item->setDescription(chinese ? "
-                     "QStringLiteral(\"统一组件与交互体验。\") : QString(\"Shared components and interaction "
-                     "patterns.\"));preview->addWidget(item);\nitem->setAvatarText(\"DS\");item->setExtra(chinese ? "
-                     "QStringLiteral(\"今天\") : QString(\"Today\"));")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListItemAvatar"), source + QString::fromUtf8(R"CPP(item->setExtra("12:30");
+item->setAvatarText("B");
+item->setTitle(beta);
+item->setAvatarSource(":/example/images/gallery/avatar-03.jpg");)CPP"), preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMinimumHeight(80);
             auto *item = new EListItem(preview);
-            item->setTitle(chinese ? QStringLiteral("设计系统") : QString("Design system"));
-            item->setDescription(chinese ? QStringLiteral("统一组件与交互体验。")
-                                         : QString("Shared components and interaction patterns."));
+            item->setTitle(alpha);
+            item->setDescription(description);
+            item->addAction(new ETextButton(details, item));
             preview->addWidget(item);
-            auto *status = new EText(preview);
-            preview->addWidget(status);
-            auto *edit = new ETextButton(item);
-            edit->setText(chinese ? QStringLiteral("编辑") : QString("Edit"));
-            item->addAction(edit);
-            QObject::connect(edit,
-                             &ETextButton::clicked,
-                             status,
-                             [status, chinese]
-                             { status->setText(chinese ? QStringLiteral("已选择编辑") : QString("Edit selected")); });
-            cases.append(
-                {tr("CoreListItemActions"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *item = new EListItem(preview);item->setTitle(chinese ? "
-                     "QStringLiteral(\"设计系统\") : QString(\"Design system\"));item->setDescription(chinese ? "
-                     "QStringLiteral(\"统一组件与交互体验。\") : QString(\"Shared components and interaction "
-                     "patterns.\"));preview->addWidget(item);\nauto *status=new "
-                     "EText(preview);preview->addWidget(status);auto *edit=new ETextButton(item);edit->setText(chinese "
-                     "? QStringLiteral(\"编辑\") : "
-                     "QString(\"Edit\"));item->addAction(edit);QObject::connect(edit,&ETextButton::clicked,status,["
-                     "status,chinese]{status->setText(chinese ? QStringLiteral(\"已选择编辑\") : QString(\"Edit "
-                     "selected\"));});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            cases.append({tr("CoreListItemActions"), source + QString::fromUtf8(R"CPP(item->setTitle(alpha);
+item->setDescription(description);
+item->addAction(new ETextButton(details, item));)CPP"), preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            for (int index = 0; index < 3; ++index)
-            {
-                auto *item = new EListItem(preview);
-                item->setItemIndex(index);
-                item->setItemData(QVariantMap{{"title", QString("Project %1").arg(index + 1)},
-                                              {"description",
-                                               chinese ? QStringLiteral("由业务数据生成的列表项")
-                                                       : QString("List item generated from business data")}});
-                item->setActionsFactory(
-                    [chinese](const QVariant &, int index, QWidget *parent)
-                    {
-                        auto *button = new ETextButton(parent);
-                        button->setText((chinese ? QStringLiteral("查看 ") : QString("View ")) +
-                                        QString::number(index + 1));
-                        return button;
-                    });
-                preview->addWidget(item);
-            }
-            cases.append(
-                {tr("CoreListItemData"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nfor(int index=0;index<3;++index){auto *item=new "
-                     "EListItem(preview);item->setItemIndex(index);item->setItemData(QVariantMap{{\"title\",QString("
-                     "\"Project %1\").arg(index+1)},{\"description\",chinese ? "
-                     "QStringLiteral(\"由业务数据生成的列表项\") : QString(\"List item generated from business "
-                     "data\")}});item->setActionsFactory([chinese](const QVariant &,int index,QWidget *parent){auto "
-                     "*button=new ETextButton(parent);button->setText((chinese ? QStringLiteral(\"查看 \") : "
-                     "QString(\"View \"))+QString::number(index+1));return button;});preview->addWidget(item);}")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            preview->setMinimumHeight(80);
+            auto *item = new EListItem(preview);
+            item->setAvatarText("G");
+            item->setItemData(QVariantMap{{"title", gamma}, {"description", description}});
+            item->setAvatarSource(":/example/images/gallery/avatar-04.jpg");
+            preview->addWidget(item);
+            cases.append({tr("CoreListItemData"), source + QString::fromUtf8(R"CPP(item->setAvatarText("G");
+item->setItemData(QVariantMap{{"title", gamma}, {"description", description}});
+item->setAvatarSource(":/example/images/gallery/avatar-04.jpg");)CPP"), preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMinimumHeight(80);
             auto *item = new EListItem(preview);
-            item->setTitle(chinese ? QStringLiteral("设计系统") : QString("Design system"));
-            item->setDescription(chinese ? QStringLiteral("统一组件与交互体验。")
-                                         : QString("Shared components and interaction patterns."));
-            preview->addWidget(item);
+            item->setExtra("QML");
             item->setSplit(false);
-            cases.append(
-                {tr("CoreListItemPlain"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *item = new EListItem(preview);item->setTitle(chinese ? "
-                     "QStringLiteral(\"设计系统\") : QString(\"Design system\"));item->setDescription(chinese ? "
-                     "QStringLiteral(\"统一组件与交互体验。\") : QString(\"Shared components and interaction "
-                     "patterns.\"));preview->addWidget(item);\nitem->setSplit(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            item->setTitle(alpha);
+            preview->addWidget(item);
+            cases.append({tr("CoreListItemPlain"), source + QString::fromUtf8(R"CPP(item->setExtra("QML");
+item->setSplit(false);
+item->setTitle(alpha);)CPP"), preview});
         }
         return cases;
     }
@@ -2606,170 +2675,172 @@ update();)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
             auto *calendar = new ECalendar(preview);
-            calendar->setValue("2026-10-15");
-            calendar->setMinimumHeight(480);
-            preview->addWidget(calendar);
-            auto *status = new EText(preview);
-            preview->addWidget(status);
-            QObject::connect(calendar, &ECalendar::dateSelected, status, &EText::setText);
-            cases.append({tr("BasicUsage"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *calendar=new "
-                              "ECalendar(preview);calendar->setValue(\"2026-10-15\");calendar->setMinimumHeight(480);"
-                              "preview->addWidget(calendar);\nauto *status=new "
-                              "EText(preview);preview->addWidget(status);QObject::connect(calendar,&ECalendar::"
-                              "dateSelected,status,&EText::setText);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *calendar = new ECalendar(preview);
-            calendar->setValue("2026-10-15");
-            calendar->setMinimumHeight(480);
-            preview->addWidget(calendar);
-            QDate first(2026, 9, 28);
-            first = first.addDays(-((first.dayOfWeek() - int(calendar->locale().firstDayOfWeek()) + 7) % 7));
-            calendar->setRange({first, first.addDays(13)});
-            calendar->setMinimumHeight(760);
-            calendar->markDate(QDate(2026, 10, 1), QColor("#e1f3d8"));
-            calendar->setDisabledDate([](const QDate &day) { return day.dayOfWeek() == Qt::Saturday; });
-            cases.append({tr("DateRangesAndCustomDateCells"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *calendar=new "
-                              "ECalendar(preview);calendar->setValue(\"2026-10-15\");calendar->setMinimumHeight(480);"
-                              "preview->addWidget(calendar);\nQDate "
-                              "first(2026,9,28);first=first.addDays(-((first.dayOfWeek()-int(calendar->locale()."
-                              "firstDayOfWeek())+7)%7));calendar->setRange({first,first.addDays(13)});calendar->"
-                              "setMinimumHeight(760);calendar->markDate(QDate(2026,10,1),QColor(\"#e1f3d8\"));calendar-"
-                              ">setDisabledDate([](const QDate &day){return day.dayOfWeek()==Qt::Saturday;});")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *calendar = new ECalendar(preview);
-            calendar->setValue("2026-10-15");
-            calendar->setMinimumHeight(480);
-            preview->addWidget(calendar);
-            QDate first(2026, 10, 5);
-            first = first.addDays(-((first.dayOfWeek() - int(calendar->locale().firstDayOfWeek()) + 7) % 7));
-            calendar->setRange({first, first.addDays(20)});
-            cases.append({tr("CalendarRange"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *calendar=new "
-                              "ECalendar(preview);calendar->setValue(\"2026-10-15\");calendar->setMinimumHeight(480);"
-                              "preview->addWidget(calendar);\nQDate "
-                              "first(2026,10,5);first=first.addDays(-((first.dayOfWeek()-int(calendar->locale()."
-                              "firstDayOfWeek())+7)%7));calendar->setRange({first,first.addDays(20)});")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *calendar = new ECalendar(preview);
-            calendar->setValue("2026-10-15");
-            calendar->setMinimumHeight(480);
-            preview->addWidget(calendar);
+            calendar->setValue("2026-10-10");
+            calendar->setFixedHeight(480);
+            calendar->setMaximumWidth(620);
             calendar->setControllerType("select");
-            calendar->setFormatter(
-                [chinese](int value, const QString &type)
+            calendar->setDateCellFactory(
+                [](const QVariantMap &context, QWidget *owner)
                 {
-                    return type == "month"
-                               ? (chinese ? QStringLiteral("%1 月").arg(value) : QString("Month %1").arg(value))
-                               : QString::number(value);
+                    const auto day = context.value("date").toDate();
+                    auto *label    = new EText(day.toString("dd"), owner);
+                    if (day == QDate(2026, 10, 10))
+                        label->setText(label->text() + EConfigProvider::textFor(owner, "Release"));
+                    label->setContentsMargins(10, 10, 10, 10);
+                    label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+                    label->setColor(context.value("isSelected").toBool() ? ETheme::instance()->primary()
+                                                                         : ETheme::instance()->text());
+                    return label;
                 });
+            preview->addWidget(calendar);
+            cases.append({tr("BasicUsage"),
+                          QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+auto *calendar = new ECalendar(preview);
+calendar->setValue("2026-10-10");
+calendar->setFixedHeight(480);
+calendar->setMaximumWidth(620);
+calendar->setControllerType("select");
+calendar->setDateCellFactory(
+    [](const QVariantMap &context, QWidget *owner)
+    {
+        const auto day = context.value("date").toDate();
+        auto *label    = new EText(day.toString("dd"), owner);
+        if (day == QDate(2026, 10, 10))
+            label->setText(label->text() + EConfigProvider::textFor(owner, "Release"));
+        label->setContentsMargins(10, 10, 10, 10);
+        label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+        label->setColor(context.value("isSelected").toBool() ? ETheme::instance()->primary()
+                                                             : ETheme::instance()->text());
+        return label;
+    });
+preview->addWidget(calendar);
+)CPP")
+                          .replace("const bool chinese = true", chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 480, [](EContainer *content)
+            {
+                auto *calendar = new ECalendar(content);
+                calendar->setFixedHeight(480);
+                calendar->setMaximumWidth(440);
+                calendar->setMinimumDate(QDate(2026, 1, 1));
+                calendar->setMaximumDate(QDate(2026, 12, 31));
+                calendar->setValue("2026-10-10");
+                content->addWidget(calendar);
+            });
             cases.append(
-                {tr("SelectController"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *calendar=new "
-                     "ECalendar(preview);calendar->setValue(\"2026-10-15\");calendar->setMinimumHeight(480);preview->"
-                     "addWidget(calendar);\ncalendar->setControllerType(\"select\");calendar->setFormatter([chinese]("
-                     "int value,const QString &type){return type==\"month\"?(chinese?QStringLiteral(\"%1 "
-                     "月\").arg(value):QString(\"Month %1\").arg(value)):QString::number(value);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("DateRangesAndCustomDateCells"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+auto *calendar = new ECalendar(preview);
+calendar->setFixedHeight(480);
+calendar->setMaximumWidth(440);
+calendar->setMinimumDate(QDate(2026, 1, 1));
+calendar->setMaximumDate(QDate(2026, 12, 31));
+calendar->setValue("2026-10-10");
+preview->addWidget(calendar);
+)CPP"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *calendar = new ECalendar(preview);
-            calendar->setValue("2026-10-15");
-            calendar->setMinimumHeight(480);
-            preview->addWidget(calendar);
-            calendar->setControllerType("none");
-            calendar->setHeaderWidget(new EText(chinese ? QStringLiteral("团队日程 · 2026 年 10 月")
-                                                        : QString("Team calendar · October 2026"),
-                                                calendar));
-            calendar->setDateCellFactory(
-                [](const QVariantMap &context, QWidget *parent)
+            auto *preview = deferredPreview(parent, 480, [](EContainer *content)
+            {
+                auto *calendar = new ECalendar(content);
+                calendar->setFixedHeight(480);
+                calendar->setMaximumWidth(640);
+                calendar->setRange({QDate(2026, 10, 1), QDate(2026, 10, 31)});
+                content->addWidget(calendar);
+            });
+            cases.append(
+                {tr("CalendarRange"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+auto *calendar = new ECalendar(preview);
+calendar->setFixedHeight(480);
+calendar->setMaximumWidth(640);
+calendar->setRange({QDate(2026, 10, 1), QDate(2026, 10, 31)});
+preview->addWidget(calendar);
+)CPP"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 480, [](EContainer *content)
+            {
+                auto *calendar = new ECalendar(content);
+                calendar->setFixedHeight(480);
+                calendar->setMaximumWidth(640);
+                calendar->setControllerType("select");
+                content->addWidget(calendar);
+            });
+            cases.append(
+                {tr("SelectController"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+auto *calendar = new ECalendar(preview);
+calendar->setFixedHeight(480);
+calendar->setMaximumWidth(640);
+calendar->setControllerType("select");
+preview->addWidget(calendar);
+)CPP"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 480, [](EContainer *content)
+            {
+                auto *calendar = new ECalendar(content);
+                calendar->setFixedHeight(480);
+                calendar->setMaximumWidth(640);
+                calendar->setDateCellFactory([](const QVariantMap &context, QWidget *owner)
                 {
-                    const auto day = context.value("date").toDate();
-                    auto *text     = new EText(QString::number(day.day()) +
-                                               (day.day() == 15 ? QStringLiteral("\n● Review") : QString()),
-                                           parent);
-                    text->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-                    text->setContentsMargins(8, 8, 4, 4);
-                    return text;
+                    auto *label = new EText(QString::number(context.value("date").toDate().day()), owner);
+                    label->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
+                    label->setColor(context.value("isSelected").toBool() ? QColor("#67c23a") : ETheme::instance()->text());
+                    return label;
                 });
+                content->addWidget(calendar);
+            });
             cases.append(
                 {tr("CalendarCellContent"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *calendar=new "
-                     "ECalendar(preview);calendar->setValue(\"2026-10-15\");calendar->setMinimumHeight(480);preview->"
-                     "addWidget(calendar);\ncalendar->setControllerType(\"none\");calendar->setHeaderWidget(new "
-                     "EText(chinese?QStringLiteral(\"团队日程 · 2026 年 10 月\"):QString(\"Team calendar · October "
-                     "2026\"),calendar));calendar->setDateCellFactory([](const QVariantMap &context,QWidget "
-                     "*parent){const auto day=context.value(\"date\").toDate();auto *text=new "
-                     "EText(QString::number(day.day())+(day.day()==15?QStringLiteral(\"\\n● "
-                     "Review\"):QString()),parent);text->setAlignment(Qt::AlignTop|Qt::AlignLeft);text->"
-                     "setContentsMargins(8,8,4,4);return text;});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+auto *calendar = new ECalendar(preview);
+calendar->setFixedHeight(480);
+calendar->setMaximumWidth(640);
+calendar->setDateCellFactory([](const QVariantMap &context, QWidget *owner)
+{
+    auto *label = new EText(QString::number(context.value("date").toDate().day()), owner);
+    label->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
+    label->setColor(context.value("isSelected").toBool() ? QColor("#67c23a") : ETheme::instance()->text());
+    return label;
+});
+preview->addWidget(calendar);
+)CPP"),
                  preview});
         }
         return cases;
@@ -2784,7 +2855,8 @@ update();)CPP"), preview});
             preview->setSpacing(16);
             preview->setSpacing(20);
             auto *progress = new EProgress(preview);
-            progress->setFixedSize(500, 20);
+            progress->setFixedHeight(20);
+            progress->setMaximumWidth(500);
             progress->setPercentage(68);
             progress->setTextVisible(true);
             progress->setStriped(true);
@@ -2794,7 +2866,8 @@ update();)CPP"), preview});
                                      QVariantMap{{"color", "#67C23A"}, {"percentage", 100}}});
             preview->addWidget(progress);
             auto *indeterminate = new EProgress(preview);
-            indeterminate->setFixedSize(500, 10);
+            indeterminate->setFixedHeight(10);
+            indeterminate->setMaximumWidth(500);
             indeterminate->setIndeterminate(true);
             indeterminate->setDuration(1800);
             preview->addWidget(indeterminate);
@@ -2809,7 +2882,8 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 preview->setSpacing(20);
 auto *progress = new EProgress(preview);
-progress->setFixedSize(500, 20);
+progress->setFixedHeight(20);
+progress->setMaximumWidth(500);
 progress->setPercentage(68);
 progress->setTextVisible(true);
 progress->setStriped(true);
@@ -2819,7 +2893,8 @@ progress->setColorStops({QVariantMap{{"color", "#E6A23C"}, {"percentage", 30}},
                        QVariantMap{{"color", "#67C23A"}, {"percentage", 100}}});
 preview->addWidget(progress);
 auto *indeterminate = new EProgress(preview);
-indeterminate->setFixedSize(500, 10);
+indeterminate->setFixedHeight(10);
+indeterminate->setMaximumWidth(500);
 indeterminate->setIndeterminate(true);
 indeterminate->setDuration(1800);
 preview->addWidget(indeterminate);)CPP")
@@ -2833,7 +2908,8 @@ preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 preview->setSpacing(20);
 auto *progress = new EProgress(preview);
-progress->setFixedSize(500, 20);
+progress->setFixedHeight(20);
+progress->setMaximumWidth(500);
 progress->setPercentage(68);
 progress->setTextVisible(true);
 progress->setStriped(true);
@@ -2843,7 +2919,8 @@ progress->setColorStops({QVariantMap{{"color", "#E6A23C"}, {"percentage", 30}},
                        QVariantMap{{"color", "#67C23A"}, {"percentage", 100}}});
 preview->addWidget(progress);
 auto *indeterminate = new EProgress(preview);
-indeterminate->setFixedSize(500, 10);
+indeterminate->setFixedHeight(10);
+indeterminate->setMaximumWidth(500);
 indeterminate->setIndeterminate(true);
 indeterminate->setDuration(1800);
 preview->addWidget(indeterminate);)CPP"),
@@ -2858,7 +2935,7 @@ preview->addWidget(indeterminate);)CPP"),
             for (int index = 0; index < 3; ++index)
             {
                 auto *progress = new EProgress(preview);
-                progress->setFixedWidth(560);
+                progress->setMaximumWidth(560);
                 progress->setProgress(index == 0 ? .25 : index == 1 ? .5 : .76);
                 progress->setStyleType(index == 0 ? EStyle::Primary : index == 1 ? EStyle::Warning : EStyle::Success);
                 preview->addWidget(progress);
@@ -2876,7 +2953,7 @@ preview->setSpacing(14);
 for (int index = 0; index < 3; ++index)
 {
     auto *progress = new EProgress(preview);
-    progress->setFixedWidth(560);
+    progress->setMaximumWidth(560);
     progress->setProgress(index == 0 ? .25 : index == 1 ? .5 : .76);
     progress->setStyleType(index == 0 ? EStyle::Primary : index == 1 ? EStyle::Warning : EStyle::Success);
     preview->addWidget(progress);
@@ -2893,7 +2970,7 @@ preview->setSpacing(14);
 for (int index = 0; index < 3; ++index)
 {
     auto *progress = new EProgress(preview);
-    progress->setFixedWidth(560);
+    progress->setMaximumWidth(560);
     progress->setProgress(index == 0 ? .25 : index == 1 ? .5 : .76);
     progress->setStyleType(index == 0 ? EStyle::Primary : index == 1 ? EStyle::Warning : EStyle::Success);
     preview->addWidget(progress);
@@ -3375,292 +3452,92 @@ preview->addWidget(circle);)CPP"),
     if (name == "EMeterGroup")
     {
         QList<ExampleCase> cases;
+        const auto add = [&](const char *key, const QString &options)
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
+            meter->setFixedWidth(360);
+            const auto segment = [preview](const char *label, int value, const char *color)
+            {
+                return QVariantMap{{"label", EConfigProvider::textFor(preview, label)},
+                                   {"value", value},
+                                   {"color", QString::fromLatin1(color)}};
+            };
+            meter->setValues({segment("DemoUsed", 40, "#409eff"),
+                              segment("DemoCache", 25, "#67c23a"),
+                              segment("DemoFree", 35, "#909399")});
             preview->addWidget(meter);
-            cases.append({tr("PrimeMeterGroupCase1"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *meter=new "
-                              "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral("
-                              "\"应用\"):QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{"
-                              "\"label\",chinese?QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{"
-                              "\"color\",\"#67c23a\"}},QVariantMap{{\"label\",chinese?QStringLiteral(\"文档\"):QString("
-                              "\"Documents\")},{\"value\",15},{\"color\",\"#e6a23c\"}}});preview->addWidget(meter);\n")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
+            const auto code = QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+auto *meter = new EMeterGroup(parent);
+meter->setFixedWidth(360);
+meter->setValues({QVariantMap{{"label", "%1"}, {"value", 40}, {"color", "#409eff"}},
+                  QVariantMap{{"label", "%2"}, {"value", 25}, {"color", "#67c23a"}},
+                  QVariantMap{{"label", "%3"}, {"value", 35}, {"color", "#909399"}}});
+%4)CPP")
+                                  .arg(EConfigProvider::textFor(preview, "DemoUsed"),
+                                       EConfigProvider::textFor(preview, "DemoCache"),
+                                       EConfigProvider::textFor(preview, "DemoFree"),
+                                       options);
+            cases.append({tr(key), code, preview});
+            return meter;
+        };
+        add("PrimeMeterGroupCase1", {});
+        add("PrimeMeterGroupCase2", "meter->setLabelsOnTop(true);")->setLabelsOnTop(true);
+        auto *vertical = add("PrimeMeterGroupCase3", "meter->setVertical(true);\nmeter->setFixedHeight(180);");
+        vertical->setVertical(true);
+        vertical->setFixedHeight(180);
+        add("PrimeMeterGroupCase4", "meter->setMaximum(200);")->setMaximum(200);
+        add("PrimeMeterGroupCase5", "meter->setBarSize(24);")->setBarSize(24);
+        auto *ring = add("PrimeMeterGroupCase6",
+                         "meter->setCircular(true);\nmeter->setBarSize(16);\nmeter->setDiameter(180);");
+        ring->setCircular(true);
+        ring->setBarSize(16);
+        ring->setDiameter(180);
+        auto *total = add("PrimeMeterGroupCase7",
+                          "meter->setCircular(true);\nmeter->setMaximum(160);\n"
+                          "meter->setDiameter(140);\nmeter->setLabelsOnTop(true);");
+        total->setCircular(true);
+        total->setMaximum(160);
+        total->setDiameter(140);
+        total->setLabelsOnTop(true);
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
             auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
+            meter->setFixedWidth(360);
+            meter->setBarSize(10);
+            meter->setValues({QVariantMap{{"label", "Completed"}, {"value", 75}, {"color", "#67c23a"}},
+                              QVariantMap{{"label", "Failed"}, {"value", 15}, {"color", "#f56c6c"}},
+                              QVariantMap{{"label", "Pending"}, {"value", 3}, {"color", "#e6a23c"}},
+                              QVariantMap{{"label", "Running"}, {"value", 3}, {"color", "#409eff"}},
+                              QVariantMap{{"label", "Other"}, {"value", 4}, {"color", "#909399"}}});
             preview->addWidget(meter);
-            meter->setMaximum(150);
-            cases.append(
-                {tr("PrimeMeterGroupCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nmeter->setMaximum(150);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            meter->setVertical(true);
-            cases.append(
-                {tr("PrimeMeterGroupCase3"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nmeter->setVertical(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            meter->setLabelsOnTop(true);
-            cases.append(
-                {tr("PrimeMeterGroupCase4"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nmeter->setLabelsOnTop(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            meter->setCircular(true);
-            cases.append(
-                {tr("PrimeMeterGroupCase5"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nmeter->setCircular(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            meter->setCircular(true);
-            meter->setDiameter(200);
-            meter->setBarSize(20);
-            cases.append({tr("PrimeMeterGroupCase6"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese "
-                              "? QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->"
-                              "setAlignment(Qt::AlignTop);\nauto *meter=new "
-                              "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral("
-                              "\"应用\"):QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{"
-                              "\"label\",chinese?QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{"
-                              "\"color\",\"#67c23a\"}},QVariantMap{{\"label\",chinese?QStringLiteral(\"文档\"):QString("
-                              "\"Documents\")},{\"value\",15},{\"color\",\"#e6a23c\"}}});preview->addWidget(meter);"
-                              "\nmeter->setCircular(true);meter->setDiameter(200);meter->setBarSize(20);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            meter->setMaximum(50);
-            cases.append(
-                {tr("PrimeMeterGroupCase7"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nmeter->setMaximum(50);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *meter = new EMeterGroup(preview);
-            meter->setValues({QVariantMap{{"label", chinese ? QStringLiteral("应用") : QString("Apps")},
-                                          {"value", 25},
-                                          {"color", "#409eff"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("媒体") : QString("Media")},
-                                          {"value", 35},
-                                          {"color", "#67c23a"}},
-                              QVariantMap{{"label", chinese ? QStringLiteral("文档") : QString("Documents")},
-                                          {"value", 15},
-                                          {"color", "#e6a23c"}}});
-            preview->addWidget(meter);
-            auto *slider = new ESlider(preview);
-            slider->setRange(1, 150);
-            slider->setValue(100);
-            QObject::connect(
-                slider, &ESlider::valueChanged, meter, [meter](int maximum) { meter->setMaximum(maximum); });
-            preview->addWidget(slider);
             cases.append(
                 {tr("PrimeMeterGroupCase8"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\npreview->contentLayout()->setAlignment(Qt::"
-                     "AlignTop);\nauto *meter=new "
-                     "EMeterGroup(preview);meter->setValues({QVariantMap{{\"label\",chinese?QStringLiteral(\"应用\"):"
-                     "QString(\"Apps\")},{\"value\",25},{\"color\",\"#409eff\"}},QVariantMap{{\"label\",chinese?"
-                     "QStringLiteral(\"媒体\"):QString(\"Media\")},{\"value\",35},{\"color\",\"#67c23a\"}},QVariantMap{"
-                     "{\"label\",chinese?QStringLiteral(\"文档\"):QString(\"Documents\")},{\"value\",15},{\"color\",\"#"
-                     "e6a23c\"}}});preview->addWidget(meter);\nauto *slider=new "
-                     "ESlider(preview);slider->setRange(1,150);slider->setValue(100);QObject::connect(slider,&ESlider::"
-                     "valueChanged,meter,[meter](int "
-                     "maximum){meter->setMaximum(maximum);});preview->addWidget(slider);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *meter = new EMeterGroup(preview);
+meter->setFixedWidth(360);
+meter->setBarSize(10);
+meter->setValues({QVariantMap{{"label", "Completed"}, {"value", 75}, {"color", "#67c23a"}},
+                  QVariantMap{{"label", "Failed"}, {"value", 15}, {"color", "#f56c6c"}},
+                  QVariantMap{{"label", "Pending"}, {"value", 3}, {"color", "#e6a23c"}},
+                  QVariantMap{{"label", "Running"}, {"value", 3}, {"color", "#409eff"}},
+                  QVariantMap{{"label", "Other"}, {"value", 4}, {"color", "#909399"}}});
+preview->addWidget(meter);
+)CPP"),
                  preview});
         }
         return cases;
@@ -3690,13 +3567,17 @@ preview->addWidget(circle);)CPP"),
             row->addWidget(image);
             auto *fallback = new EAvatar(row);
             fallback->setAvatarSize(56);
-            auto *text = new EText(tr("Design"), fallback);
+            auto *content = new QWidget(fallback);
+            auto *layout  = new QVBoxLayout(content);
+            layout->setContentsMargins(0, 0, 0, 0);
+            auto *text = new EText(tr("Design"), content);
             text->setColor(Qt::white);
-            text->setAlignment(Qt::AlignCenter);
-            fallback->setFallbackWidget(text);
+            layout->addWidget(text, 0, Qt::AlignCenter);
+            fallback->setFallbackWidget(content);
             row->addWidget(fallback);
             cases.append({tr("BasicUsage"),
                           chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QVBoxLayout>
 
 using namespace EUI;
 
@@ -3721,12 +3602,16 @@ image->setSource(":/example/images/gallery/avatar-01.jpg");
 row->addWidget(image);
 auto *fallback = new EAvatar(row);
 fallback->setAvatarSize(56);
-auto *text = new EText(QStringLiteral("设计"), fallback);
+auto *content = new QWidget(fallback);
+auto *layout  = new QVBoxLayout(content);
+layout->setContentsMargins(0, 0, 0, 0);
+auto *text = new EText(QStringLiteral("设计"), content);
 text->setColor(Qt::white);
-text->setAlignment(Qt::AlignCenter);
-fallback->setFallbackWidget(text);
+layout->addWidget(text, 0, Qt::AlignCenter);
+fallback->setFallbackWidget(content);
 row->addWidget(fallback);)CPP")
                                   : QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QVBoxLayout>
 
 using namespace EUI;
 
@@ -3751,10 +3636,13 @@ image->setSource(":/example/images/gallery/avatar-01.jpg");
 row->addWidget(image);
 auto *fallback = new EAvatar(row);
 fallback->setAvatarSize(56);
-auto *text = new EText(QStringLiteral("Design"), fallback);
+auto *content = new QWidget(fallback);
+auto *layout  = new QVBoxLayout(content);
+layout->setContentsMargins(0, 0, 0, 0);
+auto *text = new EText(QStringLiteral("Design"), content);
 text->setColor(Qt::white);
-text->setAlignment(Qt::AlignCenter);
-fallback->setFallbackWidget(text);
+layout->addWidget(text, 0, Qt::AlignCenter);
+fallback->setFallbackWidget(content);
 row->addWidget(fallback);)CPP"),
                           preview});
         }
@@ -5130,6 +5018,7 @@ row->addWidget(chip);)CPP"),
                     row->addWidget(tag);
                     auto *text = new EText(tr("AllTasksAreComplete"), row);
                     text->setProperty("galleryRegular", true);
+                    text->setContentsMargins(0, 0, 0, text->sizeHint().height() % 2);
                     text->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
                     row->addWidget(text);
                     card->addWidget(row);
@@ -5142,6 +5031,7 @@ row->addWidget(chip);)CPP"),
                             "\"), row);\n"
                             "text->setColor(EUI::ETheme::instance()->text());\ntext->setSizePolicy(QSizePolicy::"
                             "Preferred, QSizePolicy::Fixed);\n"
+                            "text->setContentsMargins(0, 0, 0, text->sizeHint().height() % 2);\n"
                             "row->addWidget(text);\ncard->addWidget(row);\n";
                 }
                 else
@@ -5450,6 +5340,7 @@ row->addWidget(version);)CPP"),
             badge->setContent(new EButton(tr("Notifications"), badge));
             QObject::connect(hide, &ESwitch::toggled, badge, &EBadge::setBadgeHidden);
             preview->addWidget(badge);
+            preview->contentLayout()->setAlignment(badge, Qt::AlignLeft);
             cases.append({tr("BadgeVisibility"),
                           chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
 
@@ -5466,7 +5357,8 @@ auto *badge = new EBadge(preview);
 badge->setValue(12);
 badge->setContent(new EButton(QStringLiteral("通知"), badge));
 QObject::connect(hide, &ESwitch::toggled, badge, &EBadge::setBadgeHidden);
-preview->addWidget(badge);)CPP")
+preview->addWidget(badge);
+preview->contentLayout()->setAlignment(badge, Qt::AlignLeft);)CPP")
                                   : QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
@@ -5482,7 +5374,8 @@ auto *badge = new EBadge(preview);
 badge->setValue(12);
 badge->setContent(new EButton(QStringLiteral("Notifications"), badge));
 QObject::connect(hide, &ESwitch::toggled, badge, &EBadge::setBadgeHidden);
-preview->addWidget(badge);)CPP"),
+preview->addWidget(badge);
+preview->contentLayout()->setAlignment(badge, Qt::AlignLeft);)CPP"),
                           preview});
         }
         return cases;
@@ -5494,65 +5387,73 @@ preview->addWidget(badge);)CPP"),
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            preview->setSpacing(16);
             preview->setSpacing(12);
-            auto *vertical = new ECheckBox(tr("VerticalLabels"), preview);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *vertical = new ECheckBox(text("VerticalLabels"), preview);
             preview->addWidget(vertical);
-            auto *details = new EDescriptions(preview);
-            details->setColumns(3);
-            details->setExtra(tr("Verified"));
-            details->setTitle(tr("ProjectDetails2"));
-            details->setModel({QVariantMap{{"label", tr("Name2")}, {"value", tr("EUIComponentLibrary")}, {"span", 2}},
-                               QVariantMap{{"label", tr("Version")}, {"value", "3.0"}},
-                               QVariantMap{{"label", tr("Maintainer")}, {"value", tr("ProductTeam")}, {"rowspan", 2}},
-                               QVariantMap{{"label", tr("Platform")}, {"value", "Desktop"}, {"span", 2}},
-                               QVariantMap{{"label", tr("Description")}, {"value", tr("ThemesKeyboardAndCustomContent")}, {"span", 2}}});
+            struct ResponsiveDetails : EDescriptions
+            {
+                using EDescriptions::EDescriptions;
+
+                void resizeEvent(QResizeEvent *event) override
+                {
+                    const int count = width() < 560 ? 2 : 3;
+                    if (columns() != count)
+                        setColumns(count);
+                    EDescriptions::resizeEvent(event);
+                }
+            };
+            auto *details = new ResponsiveDetails(preview);
+            details->setExtra(text("Verified"));
+            details->setTitle(text("ProjectDetails2"));
+            details->setModel({QVariantMap{{"label", text("Name2")}, {"value", text("EUIComponentLibrary")}, {"span", 2}},
+                               QVariantMap{{"label", text("Version")}, {"value", "3.0"}},
+                               QVariantMap{{"label", text("Maintainer")}, {"value", text("ProductTeam")}, {"rowspan", 2}},
+                               QVariantMap{{"label", text("Platform")}, {"value", "Desktop"}, {"span", 2}},
+                               QVariantMap{{"label", text("ApiDescription")}, {"value", text("ThemesKeyboardAndCustomContent")}, {"span", 2}}});
             preview->addWidget(details);
             QObject::connect(vertical, &ECheckBox::toggled, details, [details](bool checked) { details->setDirection(checked ? "vertical" : "horizontal"); });
-            cases.append({tr("ColumnAndRowSpansVerticalLabelsAndExtra"), chinese ? QString::fromUtf8(R"CPP(#include <EUI.h>
+            cases.append(
+                {tr("ColumnAndRowSpansVerticalLabelsAndExtra"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
+const bool chinese = true;
 
 auto *preview = new EContainer(parent);
 preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
 preview->setSpacing(12);
-auto *vertical = new ECheckBox(QStringLiteral("纵向标签"), preview);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *vertical = new ECheckBox(text("VerticalLabels"), preview);
 preview->addWidget(vertical);
-auto *details = new EDescriptions(preview);
-details->setColumns(3);
-details->setExtra(QStringLiteral("已验证"));
-details->setTitle(QStringLiteral("项目资料"));
-details->setModel({QVariantMap{{"label", QStringLiteral("名称")}, {"value", QStringLiteral("EUI 组件库")}, {"span", 2}},
-                   QVariantMap{{"label", QStringLiteral("版本")}, {"value", "3.0"}},
-                   QVariantMap{{"label", QStringLiteral("维护方")}, {"value", QStringLiteral("产品团队")}, {"rowspan", 2}},
-                   QVariantMap{{"label", QStringLiteral("平台")}, {"value", "Desktop"}, {"span", 2}},
-                   QVariantMap{{"label", QStringLiteral("说明")}, {"value", QStringLiteral("支持主题、键盘和自定义内容")}, {"span", 2}}});
-preview->addWidget(details);
-QObject::connect(vertical, &ECheckBox::toggled, details, [details](bool checked) { details->setDirection(checked ? "vertical" : "horizontal"); });)CPP")
-                : QString::fromUtf8(R"CPP(#include <EUI.h>
+struct ResponsiveDetails : EDescriptions
+{
+    using EDescriptions::EDescriptions;
 
-using namespace EUI;
-
-auto *preview = new EContainer(parent);
-preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
-preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
-preview->setSpacing(12);
-auto *vertical = new ECheckBox(QStringLiteral("Vertical labels"), preview);
-preview->addWidget(vertical);
-auto *details = new EDescriptions(preview);
-details->setColumns(3);
-details->setExtra(QStringLiteral("Verified"));
-details->setTitle(QStringLiteral("Project details"));
-details->setModel({QVariantMap{{"label", QStringLiteral("Name")}, {"value", QStringLiteral("EUI component library")}, {"span", 2}},
-                   QVariantMap{{"label", QStringLiteral("Version")}, {"value", "3.0"}},
-                   QVariantMap{{"label", QStringLiteral("Maintainer")}, {"value", QStringLiteral("Product team")}, {"rowspan", 2}},
-                   QVariantMap{{"label", QStringLiteral("Platform")}, {"value", "Desktop"}, {"span", 2}},
-                   QVariantMap{{"label", QStringLiteral("Description")}, {"value", QStringLiteral("Themes, keyboard and custom content")}, {"span", 2}}});
+    void resizeEvent(QResizeEvent *event) override
+    {
+        const int count = width() < 560 ? 2 : 3;
+        if (columns() != count)
+            setColumns(count);
+        EDescriptions::resizeEvent(event);
+    }
+};
+auto *details = new ResponsiveDetails(preview);
+details->setExtra(text("Verified"));
+details->setTitle(text("ProjectDetails2"));
+details->setModel({QVariantMap{{"label", text("Name2")}, {"value", text("EUIComponentLibrary")}, {"span", 2}},
+                   QVariantMap{{"label", text("Version")}, {"value", "3.0"}},
+                   QVariantMap{{"label", text("Maintainer")}, {"value", text("ProductTeam")}, {"rowspan", 2}},
+                   QVariantMap{{"label", text("Platform")}, {"value", "Desktop"}, {"span", 2}},
+                   QVariantMap{{"label", text("ApiDescription")}, {"value", text("ThemesKeyboardAndCustomContent")}, {"span", 2}}});
 preview->addWidget(details);
-QObject::connect(vertical, &ECheckBox::toggled, details, [details](bool checked) { details->setDirection(checked ? "vertical" : "horizontal"); });)CPP"), preview});
+QObject::connect(vertical, &ECheckBox::toggled, details, [details](bool checked) { details->setDirection(checked ? "vertical" : "horizontal"); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -6840,7 +6741,6 @@ preview->addWidget(item);)CPP"), preview});
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            preview->setSpacing(16);
             preview->setSpacing(20);
             auto *select = new ESegmented(preview);
             select->setModel({QVariantMap{{"label", tr("GalleryStatusContent")}, {"value", "normal"}},
@@ -6853,6 +6753,7 @@ preview->addWidget(item);)CPP"), preview});
             state->setErrorText(tr("GalleryStatusErrorText"));
             auto *content = new EText(tr("GalleryContentReady"), state);
             content->setAlignment(Qt::AlignCenter);
+            content->setContentsMargins(0, 0, 0, content->sizeHint().height() % 2);
             content->setColor(ETheme::instance()->text());
             QObject::connect(ETheme::instance(), &ETheme::changed, content, [content] { content->setColor(ETheme::instance()->text()); });
             state->setContent(content);
@@ -6869,7 +6770,6 @@ using namespace EUI;
 auto *preview = new EContainer(parent);
 preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
 preview->setSpacing(20);
 auto *select = new ESegmented(preview);
 select->setModel({QVariantMap{{"label", QStringLiteral("内容")}, {"value", "normal"}},
@@ -6882,8 +6782,9 @@ state->setFixedHeight(240);
 state->setErrorText(QStringLiteral("请求未完成，请尝试重新加载内容。"));
 auto *content = new EText(QStringLiteral("内容已就绪"), state);
 content->setAlignment(Qt::AlignCenter);
-            content->setColor(ETheme::instance()->text());
-            QObject::connect(ETheme::instance(), &ETheme::changed, content, [content] { content->setColor(ETheme::instance()->text()); });
+content->setContentsMargins(0, 0, 0, content->sizeHint().height() % 2);
+content->setColor(ETheme::instance()->text());
+QObject::connect(ETheme::instance(), &ETheme::changed, content, [content] { content->setColor(ETheme::instance()->text()); });
 state->setContent(content);
 preview->addWidget(state);
 QObject::connect(select, &ESegmented::changed, state, &EStatusView::setStateName);
@@ -6898,7 +6799,6 @@ using namespace EUI;
 auto *preview = new EContainer(parent);
 preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
-preview->setSpacing(16);
 preview->setSpacing(20);
 auto *select = new ESegmented(preview);
 select->setModel({QVariantMap{{"label", QStringLiteral("Content")}, {"value", "normal"}},
@@ -6911,8 +6811,9 @@ state->setFixedHeight(240);
 state->setErrorText(QStringLiteral("The request could not be completed. Try loading the content again."));
 auto *content = new EText(QStringLiteral("Content is ready"), state);
 content->setAlignment(Qt::AlignCenter);
-            content->setColor(ETheme::instance()->text());
-            QObject::connect(ETheme::instance(), &ETheme::changed, content, [content] { content->setColor(ETheme::instance()->text()); });
+content->setContentsMargins(0, 0, 0, content->sizeHint().height() % 2);
+content->setColor(ETheme::instance()->text());
+QObject::connect(ETheme::instance(), &ETheme::changed, content, [content] { content->setColor(ETheme::instance()->text()); });
 state->setContent(content);
 preview->addWidget(state);
 QObject::connect(select, &ESegmented::changed, state, &EStatusView::setStateName);
@@ -6927,7 +6828,8 @@ QObject::connect(state, &EStatusView::retry, select, [select] {
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *state = new EStatusView(preview);
-            state->setFixedSize(480, 220);
+            state->setFixedHeight(220);
+            state->setMaximumWidth(480);
             state->setErrorTitle(tr("UnableToLoadRightNow"));
             state->setErrorText(tr("CheckTheDataAndTryAgain"));
             auto *content = new EText(tr("TheProjectContentIsReady"), state);
@@ -6944,7 +6846,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("暂时无法加载"));
 state->setErrorText(QStringLiteral("请检查数据后重试。"));
 auto *content = new EText(QStringLiteral("项目内容已经就绪。"), state);
@@ -6961,7 +6864,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("Unable to load right now"));
 state->setErrorText(QStringLiteral("Check the data and try again."));
 auto *content = new EText(QStringLiteral("The project content is ready."), state);
@@ -6976,7 +6880,8 @@ preview->addWidget(state);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *state = new EStatusView(preview);
-            state->setFixedSize(480, 220);
+            state->setFixedHeight(220);
+            state->setMaximumWidth(480);
             state->setErrorTitle(tr("UnableToLoadRightNow"));
             state->setErrorText(tr("CheckTheDataAndTryAgain"));
             auto *content = new EText(tr("TheProjectContentIsReady"), state);
@@ -6993,7 +6898,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("暂时无法加载"));
 state->setErrorText(QStringLiteral("请检查数据后重试。"));
 auto *content = new EText(QStringLiteral("项目内容已经就绪。"), state);
@@ -7010,7 +6916,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("Unable to load right now"));
 state->setErrorText(QStringLiteral("Check the data and try again."));
 auto *content = new EText(QStringLiteral("The project content is ready."), state);
@@ -7025,7 +6932,8 @@ preview->addWidget(state);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *state = new EStatusView(preview);
-            state->setFixedSize(480, 220);
+            state->setFixedHeight(220);
+            state->setMaximumWidth(480);
             state->setErrorTitle(tr("UnableToLoadRightNow"));
             state->setErrorText(tr("CheckTheDataAndTryAgain"));
             auto *content = new EText(tr("TheProjectContentIsReady"), state);
@@ -7042,7 +6950,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("暂时无法加载"));
 state->setErrorText(QStringLiteral("请检查数据后重试。"));
 auto *content = new EText(QStringLiteral("项目内容已经就绪。"), state);
@@ -7059,7 +6968,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("Unable to load right now"));
 state->setErrorText(QStringLiteral("Check the data and try again."));
 auto *content = new EText(QStringLiteral("The project content is ready."), state);
@@ -7074,7 +6984,8 @@ preview->addWidget(state);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *state = new EStatusView(preview);
-            state->setFixedSize(480, 220);
+            state->setFixedHeight(220);
+            state->setMaximumWidth(480);
             state->setErrorTitle(tr("UnableToLoadRightNow"));
             state->setErrorText(tr("CheckTheDataAndTryAgain"));
             auto *content = new EText(tr("TheProjectContentIsReady"), state);
@@ -7092,7 +7003,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("暂时无法加载"));
 state->setErrorText(QStringLiteral("请检查数据后重试。"));
 auto *content = new EText(QStringLiteral("项目内容已经就绪。"), state);
@@ -7110,7 +7022,8 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *state = new EStatusView(preview);
-state->setFixedSize(480, 220);
+state->setFixedHeight(220);
+state->setMaximumWidth(480);
 state->setErrorTitle(QStringLiteral("Unable to load right now"));
 state->setErrorText(QStringLiteral("Check the data and try again."));
 auto *content = new EText(QStringLiteral("The project content is ready."), state);
@@ -7398,168 +7311,154 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *order = new EOrderList(preview);
-            order->setFixedSize(460, 240);
-            order->setModel(
-                {QVariantMap{{"label", chinese ? QStringLiteral("设计") : QString("Design")}, {"value", "design"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("研发") : QString("Develop")}, {"value", "develop"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("评审") : QString("Review")}, {"value", "review"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("发布") : QString("Release")}, {"value", "release"}}});
+            order->setFixedHeight(220);
+            order->setMaximumWidth(460);
+            order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+            order->setValues({text("DemoDevelop")});
             preview->addWidget(order);
-            order->setValues({"develop"});
             cases.append(
                 {tr("PrimeOrderListCase1"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *order = new "
-                     "EOrderList(preview);order->setFixedSize(460,240);order->setModel({QVariantMap{{\"label\",chinese "
-                     "? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"value\",\"design\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Develop\")},{\"value\",\"develop\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"评审\") : "
-                     "QString(\"Review\")},{\"value\",\"review\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"发布\") : "
-                     "QString(\"Release\")},{\"value\",\"release\"}}});preview->addWidget(order);\norder->setValues({"
-                     "\"develop\"});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *order = new EOrderList(preview);
+order->setFixedHeight(220);
+order->setMaximumWidth(460);
+order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+order->setValues({text("DemoDevelop")});
+preview->addWidget(order);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *order = new EOrderList(preview);
-            order->setFixedSize(460, 240);
-            order->setModel(
-                {QVariantMap{{"label", chinese ? QStringLiteral("设计") : QString("Design")}, {"value", "design"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("研发") : QString("Develop")}, {"value", "develop"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("评审") : QString("Review")}, {"value", "review"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("发布") : QString("Release")}, {"value", "release"}}});
+            order->setFixedHeight(220);
+            order->setMaximumWidth(460);
+            order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+            order->setValues({text("DemoDevelop"), text("Review")});
             preview->addWidget(order);
-            order->setValues({"develop", "review"});
             cases.append(
                 {tr("PrimeOrderListCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *order = new "
-                     "EOrderList(preview);order->setFixedSize(460,240);order->setModel({QVariantMap{{\"label\",chinese "
-                     "? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"value\",\"design\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Develop\")},{\"value\",\"develop\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"评审\") : "
-                     "QString(\"Review\")},{\"value\",\"review\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"发布\") : "
-                     "QString(\"Release\")},{\"value\",\"release\"}}});preview->addWidget(order);\norder->setValues({"
-                     "\"develop\",\"review\"});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *order = new EOrderList(preview);
+order->setFixedHeight(220);
+order->setMaximumWidth(460);
+order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+order->setValues({text("DemoDevelop"), text("Review")});
+preview->addWidget(order);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *order = new EOrderList(preview);
-            order->setFixedSize(460, 240);
-            order->setModel(
-                {QVariantMap{{"label", chinese ? QStringLiteral("设计") : QString("Design")}, {"value", "design"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("研发") : QString("Develop")}, {"value", "develop"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("评审") : QString("Review")}, {"value", "review"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("发布") : QString("Release")}, {"value", "release"}}});
-            preview->addWidget(order);
+            order->setFixedHeight(220);
+            order->setMaximumWidth(460);
+            order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
             order->setFilterable(true);
+            preview->addWidget(order);
             cases.append(
                 {tr("PrimeOrderListCase3"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *order = new "
-                     "EOrderList(preview);order->setFixedSize(460,240);order->setModel({QVariantMap{{\"label\",chinese "
-                     "? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"value\",\"design\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Develop\")},{\"value\",\"develop\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"评审\") : "
-                     "QString(\"Review\")},{\"value\",\"review\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"发布\") : "
-                     "QString(\"Release\")},{\"value\",\"release\"}}});preview->addWidget(order);\norder->"
-                     "setFilterable(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *order = new EOrderList(preview);
+order->setFixedHeight(220);
+order->setMaximumWidth(460);
+order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+order->setFilterable(true);
+preview->addWidget(order);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *order = new EOrderList(preview);
-            order->setFixedSize(460, 240);
-            order->setModel(
-                {QVariantMap{{"label", chinese ? QStringLiteral("设计") : QString("Design")}, {"value", "design"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("研发") : QString("Develop")}, {"value", "develop"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("评审") : QString("Review")}, {"value", "review"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("发布") : QString("Release")}, {"value", "release"}}});
+            order->setFixedHeight(220);
+            order->setMaximumWidth(460);
+            order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+            order->setValues({text("Design"), text("DemoRelease")});
             preview->addWidget(order);
-            order->setValues({"design", "release"});
             cases.append(
                 {tr("PrimeOrderListCase4"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *order = new "
-                     "EOrderList(preview);order->setFixedSize(460,240);order->setModel({QVariantMap{{\"label\",chinese "
-                     "? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"value\",\"design\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Develop\")},{\"value\",\"develop\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"评审\") : "
-                     "QString(\"Review\")},{\"value\",\"review\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"发布\") : "
-                     "QString(\"Release\")},{\"value\",\"release\"}}});preview->addWidget(order);\norder->setValues({"
-                     "\"design\",\"release\"});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *order = new EOrderList(preview);
+order->setFixedHeight(220);
+order->setMaximumWidth(460);
+order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+order->setValues({text("Design"), text("DemoRelease")});
+preview->addWidget(order);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *order = new EOrderList(preview);
-            order->setFixedSize(460, 240);
-            order->setModel(
-                {QVariantMap{{"label", chinese ? QStringLiteral("设计") : QString("Design")}, {"value", "design"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("研发") : QString("Develop")}, {"value", "develop"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("评审") : QString("Review")}, {"value", "review"}},
-                 QVariantMap{{"label", chinese ? QStringLiteral("发布") : QString("Release")}, {"value", "release"}}});
-            preview->addWidget(order);
-            order->setValues({"design"});
+            order->setFixedHeight(220);
+            order->setMaximumWidth(460);
+            order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+            order->setValues({text("Design")});
             order->setEnabled(false);
+            preview->addWidget(order);
             cases.append(
                 {tr("PrimeOrderListCase5"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *order = new "
-                     "EOrderList(preview);order->setFixedSize(460,240);order->setModel({QVariantMap{{\"label\",chinese "
-                     "? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"value\",\"design\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"研发\") : "
-                     "QString(\"Develop\")},{\"value\",\"develop\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"评审\") : "
-                     "QString(\"Review\")},{\"value\",\"review\"}},QVariantMap{{\"label\",chinese ? "
-                     "QStringLiteral(\"发布\") : "
-                     "QString(\"Release\")},{\"value\",\"release\"}}});preview->addWidget(order);\norder->setValues({"
-                     "\"design\"});order->setEnabled(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *order = new EOrderList(preview);
+order->setFixedHeight(220);
+order->setMaximumWidth(460);
+order->setModel({text("Design"), text("DemoDevelop"), text("Review"), text("DemoRelease")});
+order->setValues({text("Design")});
+order->setEnabled(false);
+preview->addWidget(order);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -7569,125 +7468,146 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *terminal = new ETerminal(preview);
-            terminal->setFixedSize(600, 260);
+            terminal->setFixedHeight(240);
+            terminal->setMaximumWidth(600);
+            terminal->setWelcome(text("DemoTerminalWelcome"));
             preview->addWidget(terminal);
-            terminal->setWelcome(chinese ? QStringLiteral("欢迎使用终端。输入 help 查看命令。")
-                                         : QString("Welcome. Type help to list commands."));
-            terminal->execute("help");
             cases.append(
                 {tr("PrimeTerminalCase1"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *terminal = new "
-                     "ETerminal(preview);terminal->setFixedSize(600,260);preview->addWidget(terminal);\nterminal->"
-                     "setWelcome(chinese ? QStringLiteral(\"欢迎使用终端。输入 help 查看命令。\") : QString(\"Welcome. "
-                     "Type help to list commands.\"));terminal->execute(\"help\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *terminal = new ETerminal(preview);
+terminal->setFixedHeight(240);
+terminal->setMaximumWidth(600);
+terminal->setWelcome(text("DemoTerminalWelcome"));
+preview->addWidget(terminal);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *terminal = new ETerminal(preview);
-            terminal->setFixedSize(600, 260);
+            terminal->setFixedHeight(240);
+            terminal->setMaximumWidth(600);
             preview->addWidget(terminal);
             terminal->setWelcome("Try status");
             terminal->setCommandHandler(
                 [](const QString &command) -> QVariant
                 { return command == "status" ? QString("Ready") : QString("Unknown: ") + command; });
-            terminal->execute("status");
             cases.append(
                 {tr("PrimeTerminalCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *terminal = new "
-                     "ETerminal(preview);terminal->setFixedSize(600,260);preview->addWidget(terminal);\nterminal->"
-                     "setWelcome(\"Try status\");terminal->setCommandHandler([](const QString "
-                     "&command)->QVariant{return command==\"status\" ? QString(\"Ready\") : QString(\"Unknown: "
-                     "\")+command;});terminal->execute(\"status\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *terminal = new ETerminal(preview);
+terminal->setFixedHeight(240);
+terminal->setMaximumWidth(600);
+preview->addWidget(terminal);
+terminal->setWelcome("Try status");
+terminal->setCommandHandler(
+    [](const QString &command) -> QVariant
+    { return command == "status" ? QString("Ready") : QString("Unknown: ") + command; });
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *terminal = new ETerminal(preview);
-            terminal->setFixedSize(600, 260);
+            terminal->setFixedHeight(240);
+            terminal->setMaximumWidth(600);
             preview->addWidget(terminal);
             terminal->setWelcome("Try any command");
             terminal->setAsyncCommandHandler(
                 [terminal](const QString &command, std::function<void(const QString &, bool)> finish)
                 { QTimer::singleShot(500, terminal, [finish, command] { finish("Done: " + command, false); }); });
-            terminal->execute("status");
             cases.append(
                 {tr("PrimeTerminalCase3"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *terminal = new "
-                     "ETerminal(preview);terminal->setFixedSize(600,260);preview->addWidget(terminal);\nterminal->"
-                     "setWelcome(\"Try any command\");terminal->setAsyncCommandHandler([terminal](const QString "
-                     "&command,std::function<void(const QString &,bool)> "
-                     "finish){QTimer::singleShot(500,terminal,[finish,command]{finish(\"Done: "
-                     "\"+command,false);});});terminal->execute(\"status\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *terminal = new ETerminal(preview);
+terminal->setFixedHeight(240);
+terminal->setMaximumWidth(600);
+preview->addWidget(terminal);
+terminal->setWelcome("Try any command");
+terminal->setAsyncCommandHandler(
+    [terminal](const QString &command, std::function<void(const QString &, bool)> finish)
+    { QTimer::singleShot(500, terminal, [finish, command] { finish("Done: " + command, false); }); });
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *terminal = new ETerminal(preview);
-            terminal->setFixedSize(600, 260);
+            terminal->setFixedHeight(240);
+            terminal->setMaximumWidth(600);
             preview->addWidget(terminal);
             terminal->setAsyncCommandHandler(
                 [terminal](const QString &command, std::function<void(const QString &, bool)> finish)
                 { QTimer::singleShot(500, terminal, [finish, command] { finish("Failed: " + command, true); }); });
-            terminal->execute("status");
             cases.append(
                 {tr("PrimeTerminalCase4"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *terminal = new "
-                     "ETerminal(preview);terminal->setFixedSize(600,260);preview->addWidget(terminal);\nterminal->"
-                     "setAsyncCommandHandler([terminal](const QString &command,std::function<void(const QString "
-                     "&,bool)> finish){QTimer::singleShot(500,terminal,[finish,command]{finish(\"Failed: "
-                     "\"+command,true);});});terminal->execute(\"status\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *terminal = new ETerminal(preview);
+terminal->setFixedHeight(240);
+terminal->setMaximumWidth(600);
+preview->addWidget(terminal);
+terminal->setAsyncCommandHandler(
+    [terminal](const QString &command, std::function<void(const QString &, bool)> finish)
+    { QTimer::singleShot(500, terminal, [finish, command] { finish("Failed: " + command, true); }); });
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *terminal = new ETerminal(preview);
-            terminal->setFixedSize(600, 260);
+            terminal->setFixedHeight(240);
+            terminal->setMaximumWidth(600);
             preview->addWidget(terminal);
             terminal->setPrompt("eui >");
             terminal->setHistoryLimit(20);
-            terminal->execute("echo Ready");
             cases.append(
                 {tr("PrimeTerminalCase5"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *terminal = new "
-                     "ETerminal(preview);terminal->setFixedSize(600,260);preview->addWidget(terminal);\nterminal->"
-                     "setPrompt(\"eui >\");terminal->setHistoryLimit(20);terminal->execute(\"echo Ready\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *terminal = new ETerminal(preview);
+terminal->setFixedHeight(240);
+terminal->setMaximumWidth(600);
+preview->addWidget(terminal);
+terminal->setPrompt("eui >");
+terminal->setHistoryLimit(20);
+)CPP"),
                  preview});
         }
         return cases;
@@ -7697,256 +7617,432 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *scroll = new EScrollbar(preview);
-            scroll->setFixedSize(360, 180);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *scroll = new QScrollArea(preview);
+            scroll->setObjectName("deferredViewport");
+            scroll->setFixedSize(340, 180);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
             auto *body = new QWidget;
             body->setFixedSize(340, 500);
-            auto *hint = new EText(
-                chinese ? QStringLiteral("向下滚动查看延迟内容") : QString("Scroll down to load content"), body);
-            hint->setGeometry(12, 16, 320, 32);
+            auto *surface = new ERectangle(body);
+            surface->setFixedSize(320, 100);
+            surface->setRadius(0);
+            surface->setBorderWidth(0);
+            const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+            QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+            refresh();
+            auto *hint = new EText(text("DemoScrollDown"), surface);
+            hint->adjustSize();
+            hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
             auto *deferred = new EDeferred(body);
-            deferred->setGeometry(0, 240, 320, 100);
+            deferred->setGeometry(0, 240, 300, 100);
             deferred->setPlaceholderHeight(100);
-            deferred->setFactory(
-                [chinese]
-                {
-                    auto *text = new EText(chinese ? QStringLiteral("内容已进入视口并加载")
-                                                   : QString("Content loaded in the viewport"));
-                    text->setAlignment(Qt::AlignCenter);
-                    return text;
-                });
+            deferred->setFactory([text]
+            {
+                auto *label = new EText(text("DemoLoadedInViewport"));
+                label->setMargin(20);
+                return label;
+            });
             scroll->setWidget(body);
+            body->setAutoFillBackground(false);
             preview->addWidget(scroll);
-            auto *show = new EButton(chinese ? QStringLiteral("滚动到内容") : QString("Scroll to content"), preview);
-            preview->addWidget(show);
-            QObject::connect(
-                show, &EButton::clicked, scroll, [scroll] { scroll->setScrollTop(scroll->scrollTop() > 0 ? 0 : 220); });
-            cases.append({tr("PrimeDeferredCase1"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new "
-                              "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                              "*scroll = new EScrollbar(preview);scroll->setFixedSize(360,180);auto *body = new "
-                              "QWidget;body->setFixedSize(340,500);auto *hint = new EText(chinese ? "
-                              "QStringLiteral(\"向下滚动查看延迟内容\") : QString(\"Scroll down to load "
-                              "content\"),body);hint->setGeometry(12,16,320,32);auto *deferred = new "
-                              "EDeferred(body);deferred->setGeometry(0,240,320,100);deferred->setPlaceholderHeight(100)"
-                              ";deferred->setFactory([chinese]{auto *text = new EText(chinese ? "
-                              "QStringLiteral(\"内容已进入视口并加载\") : QString(\"Content loaded in the "
-                              "viewport\"));text->setAlignment(Qt::AlignCenter);return "
-                              "text;});scroll->setWidget(body);preview->addWidget(scroll);auto *show = new "
-                              "EButton(chinese ? QStringLiteral(\"滚动到内容\") : QString(\"Scroll to "
-                              "content\"),preview);preview->addWidget(show);QObject::connect(show,&EButton::clicked,"
-                              "scroll,[scroll]{scroll->setScrollTop(scroll->scrollTop()>0 ? 0 : 220);});\n")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append(
+                {tr("PrimeDeferredCase1"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScroller>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new QScrollArea(preview);
+scroll->setObjectName("deferredViewport");
+scroll->setFixedSize(340, 180);
+scroll->setFrameShape(QFrame::NoFrame);
+scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->viewport()->setAutoFillBackground(false);
+QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+auto *body = new QWidget;
+body->setFixedSize(340, 500);
+auto *surface = new ERectangle(body);
+surface->setFixedSize(320, 100);
+surface->setRadius(0);
+surface->setBorderWidth(0);
+const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+refresh();
+auto *hint = new EText(text("DemoScrollDown"), surface);
+hint->adjustSize();
+hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
+auto *deferred = new EDeferred(body);
+deferred->setGeometry(0, 240, 300, 100);
+deferred->setPlaceholderHeight(100);
+deferred->setFactory([text]
+{
+    auto *label = new EText(text("DemoLoadedInViewport"));
+    label->setMargin(20);
+    return label;
+});
+scroll->setWidget(body);
+body->setAutoFillBackground(false);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *scroll = new EScrollbar(preview);
-            scroll->setFixedSize(360, 180);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *scroll = new QScrollArea(preview);
+            scroll->setObjectName("deferredViewport");
+            scroll->setFixedSize(340, 180);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
             auto *body = new QWidget;
             body->setFixedSize(340, 500);
-            auto *hint = new EText(
-                chinese ? QStringLiteral("向下滚动查看延迟内容") : QString("Scroll down to load content"), body);
-            hint->setGeometry(12, 16, 320, 32);
+            auto *surface = new ERectangle(body);
+            surface->setFixedSize(320, 100);
+            surface->setRadius(0);
+            surface->setBorderWidth(0);
+            const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+            QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+            refresh();
+            auto *hint = new EText(text("DemoScrollDown"), surface);
+            hint->adjustSize();
+            hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
             auto *deferred = new EDeferred(body);
-            deferred->setGeometry(0, 240, 320, 100);
+            deferred->setGeometry(0, 240, 300, 100);
             deferred->setPlaceholderHeight(100);
-            deferred->setFactory(
-                [chinese]
-                {
-                    auto *text = new EText(chinese ? QStringLiteral("内容已进入视口并加载")
-                                                   : QString("Content loaded in the viewport"));
-                    text->setAlignment(Qt::AlignCenter);
-                    return text;
-                });
-            scroll->setWidget(body);
-            preview->addWidget(scroll);
-            auto *show = new EButton(chinese ? QStringLiteral("滚动到内容") : QString("Scroll to content"), preview);
-            preview->addWidget(show);
-            QObject::connect(
-                show, &EButton::clicked, scroll, [scroll] { scroll->setScrollTop(scroll->scrollTop() > 0 ? 0 : 220); });
             deferred->setOnce(false);
+            deferred->setFactory([text]
+            {
+                auto *label = new EText(text("DemoLoadedInViewport"));
+                label->setMargin(20);
+                return label;
+            });
+            scroll->setWidget(body);
+            body->setAutoFillBackground(false);
+            preview->addWidget(scroll);
             cases.append(
                 {tr("PrimeDeferredCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *scroll = new "
-                     "EScrollbar(preview);scroll->setFixedSize(360,180);auto *body = new "
-                     "QWidget;body->setFixedSize(340,500);auto *hint = new EText(chinese ? "
-                     "QStringLiteral(\"向下滚动查看延迟内容\") : QString(\"Scroll down to load "
-                     "content\"),body);hint->setGeometry(12,16,320,32);auto *deferred = new "
-                     "EDeferred(body);deferred->setGeometry(0,240,320,100);deferred->setPlaceholderHeight(100);"
-                     "deferred->setFactory([chinese]{auto *text = new EText(chinese ? "
-                     "QStringLiteral(\"内容已进入视口并加载\") : QString(\"Content loaded in the "
-                     "viewport\"));text->setAlignment(Qt::AlignCenter);return "
-                     "text;});scroll->setWidget(body);preview->addWidget(scroll);auto *show = new EButton(chinese ? "
-                     "QStringLiteral(\"滚动到内容\") : QString(\"Scroll to "
-                     "content\"),preview);preview->addWidget(show);QObject::connect(show,&EButton::clicked,scroll,["
-                     "scroll]{scroll->setScrollTop(scroll->scrollTop()>0 ? 0 : 220);});\ndeferred->setOnce(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScroller>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new QScrollArea(preview);
+scroll->setObjectName("deferredViewport");
+scroll->setFixedSize(340, 180);
+scroll->setFrameShape(QFrame::NoFrame);
+scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->viewport()->setAutoFillBackground(false);
+QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+auto *body = new QWidget;
+body->setFixedSize(340, 500);
+auto *surface = new ERectangle(body);
+surface->setFixedSize(320, 100);
+surface->setRadius(0);
+surface->setBorderWidth(0);
+const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+refresh();
+auto *hint = new EText(text("DemoScrollDown"), surface);
+hint->adjustSize();
+hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
+auto *deferred = new EDeferred(body);
+deferred->setGeometry(0, 240, 300, 100);
+deferred->setPlaceholderHeight(100);
+deferred->setOnce(false);
+deferred->setFactory([text]
+{
+    auto *label = new EText(text("DemoLoadedInViewport"));
+    label->setMargin(20);
+    return label;
+});
+scroll->setWidget(body);
+body->setAutoFillBackground(false);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *scroll = new EScrollbar(preview);
-            scroll->setFixedSize(360, 180);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *scroll = new QScrollArea(preview);
+            scroll->setObjectName("deferredViewport");
+            scroll->setFixedSize(340, 180);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
             auto *body = new QWidget;
             body->setFixedSize(340, 500);
-            auto *hint = new EText(
-                chinese ? QStringLiteral("向下滚动查看延迟内容") : QString("Scroll down to load content"), body);
-            hint->setGeometry(12, 16, 320, 32);
+            auto *surface = new ERectangle(body);
+            surface->setFixedSize(320, 100);
+            surface->setRadius(0);
+            surface->setBorderWidth(0);
+            const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+            QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+            refresh();
+            auto *hint = new EText(text("DemoScrollDown"), surface);
+            hint->adjustSize();
+            hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
             auto *deferred = new EDeferred(body);
-            deferred->setGeometry(0, 240, 320, 100);
+            deferred->setGeometry(0, 240, 300, 100);
             deferred->setPlaceholderHeight(100);
-            deferred->setFactory(
-                [chinese]
-                {
-                    auto *text = new EText(chinese ? QStringLiteral("内容已进入视口并加载")
-                                                   : QString("Content loaded in the viewport"));
-                    text->setAlignment(Qt::AlignCenter);
-                    return text;
-                });
-            scroll->setWidget(body);
-            preview->addWidget(scroll);
-            auto *show = new EButton(chinese ? QStringLiteral("滚动到内容") : QString("Scroll to content"), preview);
-            preview->addWidget(show);
-            QObject::connect(
-                show, &EButton::clicked, scroll, [scroll] { scroll->setScrollTop(scroll->scrollTop() > 0 ? 0 : 220); });
             deferred->setOnce(true);
+            deferred->setFactory([text]
+            {
+                auto *label = new EText(text("DemoLoadedInViewport"));
+                label->setMargin(20);
+                return label;
+            });
+            scroll->setWidget(body);
+            body->setAutoFillBackground(false);
+            preview->addWidget(scroll);
             cases.append(
                 {tr("PrimeDeferredCase3"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *scroll = new "
-                     "EScrollbar(preview);scroll->setFixedSize(360,180);auto *body = new "
-                     "QWidget;body->setFixedSize(340,500);auto *hint = new EText(chinese ? "
-                     "QStringLiteral(\"向下滚动查看延迟内容\") : QString(\"Scroll down to load "
-                     "content\"),body);hint->setGeometry(12,16,320,32);auto *deferred = new "
-                     "EDeferred(body);deferred->setGeometry(0,240,320,100);deferred->setPlaceholderHeight(100);"
-                     "deferred->setFactory([chinese]{auto *text = new EText(chinese ? "
-                     "QStringLiteral(\"内容已进入视口并加载\") : QString(\"Content loaded in the "
-                     "viewport\"));text->setAlignment(Qt::AlignCenter);return "
-                     "text;});scroll->setWidget(body);preview->addWidget(scroll);auto *show = new EButton(chinese ? "
-                     "QStringLiteral(\"滚动到内容\") : QString(\"Scroll to "
-                     "content\"),preview);preview->addWidget(show);QObject::connect(show,&EButton::clicked,scroll,["
-                     "scroll]{scroll->setScrollTop(scroll->scrollTop()>0 ? 0 : 220);});\ndeferred->setOnce(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScroller>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new QScrollArea(preview);
+scroll->setObjectName("deferredViewport");
+scroll->setFixedSize(340, 180);
+scroll->setFrameShape(QFrame::NoFrame);
+scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->viewport()->setAutoFillBackground(false);
+QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+auto *body = new QWidget;
+body->setFixedSize(340, 500);
+auto *surface = new ERectangle(body);
+surface->setFixedSize(320, 100);
+surface->setRadius(0);
+surface->setBorderWidth(0);
+const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+refresh();
+auto *hint = new EText(text("DemoScrollDown"), surface);
+hint->adjustSize();
+hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
+auto *deferred = new EDeferred(body);
+deferred->setGeometry(0, 240, 300, 100);
+deferred->setPlaceholderHeight(100);
+deferred->setOnce(true);
+deferred->setFactory([text]
+{
+    auto *label = new EText(text("DemoLoadedInViewport"));
+    label->setMargin(20);
+    return label;
+});
+scroll->setWidget(body);
+body->setAutoFillBackground(false);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *scroll = new EScrollbar(preview);
-            scroll->setFixedSize(360, 180);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *scroll = new QScrollArea(preview);
+            scroll->setObjectName("deferredViewport");
+            scroll->setFixedSize(340, 180);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
             auto *body = new QWidget;
             body->setFixedSize(340, 500);
-            auto *hint = new EText(
-                chinese ? QStringLiteral("向下滚动查看延迟内容") : QString("Scroll down to load content"), body);
-            hint->setGeometry(12, 16, 320, 32);
+            auto *surface = new ERectangle(body);
+            surface->setFixedSize(320, 100);
+            surface->setRadius(0);
+            surface->setBorderWidth(0);
+            const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+            QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+            refresh();
+            auto *hint = new EText(text("DemoScrollDown"), surface);
+            hint->adjustSize();
+            hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
             auto *deferred = new EDeferred(body);
-            deferred->setGeometry(0, 240, 320, 100);
+            deferred->setGeometry(0, 240, 300, 100);
             deferred->setPlaceholderHeight(100);
-            deferred->setFactory(
-                [chinese]
-                {
-                    auto *text = new EText(chinese ? QStringLiteral("内容已进入视口并加载")
-                                                   : QString("Content loaded in the viewport"));
-                    text->setAlignment(Qt::AlignCenter);
-                    return text;
-                });
-            scroll->setWidget(body);
-            preview->addWidget(scroll);
-            auto *show = new EButton(chinese ? QStringLiteral("滚动到内容") : QString("Scroll to content"), preview);
-            preview->addWidget(show);
-            QObject::connect(
-                show, &EButton::clicked, scroll, [scroll] { scroll->setScrollTop(scroll->scrollTop() > 0 ? 0 : 220); });
             deferred->setViewport(scroll->viewport());
             deferred->setAsynchronous(true);
-            cases.append({tr("PrimeDeferredCase4"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new "
-                              "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                              "*scroll = new EScrollbar(preview);scroll->setFixedSize(360,180);auto *body = new "
-                              "QWidget;body->setFixedSize(340,500);auto *hint = new EText(chinese ? "
-                              "QStringLiteral(\"向下滚动查看延迟内容\") : QString(\"Scroll down to load "
-                              "content\"),body);hint->setGeometry(12,16,320,32);auto *deferred = new "
-                              "EDeferred(body);deferred->setGeometry(0,240,320,100);deferred->setPlaceholderHeight(100)"
-                              ";deferred->setFactory([chinese]{auto *text = new EText(chinese ? "
-                              "QStringLiteral(\"内容已进入视口并加载\") : QString(\"Content loaded in the "
-                              "viewport\"));text->setAlignment(Qt::AlignCenter);return "
-                              "text;});scroll->setWidget(body);preview->addWidget(scroll);auto *show = new "
-                              "EButton(chinese ? QStringLiteral(\"滚动到内容\") : QString(\"Scroll to "
-                              "content\"),preview);preview->addWidget(show);QObject::connect(show,&EButton::clicked,"
-                              "scroll,[scroll]{scroll->setScrollTop(scroll->scrollTop()>0 ? 0 : "
-                              "220);});\ndeferred->setViewport(scroll->viewport());deferred->setAsynchronous(true);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            deferred->setFactory([text]
+            {
+                auto *label = new EText(text("DemoLoadedInViewport"));
+                label->setMargin(20);
+                return label;
+            });
+            scroll->setWidget(body);
+            body->setAutoFillBackground(false);
+            preview->addWidget(scroll);
+            cases.append(
+                {tr("PrimeDeferredCase4"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScroller>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new QScrollArea(preview);
+scroll->setObjectName("deferredViewport");
+scroll->setFixedSize(340, 180);
+scroll->setFrameShape(QFrame::NoFrame);
+scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->viewport()->setAutoFillBackground(false);
+QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+auto *body = new QWidget;
+body->setFixedSize(340, 500);
+auto *surface = new ERectangle(body);
+surface->setFixedSize(320, 100);
+surface->setRadius(0);
+surface->setBorderWidth(0);
+const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+refresh();
+auto *hint = new EText(text("DemoScrollDown"), surface);
+hint->adjustSize();
+hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
+auto *deferred = new EDeferred(body);
+deferred->setGeometry(0, 240, 300, 100);
+deferred->setPlaceholderHeight(100);
+deferred->setViewport(scroll->viewport());
+deferred->setAsynchronous(true);
+deferred->setFactory([text]
+{
+    auto *label = new EText(text("DemoLoadedInViewport"));
+    label->setMargin(20);
+    return label;
+});
+scroll->setWidget(body);
+body->setAutoFillBackground(false);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *scroll = new EScrollbar(preview);
-            scroll->setFixedSize(360, 180);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *scroll = new QScrollArea(preview);
+            scroll->setObjectName("deferredViewport");
+            scroll->setFixedSize(340, 180);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
             auto *body = new QWidget;
             body->setFixedSize(340, 500);
-            auto *hint = new EText(
-                chinese ? QStringLiteral("向下滚动查看延迟内容") : QString("Scroll down to load content"), body);
-            hint->setGeometry(12, 16, 320, 32);
+            auto *surface = new ERectangle(body);
+            surface->setFixedSize(320, 100);
+            surface->setRadius(0);
+            surface->setBorderWidth(0);
+            const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+            QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+            refresh();
+            auto *hint = new EText(text("DemoScrollDown"), surface);
+            hint->adjustSize();
+            hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
             auto *deferred = new EDeferred(body);
-            deferred->setGeometry(0, 240, 320, 100);
+            deferred->setGeometry(0, 240, 300, 100);
             deferred->setPlaceholderHeight(100);
-            deferred->setFactory(
-                [chinese]
-                {
-                    auto *text = new EText(chinese ? QStringLiteral("内容已进入视口并加载")
-                                                   : QString("Content loaded in the viewport"));
-                    text->setAlignment(Qt::AlignCenter);
-                    return text;
-                });
-            scroll->setWidget(body);
-            preview->addWidget(scroll);
-            auto *show = new EButton(chinese ? QStringLiteral("滚动到内容") : QString("Scroll to content"), preview);
-            preview->addWidget(show);
-            QObject::connect(
-                show, &EButton::clicked, scroll, [scroll] { scroll->setScrollTop(scroll->scrollTop() > 0 ? 0 : 220); });
             deferred->setMargin(80);
+            deferred->setFactory([text]
+            {
+                auto *label = new EText(text("DemoLoadedInViewport"));
+                label->setMargin(20);
+                return label;
+            });
+            scroll->setWidget(body);
+            body->setAutoFillBackground(false);
+            preview->addWidget(scroll);
             cases.append(
                 {tr("PrimeDeferredCase5"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *scroll = new "
-                     "EScrollbar(preview);scroll->setFixedSize(360,180);auto *body = new "
-                     "QWidget;body->setFixedSize(340,500);auto *hint = new EText(chinese ? "
-                     "QStringLiteral(\"向下滚动查看延迟内容\") : QString(\"Scroll down to load "
-                     "content\"),body);hint->setGeometry(12,16,320,32);auto *deferred = new "
-                     "EDeferred(body);deferred->setGeometry(0,240,320,100);deferred->setPlaceholderHeight(100);"
-                     "deferred->setFactory([chinese]{auto *text = new EText(chinese ? "
-                     "QStringLiteral(\"内容已进入视口并加载\") : QString(\"Content loaded in the "
-                     "viewport\"));text->setAlignment(Qt::AlignCenter);return "
-                     "text;});scroll->setWidget(body);preview->addWidget(scroll);auto *show = new EButton(chinese ? "
-                     "QStringLiteral(\"滚动到内容\") : QString(\"Scroll to "
-                     "content\"),preview);preview->addWidget(show);QObject::connect(show,&EButton::clicked,scroll,["
-                     "scroll]{scroll->setScrollTop(scroll->scrollTop()>0 ? 0 : 220);});\ndeferred->setMargin(80);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScroller>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new QScrollArea(preview);
+scroll->setObjectName("deferredViewport");
+scroll->setFixedSize(340, 180);
+scroll->setFrameShape(QFrame::NoFrame);
+scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+scroll->viewport()->setAutoFillBackground(false);
+QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+auto *body = new QWidget;
+body->setFixedSize(340, 500);
+auto *surface = new ERectangle(body);
+surface->setFixedSize(320, 100);
+surface->setRadius(0);
+surface->setBorderWidth(0);
+const auto refresh = [surface] { surface->setColor(EControlStyle::tokens().surfaceHover); };
+QObject::connect(ETheme::instance(), &ETheme::changed, surface, refresh);
+refresh();
+auto *hint = new EText(text("DemoScrollDown"), surface);
+hint->adjustSize();
+hint->move((surface->width() - hint->width()) / 2, (surface->height() - hint->height()) / 2);
+auto *deferred = new EDeferred(body);
+deferred->setGeometry(0, 240, 300, 100);
+deferred->setPlaceholderHeight(100);
+deferred->setMargin(80);
+deferred->setFactory([text]
+{
+    auto *label = new EText(text("DemoLoadedInViewport"));
+    label->setMargin(20);
+    return label;
+});
+scroll->setWidget(body);
+body->setAutoFillBackground(false);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -7956,191 +8052,217 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *scroll = new EInfiniteScroll(preview);
-            scroll->setFixedSize(360, 260);
-            QVariantList rows;
-            for (int index = 0; index < 8; ++index)
-                rows.append(QString("Item %1").arg(index + 1));
-            scroll->setModel(rows);
+            scroll->setFixedHeight(200);
+            scroll->setMaximumWidth(480);
+            scroll->setDelay(200);
+            scroll->setDistance(24);
+            scroll->setModel({text("Record1"), text("Record2"), text("Record3"), text("Record4")});
+            QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll, text]
+            {
+                auto rows = scroll->model();
+                for (int index = 0; index < 4; ++index)
+                    rows.append(text("Record") + QString::number(rows.size() + 1));
+                scroll->setModel(rows);
+                scroll->finishLoad(rows.size() >= 20);
+            });
             preview->addWidget(scroll);
-            scroll->setDelay(800);
-            scroll->setDistance(72);
-            QObject::connect(scroll,
-                             &EInfiniteScroll::loadMore,
-                             scroll,
-                             [scroll]
-                             {
-                                 QTimer::singleShot(500,
-                                                    scroll,
-                                                    [scroll]
-                                                    {
-                                                        QVariantList next;
-                                                        const int count = scroll->model().size();
-                                                        for (int index = 0; index < 5; ++index)
-                                                            next.append(QString("Item %1").arg(count + index + 1));
-                                                        scroll->appendItems(next);
-                                                        scroll->finishLoad(scroll->model().size() >= 28);
-                                                    });
-                             });
             cases.append(
                 {tr("ThrottledLoadingAndExplicitCompletion"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *scroll = new "
-                     "EInfiniteScroll(preview);scroll->setFixedSize(360,260);QVariantList rows;for(int "
-                     "index=0;index<8;++index)rows.append(QString(\"Item "
-                     "%1\").arg(index+1));scroll->setModel(rows);preview->addWidget(scroll);\nscroll->setDelay(800);"
-                     "scroll->setDistance(72);QObject::connect(scroll,&EInfiniteScroll::loadMore,scroll,[scroll]{"
-                     "QTimer::singleShot(500,scroll,[scroll]{QVariantList next;const int "
-                     "count=scroll->model().size();for(int index=0;index<5;++index)next.append(QString(\"Item "
-                     "%1\").arg(count+index+1));scroll->appendItems(next);scroll->finishLoad(scroll->model().size()>="
-                     "28);});});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new EInfiniteScroll(preview);
+scroll->setFixedHeight(200);
+scroll->setMaximumWidth(480);
+scroll->setDelay(200);
+scroll->setDistance(24);
+scroll->setModel({text("Record1"), text("Record2"), text("Record3"), text("Record4")});
+QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll, text]
+{
+    auto rows = scroll->model();
+    for (int index = 0; index < 4; ++index)
+        rows.append(text("Record") + QString::number(rows.size() + 1));
+    scroll->setModel(rows);
+    scroll->finishLoad(rows.size() >= 20);
+});
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *scroll = new EInfiniteScroll(preview);
-            scroll->setFixedSize(360, 260);
-            QVariantList rows;
-            for (int index = 0; index < 8; ++index)
-                rows.append(QString("Item %1").arg(index + 1));
-            scroll->setModel(rows);
+            scroll->setFixedHeight(260);
+            scroll->setModel({1, 2, 3, 4, 5, 6, 7, 8});
+            QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll]
+            {
+                QTimer::singleShot(500, scroll, [scroll]
+                {
+                    auto rows = scroll->model();
+                    for (int index = 0; index < 8; ++index)
+                        rows.append(rows.size() + 1);
+                    scroll->setModel(rows);
+                    scroll->finishLoad(rows.size() >= 40);
+                });
+            });
             preview->addWidget(scroll);
-            QObject::connect(scroll,
-                             &EInfiniteScroll::loadMore,
-                             scroll,
-                             [scroll]
-                             {
-                                 QTimer::singleShot(500,
-                                                    scroll,
-                                                    [scroll]
-                                                    {
-                                                        QVariantList next;
-                                                        const int count = scroll->model().size();
-                                                        for (int index = 0; index < 5; ++index)
-                                                            next.append(QString("Item %1").arg(count + index + 1));
-                                                        scroll->appendItems(next);
-                                                        scroll->finishLoad(scroll->model().size() >= 28);
-                                                    });
-                             });
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8("#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include "
-                                   "<QJsonArray>\n#include <QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing "
-                                   "namespace EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                                   "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                                   "*scroll = new EInfiniteScroll(preview);scroll->setFixedSize(360,260);QVariantList "
-                                   "rows;for(int index=0;index<8;++index)rows.append(QString(\"Item "
-                                   "%1\").arg(index+1));scroll->setModel(rows);preview->addWidget(scroll);\nQObject::"
-                                   "connect(scroll,&EInfiniteScroll::loadMore,scroll,[scroll]{QTimer::singleShot(500,"
-                                   "scroll,[scroll]{QVariantList next;const int count=scroll->model().size();for(int "
-                                   "index=0;index<5;++index)next.append(QString(\"Item "
-                                   "%1\").arg(count+index+1));scroll->appendItems(next);scroll->finishLoad(scroll->"
-                                   "model().size()>=28);});});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+auto *scroll = new EInfiniteScroll(preview);
+scroll->setFixedHeight(260);
+scroll->setModel({1, 2, 3, 4, 5, 6, 7, 8});
+QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll]
+{
+    QTimer::singleShot(500, scroll, [scroll]
+    {
+        auto rows = scroll->model();
+        for (int index = 0; index < 8; ++index)
+            rows.append(rows.size() + 1);
+        scroll->setModel(rows);
+        scroll->finishLoad(rows.size() >= 40);
+    });
+});
+preview->addWidget(scroll);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *scroll = new EInfiniteScroll(preview);
-            scroll->setFixedSize(360, 260);
+            scroll->setFixedHeight(200);
+            scroll->setMaximumWidth(480);
             QVariantList rows;
-            for (int index = 0; index < 8; ++index)
-                rows.append(QString("Item %1").arg(index + 1));
+            for (int index = 1; index <= 6; ++index)
+                rows.append(text("ProjectNumber").arg(index));
             scroll->setModel(rows);
-            preview->addWidget(scroll);
+            scroll->setDistance(32);
             scroll->setImmediate(false);
-            QObject::connect(scroll,
-                             &EInfiniteScroll::loadMore,
-                             scroll,
-                             [scroll]
-                             {
-                                 QTimer::singleShot(500,
-                                                    scroll,
-                                                    [scroll]
-                                                    {
-                                                        QVariantList next;
-                                                        const int count = scroll->model().size();
-                                                        for (int index = 0; index < 5; ++index)
-                                                            next.append(QString("Item %1").arg(count + index + 1));
-                                                        scroll->appendItems(next);
-                                                        scroll->finishLoad(scroll->model().size() >= 28);
-                                                    });
-                             });
-            cases.append({tr("LoadOnScroll"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new "
-                              "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                              "*scroll = new EInfiniteScroll(preview);scroll->setFixedSize(360,260);QVariantList "
-                              "rows;for(int index=0;index<8;++index)rows.append(QString(\"Item "
-                              "%1\").arg(index+1));scroll->setModel(rows);preview->addWidget(scroll);\nscroll->"
-                              "setImmediate(false);QObject::connect(scroll,&EInfiniteScroll::loadMore,scroll,[scroll]{"
-                              "QTimer::singleShot(500,scroll,[scroll]{QVariantList next;const int "
-                              "count=scroll->model().size();for(int index=0;index<5;++index)next.append(QString(\"Item "
-                              "%1\").arg(count+index+1));scroll->appendItems(next);scroll->finishLoad(scroll->model()."
-                              "size()>=28);});});")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll, text]
+            {
+                scroll->appendItems({text("NewProject2") + QString::number(scroll->model().size() + 1)});
+                scroll->finishLoad(scroll->model().size() >= 12);
+            });
+            preview->addWidget(scroll);
+            cases.append(
+                {tr("LoadOnScroll"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new EInfiniteScroll(preview);
+scroll->setFixedHeight(200);
+scroll->setMaximumWidth(480);
+QVariantList rows;
+for (int index = 1; index <= 6; ++index)
+    rows.append(text("ProjectNumber").arg(index));
+scroll->setModel(rows);
+scroll->setDistance(32);
+scroll->setImmediate(false);
+QObject::connect(scroll, &EInfiniteScroll::loadMore, scroll, [scroll, text]
+{
+    scroll->appendItems({text("NewProject2") + QString::number(scroll->model().size() + 1)});
+    scroll->finishLoad(scroll->model().size() >= 12);
+});
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *scroll = new EInfiniteScroll(preview);
-            scroll->setFixedSize(360, 260);
+            scroll->setFixedHeight(200);
+            scroll->setMaximumWidth(480);
             QVariantList rows;
-            for (int index = 0; index < 8; ++index)
-                rows.append(QString("Item %1").arg(index + 1));
+            for (int index = 1; index <= 3; ++index)
+                rows.append(text("ProjectNumber").arg(index));
             scroll->setModel(rows);
+            scroll->setFinished(true);
             preview->addWidget(scroll);
-            scroll->finishLoad(true);
             cases.append(
                 {tr("FinishedList"),
-                 QString::fromUtf8("#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include "
-                                   "<QJsonArray>\n#include <QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing "
-                                   "namespace EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                                   "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                                   "*scroll = new EInfiniteScroll(preview);scroll->setFixedSize(360,260);QVariantList "
-                                   "rows;for(int index=0;index<8;++index)rows.append(QString(\"Item "
-                                   "%1\").arg(index+1));scroll->setModel(rows);preview->addWidget(scroll);\nscroll->"
-                                   "finishLoad(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new EInfiniteScroll(preview);
+scroll->setFixedHeight(200);
+scroll->setMaximumWidth(480);
+QVariantList rows;
+for (int index = 1; index <= 3; ++index)
+    rows.append(text("ProjectNumber").arg(index));
+scroll->setModel(rows);
+scroll->setFinished(true);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *scroll = new EInfiniteScroll(preview);
-            scroll->setFixedSize(360, 260);
+            scroll->setFixedHeight(180);
+            scroll->setMaximumWidth(480);
             QVariantList rows;
-            for (int index = 0; index < 8; ++index)
-                rows.append(QString("Item %1").arg(index + 1));
+            for (int index = 1; index <= 4; ++index)
+                rows.append(text("ProjectNumber").arg(index));
             scroll->setModel(rows);
-            preview->addWidget(scroll);
+            scroll->setDelay(500);
+            scroll->setDistance(64);
             scroll->setLoading(true);
+            preview->addWidget(scroll);
             cases.append(
                 {tr("LoadingList"),
-                 QString::fromUtf8("#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include "
-                                   "<QJsonArray>\n#include <QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing "
-                                   "namespace EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                                   "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                                   "*scroll = new EInfiniteScroll(preview);scroll->setFixedSize(360,260);QVariantList "
-                                   "rows;for(int index=0;index<8;++index)rows.append(QString(\"Item "
-                                   "%1\").arg(index+1));scroll->setModel(rows);preview->addWidget(scroll);\nscroll->"
-                                   "setLoading(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *scroll = new EInfiniteScroll(preview);
+scroll->setFixedHeight(180);
+scroll->setMaximumWidth(480);
+QVariantList rows;
+for (int index = 1; index <= 4; ++index)
+    rows.append(text("ProjectNumber").arg(index));
+scroll->setModel(rows);
+scroll->setDelay(500);
+scroll->setDistance(64);
+scroll->setLoading(true);
+preview->addWidget(scroll);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -8150,22 +8272,40 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            auto *chartType = new ESegmented(preview);
+            chartType->setOptions(chinese ? QStringList{QStringLiteral("折线"), QStringLiteral("柱形"), QStringLiteral("面积")}
+                                          : QStringList{"Line", "Bar", "Area"});
+            preview->addWidget(chartType);
             auto *chart = new EChart(preview);
-            chart->setMinimumHeight(260);
+            chart->setFixedHeight(260);
             chart->setModel({12, 28, 18, 42, 32, 54, 38});
             preview->addWidget(chart);
+            QObject::connect(chartType, &ESegmented::changed, chart, [chartType, chart] { chart->setType(chartType->currentIndex()); });
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\n"
-                     "preview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *chart = new EChart(preview);\n"
-                     "chart->setMinimumHeight(260);\nchart->setModel({12, 28, 18, 42, 32, 54, 38});\n"
-                     "preview->addWidget(chart);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+auto *chartType = new ESegmented(preview);
+chartType->setOptions(chinese ? QStringList{QStringLiteral("折线"), QStringLiteral("柱形"), QStringLiteral("面积")}
+                              : QStringList{"Line", "Bar", "Area"});
+preview->addWidget(chartType);
+auto *chart = new EChart(preview);
+chart->setFixedHeight(260);
+chart->setModel({12, 28, 18, 42, 32, 54, 38});
+preview->addWidget(chart);
+QObject::connect(chartType, &ESegmented::changed, chart, [chartType, chart] { chart->setType(chartType->currentIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -8252,9 +8392,11 @@ inplace->setEnabled(false);)CPP"), preview});
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
             auto *chart = new EChart(preview);
             chart->setFixedHeight(220);
             chart->setMaximumWidth(640);
+            chart->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             chart->setModel({QVariantMap{{"label", "Mon"}, {"value", 30}},
                              QVariantMap{{"label", "Tue"}, {"value", 55}},
                              QVariantMap{{"label", "Wed"}, {"value", 42}},
@@ -8274,26 +8416,37 @@ inplace->setEnabled(false);)CPP"), preview});
                              });
             cases.append(
                 {tr("ChartUpdates"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\n"
-                     "preview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *chart = new EChart(preview);\n"
-                     "chart->setFixedHeight(220);\nchart->setMaximumWidth(640);\n"
-                     "chart->setModel({QVariantMap{{\"label\", \"Mon\"}, {\"value\", 30}},\n                 "
-                     "QVariantMap{{\"label\", \"Tue\"}, {\"value\", 55}},\n                 QVariantMap{{\"label\", "
-                     "\"Wed\"}, {\"value\", 42}},\n                 QVariantMap{{\"label\", \"Thu\"}, {\"value\", "
-                     "80}}});\npreview->addWidget(chart);\nauto *button = new EButton(chinese ? "
-                     "QStringLiteral(\"更新数据\") : QString(\"Update data\"), preview);\npreview->addWidget(button);\n"
-                     "QObject::connect(button,\n                 &EButton::clicked,\n                 "
-                     "chart,\n                 [chart]\n                 {\n                     "
-                     "chart->setModel({QVariantMap{{\"label\", \"Mon\"}, {\"value\", "
-                     "80}},\n                                      QVariantMap{{\"label\", \"Tue\"}, {\"value\", "
-                     "30}},\n                                      QVariantMap{{\"label\", \"Wed\"}, {\"value\", "
-                     "65}},\n                                      QVariantMap{{\"label\", \"Thu\"}, {\"value\", "
-                     "45}}});\n                 });\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *chart = new EChart(preview);
+chart->setFixedHeight(220);
+chart->setMaximumWidth(640);
+chart->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+chart->setModel({QVariantMap{{"label", "Mon"}, {"value", 30}},
+                 QVariantMap{{"label", "Tue"}, {"value", 55}},
+                 QVariantMap{{"label", "Wed"}, {"value", 42}},
+                 QVariantMap{{"label", "Thu"}, {"value", 80}}});
+preview->addWidget(chart);
+auto *button = new EButton(chinese ? QStringLiteral("更新数据") : QString("Update data"), preview);
+preview->addWidget(button);
+QObject::connect(button,
+                 &EButton::clicked,
+                 chart,
+                 [chart]
+                 {
+                     chart->setModel({QVariantMap{{"label", "Mon"}, {"value", 80}},
+                                      QVariantMap{{"label", "Tue"}, {"value", 30}},
+                                      QVariantMap{{"label", "Wed"}, {"value", 65}},
+                                      QVariantMap{{"label", "Thu"}, {"value", 45}}});
+                 });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -8303,22 +8456,38 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            auto *input = new EInput(preview);
+            input->setMaximumWidth(420);
+            input->setText("https://example.com");
+            preview->addWidget(input);
             auto *qr = new EQRCode(preview);
             qr->setFixedSize(180, 180);
-            qr->setText("https://example.com/eui");
+            qr->setText(input->text());
             preview->addWidget(qr);
+            QObject::connect(input, &EInput::textChanged, qr, &EQRCode::setText);
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *qr = new "
-                     "EQRCode(preview);qr->setFixedSize(180,180);qr->setText(\"https://example.com/"
-                     "eui\");preview->addWidget(qr);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+auto *input = new EInput(preview);
+input->setMaximumWidth(420);
+input->setText("https://example.com");
+preview->addWidget(input);
+auto *qr = new EQRCode(preview);
+qr->setFixedSize(180, 180);
+qr->setText(input->text());
+preview->addWidget(qr);
+QObject::connect(input, &EInput::textChanged, qr, &EQRCode::setText);
+)CPP"),
                  preview});
         }
         {
@@ -8348,79 +8517,112 @@ inplace->setEnabled(false);)CPP"), preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *qr = new EQRCode(preview);
             qr->setFixedSize(180, 180);
-            qr->setText("https://example.com/eui");
-            preview->addWidget(qr);
             qr->setQuietZone(6);
             qr->setColor(QColor("#173958"));
             qr->setBackgroundColor(QColor("#e7f0ff"));
-            qr->setText("EUI Design System");
+            qr->setText(text("EuiDesignSystem"));
+            preview->addWidget(qr);
             cases.append(
                 {tr("QRColorsAndQuietZone"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *qr = new "
-                     "EQRCode(preview);qr->setFixedSize(180,180);qr->setText(\"https://example.com/"
-                     "eui\");preview->addWidget(qr);\nqr->setQuietZone(6);qr->setColor(QColor(\"#173958\"));qr->"
-                     "setBackgroundColor(QColor(\"#e7f0ff\"));qr->setText(\"EUI Design System\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *qr = new EQRCode(preview);
+qr->setFixedSize(180, 180);
+qr->setQuietZone(6);
+qr->setColor(QColor("#173958"));
+qr->setBackgroundColor(QColor("#e7f0ff"));
+qr->setText(text("EuiDesignSystem"));
+preview->addWidget(qr);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *row = new ESpace(preview);
+            row->setSize(16);
             for (int correction = 0; correction < 4; ++correction)
             {
                 auto *qr = new EQRCode(row);
                 qr->setFixedSize(140, 140);
                 qr->setErrorCorrection(correction);
-                qr->setText("EUI / Qt Widgets");
+                qr->setText("EUI / Qt Quick");
                 row->addWidget(qr);
             }
             preview->addWidget(row);
-            cases.append({tr("ErrorCorrection"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new "
-                              "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                              "*row=new ESpace(preview);for(int correction=0;correction<4;++correction){auto *qr=new "
-                              "EQRCode(row);qr->setFixedSize(140,140);qr->setErrorCorrection(correction);qr->setText("
-                              "\"EUI / Qt Widgets\");row->addWidget(qr);}preview->addWidget(row);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append(
+                {tr("ErrorCorrection"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *row = new ESpace(preview);
+row->setSize(16);
+for (int correction = 0; correction < 4; ++correction)
+{
+    auto *qr = new EQRCode(row);
+    qr->setFixedSize(140, 140);
+    qr->setErrorCorrection(correction);
+    qr->setText("EUI / Qt Quick");
+    row->addWidget(qr);
+}
+preview->addWidget(row);
+)CPP"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            auto *input = new EInput(preview);
+            input->setMaximumWidth(480);
+            input->setText("EUI");
+            preview->addWidget(input);
             auto *qr = new EQRCode(preview);
             qr->setFixedSize(180, 180);
-            qr->setText("https://example.com/eui");
+            qr->setText(input->text());
             preview->addWidget(qr);
-            auto *input = new EInput(preview);
-            input->setText(qr->text());
-            preview->addWidget(input);
             QObject::connect(input, &EInput::textChanged, qr, [qr](const QString &text) { qr->setText(text); });
             cases.append(
                 {tr("LiveQRContent"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *qr = new "
-                     "EQRCode(preview);qr->setFixedSize(180,180);qr->setText(\"https://example.com/"
-                     "eui\");preview->addWidget(qr);\nauto *input=new "
-                     "EInput(preview);input->setText(qr->text());preview->addWidget(input);QObject::connect(input,&"
-                     "EInput::textChanged,qr,[qr](const QString &text){qr->setText(text);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *input = new EInput(preview);
+input->setMaximumWidth(480);
+input->setText("EUI");
+preview->addWidget(input);
+auto *qr = new EQRCode(preview);
+qr->setFixedSize(180, 180);
+qr->setText(input->text());
+preview->addWidget(qr);
+QObject::connect(input, &EInput::textChanged, qr, [qr](const QString &text) { qr->setText(text); });
+)CPP"),
                  preview});
         }
         return cases;
@@ -8430,119 +8632,146 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
+            preview->setMinimumHeight(240);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *code = new ECodeView(preview);
-            code->setFixedSize(600, 200);
-            code->setCode(QString::fromUtf8("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}"));
+            code->setFixedHeight(160);
+            code->setMaximumWidth(420);
+            code->setCode("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}\n");
             preview->addWidget(code);
             cases.append(
                 {tr("CodeViewBasicExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *code = new "
-                     "ECodeView(preview);code->setFixedSize(600,200);code->setCode(QString::fromUtf8(\"import EUI "
-                     "1.0\\n\\nEButton {\\n    text: \\\"Hello\\\"\\n}\"));preview->addWidget(code);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->setMinimumHeight(240);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *code = new ECodeView(preview);
+code->setFixedHeight(160);
+code->setMaximumWidth(420);
+code->setCode("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}\n");
+preview->addWidget(code);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->setMinimumHeight(240);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *code = new ECodeView(preview);
-            code->setFixedSize(600, 200);
-            code->setCode(QString::fromUtf8("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}"));
-            preview->addWidget(code);
+            code->setFixedHeight(160);
+            code->setMaximumWidth(420);
             code->setShowLineNumbers(false);
+            code->setCode("EInput {\n    clearable: true\n}\n");
+            preview->addWidget(code);
             cases.append(
                 {tr("CodeViewNumbersExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *code = new "
-                     "ECodeView(preview);code->setFixedSize(600,200);code->setCode(QString::fromUtf8(\"import EUI "
-                     "1.0\\n\\nEButton {\\n    text: "
-                     "\\\"Hello\\\"\\n}\"));preview->addWidget(code);\ncode->setShowLineNumbers(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->setMinimumHeight(240);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *code = new ECodeView(preview);
+code->setFixedHeight(160);
+code->setMaximumWidth(420);
+code->setShowLineNumbers(false);
+code->setCode("EInput {\n    clearable: true\n}\n");
+preview->addWidget(code);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->setMinimumHeight(240);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *code = new ECodeView(preview);
-            code->setFixedSize(600, 200);
-            code->setCode(QString::fromUtf8("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}"));
-            preview->addWidget(code);
+            code->setFixedHeight(160);
+            code->setMaximumWidth(420);
             code->setShowCopy(false);
+            code->setCode("EFilePicker {\n    mode: \"save\"\n}\n");
+            preview->addWidget(code);
             cases.append(
                 {tr("CodeViewCopyExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *code = new "
-                     "ECodeView(preview);code->setFixedSize(600,200);code->setCode(QString::fromUtf8(\"import EUI "
-                     "1.0\\n\\nEButton {\\n    text: "
-                     "\\\"Hello\\\"\\n}\"));preview->addWidget(code);\ncode->setShowCopy(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->setMinimumHeight(240);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *code = new ECodeView(preview);
+code->setFixedHeight(160);
+code->setMaximumWidth(420);
+code->setShowCopy(false);
+code->setCode("EFilePicker {\n    mode: \"save\"\n}\n");
+preview->addWidget(code);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->setMinimumHeight(240);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *code = new ECodeView(preview);
-            code->setFixedSize(600, 200);
-            code->setCode(QString::fromUtf8("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}"));
-            preview->addWidget(code);
+            code->setFixedHeight(160);
+            code->setMaximumWidth(420);
             code->setLanguage("javascript");
-            code->setCode("const items = [1, 2, 3];\nfunction total() {\n    return items.reduce((sum, item) => sum + "
-                          "item, 0);\n}");
-            code->setSyntaxColors({{"keyword", QColor("#e6a23c")}, {"number", QColor("#67c23a")}});
+            code->setCode("function sum(a, b) {\n    return a + b\n}\n");
+            preview->addWidget(code);
             cases.append(
                 {tr("CodeViewJsExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *code = new "
-                     "ECodeView(preview);code->setFixedSize(600,200);code->setCode(QString::fromUtf8(\"import EUI "
-                     "1.0\\n\\nEButton {\\n    text: "
-                     "\\\"Hello\\\"\\n}\"));preview->addWidget(code);\ncode->setLanguage(\"javascript\");code->setCode("
-                     "\"const items = [1, 2, 3];\\nfunction total() {\\n    return items.reduce((sum, item) => sum + "
-                     "item, "
-                     "0);\\n}\");code->setSyntaxColors({{\"keyword\",QColor(\"#e6a23c\")},{\"number\",QColor(\"#"
-                     "67c23a\")}});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->setMinimumHeight(240);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *code = new ECodeView(preview);
+code->setFixedHeight(160);
+code->setMaximumWidth(420);
+code->setLanguage("javascript");
+code->setCode("function sum(a, b) {\n    return a + b\n}\n");
+preview->addWidget(code);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            preview->setMinimumHeight(240);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *code = new ECodeView(preview);
-            code->setFixedSize(600, 200);
-            code->setCode(QString::fromUtf8("import EUI 1.0\n\nEButton {\n    text: \"Hello\"\n}"));
+            code->setFixedHeight(160);
+            code->setMaximumWidth(420);
+            code->setLanguage("text");
+            code->setCode(text("DesktopPlainCodeSample"));
             preview->addWidget(code);
-            code->setHighlight(false);
-            code->setLineHeight(28);
             cases.append(
                 {tr("CodeViewPlainExample"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *code = new "
-                     "ECodeView(preview);code->setFixedSize(600,200);code->setCode(QString::fromUtf8(\"import EUI "
-                     "1.0\\n\\nEButton {\\n    text: "
-                     "\\\"Hello\\\"\\n}\"));preview->addWidget(code);\ncode->setHighlight(false);code->setLineHeight("
-                     "28);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+preview->setMinimumHeight(240);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *code = new ECodeView(preview);
+code->setFixedHeight(160);
+code->setMaximumWidth(420);
+code->setLanguage("text");
+code->setCode(text("DesktopPlainCodeSample"));
+preview->addWidget(code);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -8552,106 +8781,194 @@ inplace->setEnabled(false);)CPP"), preview});
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *board = new ETaskBoard(preview);
-            board->setMinimumHeight(380);
-            board->setTasks(
-                {QVariantMap{{"key", "a"},
-                             {"title", chinese ? QStringLiteral("设计系统") : QString("Design system")},
-                             {"status", "todo"}},
-                 QVariantMap{{"key", "b"},
-                             {"title", chinese ? QStringLiteral("实现组件") : QString("Implement components")},
-                             {"status", "doing"}},
-                 QVariantMap{{"key", "c"},
-                             {"title", chinese ? QStringLiteral("建立工程") : QString("Create project")},
-                             {"status", "done"}}});
+            board->setFixedHeight(310);
+            board->setMaximumWidth(860);
+            board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                             QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                             QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                             QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
             preview->addWidget(board);
             cases.append(
                 {tr("PrimeTaskBoardCase1"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *board = new "
-                     "ETaskBoard(preview);board->setMinimumHeight(380);board->setTasks({QVariantMap{{\"key\",\"a\"},{"
-                     "\"title\",chinese ? QStringLiteral(\"设计系统\") : QString(\"Design "
-                     "system\")},{\"status\",\"todo\"}},QVariantMap{{\"key\",\"b\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"实现组件\") : QString(\"Implement "
-                     "components\")},{\"status\",\"doing\"}},QVariantMap{{\"key\",\"c\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"建立工程\") : QString(\"Create "
-                     "project\")},{\"status\",\"done\"}}});preview->addWidget(board);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *board = new ETaskBoard(preview);
+board->setFixedHeight(310);
+board->setMaximumWidth(860);
+board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                 QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                 QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                 QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+preview->addWidget(board);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *board = new ETaskBoard(preview);
-            board->setMinimumHeight(380);
-            board->setTasks(
-                {QVariantMap{{"key", "a"},
-                             {"title", chinese ? QStringLiteral("设计系统") : QString("Design system")},
-                             {"status", "todo"}},
-                 QVariantMap{{"key", "b"},
-                             {"title", chinese ? QStringLiteral("实现组件") : QString("Implement components")},
-                             {"status", "doing"}},
-                 QVariantMap{{"key", "c"},
-                             {"title", chinese ? QStringLiteral("建立工程") : QString("Create project")},
-                             {"status", "done"}}});
-            preview->addWidget(board);
+            board->setFixedHeight(310);
+            board->setMaximumWidth(860);
             board->setFilterable(true);
+            board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                             QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                             QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                             QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+            preview->addWidget(board);
             cases.append(
                 {tr("PrimeTaskBoardCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *board = new "
-                     "ETaskBoard(preview);board->setMinimumHeight(380);board->setTasks({QVariantMap{{\"key\",\"a\"},{"
-                     "\"title\",chinese ? QStringLiteral(\"设计系统\") : QString(\"Design "
-                     "system\")},{\"status\",\"todo\"}},QVariantMap{{\"key\",\"b\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"实现组件\") : QString(\"Implement "
-                     "components\")},{\"status\",\"doing\"}},QVariantMap{{\"key\",\"c\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"建立工程\") : QString(\"Create "
-                     "project\")},{\"status\",\"done\"}}});preview->addWidget(board);\nboard->setFilterable(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *board = new ETaskBoard(preview);
+board->setFixedHeight(310);
+board->setMaximumWidth(860);
+board->setFilterable(true);
+board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                 QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                 QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                 QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+preview->addWidget(board);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *board = new ETaskBoard(preview);
-            board->setMinimumHeight(380);
-            board->setTasks(
-                {QVariantMap{{"key", "a"},
-                             {"title", chinese ? QStringLiteral("设计系统") : QString("Design system")},
-                             {"status", "todo"}},
-                 QVariantMap{{"key", "b"},
-                             {"title", chinese ? QStringLiteral("实现组件") : QString("Implement components")},
-                             {"status", "doing"}},
-                 QVariantMap{{"key", "c"},
-                             {"title", chinese ? QStringLiteral("建立工程") : QString("Create project")},
-                             {"status", "done"}}});
+            board->setFixedHeight(310);
+            board->setMaximumWidth(860);
+            board->setColumns({QVariantMap{{"key", "todo"}, {"title", text("TaskTodo")}},
+                               QVariantMap{{"key", "doing"}, {"title", text("TaskDoing")}, {"limit", 1}},
+                               QVariantMap{{"key", "done"}, {"title", text("TaskDone")}}});
+            board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                             QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                             QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                             QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
             preview->addWidget(board);
+            cases.append(
+                {tr("PrimeTaskBoardCase4"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *board = new ETaskBoard(preview);
+board->setFixedHeight(310);
+board->setMaximumWidth(860);
+board->setColumns({QVariantMap{{"key", "todo"}, {"title", text("TaskTodo")}},
+                   QVariantMap{{"key", "doing"}, {"title", text("TaskDoing")}, {"limit", 1}},
+                   QVariantMap{{"key", "done"}, {"title", text("TaskDone")}}});
+board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                 QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                 QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                 QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+preview->addWidget(board);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *board = new ETaskBoard(preview);
+            board->setFixedHeight(310);
+            board->setMaximumWidth(860);
+            board->setCardFactory([](const QVariantMap &task, QWidget *parent)
+            {
+                auto *card = new EText("#" + task.value("key").toString() + "  " + task.value("title").toString(), parent);
+                card->setWordWrap(true);
+                return card;
+            });
+            board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                             QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                             QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                             QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+            preview->addWidget(board);
+            cases.append(
+                {tr("PrimeTaskBoardCase5"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *board = new ETaskBoard(preview);
+board->setFixedHeight(310);
+board->setMaximumWidth(860);
+board->setCardFactory([](const QVariantMap &task, QWidget *parent)
+{
+    auto *card = new EText("#" + task.value("key").toString() + "  " + task.value("title").toString(), parent);
+    card->setWordWrap(true);
+    return card;
+});
+board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                 QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                 QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                 QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+preview->addWidget(board);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *board = new ETaskBoard(preview);
+            board->setFixedHeight(310);
+            board->setMaximumWidth(860);
             board->setReadOnly(true);
+            board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                             QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                             QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                             QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+            preview->addWidget(board);
             cases.append(
                 {tr("PrimeTaskBoardCase3"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *board = new "
-                     "ETaskBoard(preview);board->setMinimumHeight(380);board->setTasks({QVariantMap{{\"key\",\"a\"},{"
-                     "\"title\",chinese ? QStringLiteral(\"设计系统\") : QString(\"Design "
-                     "system\")},{\"status\",\"todo\"}},QVariantMap{{\"key\",\"b\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"实现组件\") : QString(\"Implement "
-                     "components\")},{\"status\",\"doing\"}},QVariantMap{{\"key\",\"c\"},{\"title\",chinese ? "
-                     "QStringLiteral(\"建立工程\") : QString(\"Create "
-                     "project\")},{\"status\",\"done\"}}});preview->addWidget(board);\nboard->setReadOnly(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *board = new ETaskBoard(preview);
+board->setFixedHeight(310);
+board->setMaximumWidth(860);
+board->setReadOnly(true);
+board->setTasks({QVariantMap{{"key", 1}, {"title", text("TaskDesignComponents")}, {"status", "todo"}},
+                 QVariantMap{{"key", 2}, {"title", text("TaskImplementInteractions")}, {"status", "doing"}},
+                 QVariantMap{{"key", 3}, {"title", text("TaskWriteTests")}, {"status", "todo"}},
+                 QVariantMap{{"key", 4}, {"title", text("TaskDocumentApi")}, {"status", "done"}}});
+preview->addWidget(board);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -9165,7 +9482,7 @@ preview->addWidget(countdown);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *timeline = new ETimeline(preview);
-            timeline->setFixedWidth(600);
+            timeline->setMaximumWidth(600);
             timeline->setMode("alternate");
             timeline->setModel({QVariantMap{{"content", tr("RequirementsConfirmed")}, {"timestamp", "2026-10-01"}, {"placement", "top"}, {"styleType", int(EStyle::Success)}},
                                 QVariantMap{{"content", tr("DevelopmentComplete")}, {"timestamp", "2026-10-05"}, {"icon", int(EIcons::IconType::CHECK)}, {"size", "large"}},
@@ -9180,7 +9497,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(600);
+timeline->setMaximumWidth(600);
 timeline->setMode("alternate");
 timeline->setModel({QVariantMap{{"content", QStringLiteral("需求确认")}, {"timestamp", "2026-10-01"}, {"placement", "top"}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"content", QStringLiteral("开发完成")}, {"timestamp", "2026-10-05"}, {"icon", int(EIcons::IconType::CHECK)}, {"size", "large"}},
@@ -9195,7 +9512,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(600);
+timeline->setMaximumWidth(600);
 timeline->setMode("alternate");
 timeline->setModel({QVariantMap{{"content", QStringLiteral("Requirements confirmed")}, {"timestamp", "2026-10-01"}, {"placement", "top"}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"content", QStringLiteral("Development complete")}, {"timestamp", "2026-10-05"}, {"icon", int(EIcons::IconType::CHECK)}, {"size", "large"}},
@@ -9208,7 +9525,6 @@ preview->addWidget(timeline);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *timeline = new ETimeline(preview);
-            timeline->setFixedWidth(600);
             timeline->setModel({QVariantMap{{"content", tr("GalleryTimelinePublished")}, {"timestamp", "2026-10-10 12:00"}, {"styleType", int(EStyle::Success)}},
                                 QVariantMap{{"content", tr("GalleryTimelineReviewed")}, {"timestamp", "2026-10-10 10:30"}},
                                 QVariantMap{{"content", tr("GalleryTimelineCreated")}, {"timestamp", "2026-10-09 09:00"}, {"hollow", true}}});
@@ -9222,7 +9538,6 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(600);
 timeline->setModel({QVariantMap{{"content", QStringLiteral("发布成功")}, {"timestamp", "2026-10-10 12:00"}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"content", QStringLiteral("完成代码检查")}, {"timestamp", "2026-10-10 10:30"}},
                     QVariantMap{{"content", QStringLiteral("创建项目")}, {"timestamp", "2026-10-09 09:00"}, {"hollow", true}}});
@@ -9236,7 +9551,6 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(600);
 timeline->setModel({QVariantMap{{"content", QStringLiteral("Published successfully")}, {"timestamp", "2026-10-10 12:00"}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"content", QStringLiteral("Code review completed")}, {"timestamp", "2026-10-10 10:30"}},
                     QVariantMap{{"content", QStringLiteral("Project created")}, {"timestamp", "2026-10-09 09:00"}, {"hollow", true}}});
@@ -9248,7 +9562,7 @@ preview->addWidget(timeline);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *timeline = new ETimeline(preview);
-            timeline->setFixedWidth(480);
+            timeline->setMaximumWidth(480);
             timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", tr("CreateProject")}, {"styleType", int(EStyle::Primary)}},
                                 QVariantMap{{"timestamp", "10:30"}, {"content", tr("DesignCompleted")}, {"styleType", int(EStyle::Success)}},
                                 QVariantMap{{"timestamp", "12:00"}, {"content", tr("AwaitingReview")}, {"styleType", int(EStyle::Warning)}}});
@@ -9263,7 +9577,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", QStringLiteral("创建项目")}, {"styleType", int(EStyle::Primary)}},
                     QVariantMap{{"timestamp", "10:30"}, {"content", QStringLiteral("完成设计")}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"timestamp", "12:00"}, {"content", QStringLiteral("等待审核")}, {"styleType", int(EStyle::Warning)}}});
@@ -9278,7 +9592,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", QStringLiteral("Create project")}, {"styleType", int(EStyle::Primary)}},
                     QVariantMap{{"timestamp", "10:30"}, {"content", QStringLiteral("Design completed")}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"timestamp", "12:00"}, {"content", QStringLiteral("Awaiting review")}, {"styleType", int(EStyle::Warning)}}});
@@ -9291,7 +9605,7 @@ preview->addWidget(timeline);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *timeline = new ETimeline(preview);
-            timeline->setFixedWidth(480);
+            timeline->setMaximumWidth(480);
             timeline->setReverse(true);
             timeline->setModel({QVariantMap{{"content", tr("PendingReview")}, {"timestamp", "12:00"}, {"hollow", true}, {"size", "large"}, {"styleType", int(EStyle::Warning)}},
                                 QVariantMap{{"content", tr("Saved2")}, {"timestamp", "11:00"}, {"icon", int(EIcons::IconType::CHECK)}, {"styleType", int(EStyle::Success)}}});
@@ -9305,7 +9619,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setReverse(true);
 timeline->setModel({QVariantMap{{"content", QStringLiteral("待审核")}, {"timestamp", "12:00"}, {"hollow", true}, {"size", "large"}, {"styleType", int(EStyle::Warning)}},
                     QVariantMap{{"content", QStringLiteral("已保存")}, {"timestamp", "11:00"}, {"icon", int(EIcons::IconType::CHECK)}, {"styleType", int(EStyle::Success)}}});
@@ -9319,7 +9633,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setReverse(true);
 timeline->setModel({QVariantMap{{"content", QStringLiteral("Pending review")}, {"timestamp", "12:00"}, {"hollow", true}, {"size", "large"}, {"styleType", int(EStyle::Warning)}},
                     QVariantMap{{"content", QStringLiteral("Saved")}, {"timestamp", "11:00"}, {"icon", int(EIcons::IconType::CHECK)}, {"styleType", int(EStyle::Success)}}});
@@ -9331,7 +9645,7 @@ preview->addWidget(timeline);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *timeline = new ETimeline(preview);
-            timeline->setFixedWidth(480);
+            timeline->setMaximumWidth(480);
             timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", tr("CreateProject")}, {"styleType", int(EStyle::Primary)}},
                                 QVariantMap{{"timestamp", "10:30"}, {"content", tr("DesignCompleted")}, {"styleType", int(EStyle::Success)}},
                                 QVariantMap{{"timestamp", "12:00"}, {"content", tr("AwaitingReview")}, {"styleType", int(EStyle::Warning)}}});
@@ -9352,7 +9666,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", QStringLiteral("创建项目")}, {"styleType", int(EStyle::Primary)}},
                     QVariantMap{{"timestamp", "10:30"}, {"content", QStringLiteral("完成设计")}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"timestamp", "12:00"}, {"content", QStringLiteral("等待审核")}, {"styleType", int(EStyle::Warning)}}});
@@ -9373,7 +9687,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *timeline = new ETimeline(preview);
-timeline->setFixedWidth(480);
+timeline->setMaximumWidth(480);
 timeline->setModel({QVariantMap{{"timestamp", "09:00"}, {"content", QStringLiteral("Create project")}, {"styleType", int(EStyle::Primary)}},
                     QVariantMap{{"timestamp", "10:30"}, {"content", QStringLiteral("Design completed")}, {"styleType", int(EStyle::Success)}},
                     QVariantMap{{"timestamp", "12:00"}, {"content", QStringLiteral("Awaiting review")}, {"styleType", int(EStyle::Warning)}}});
@@ -9397,7 +9711,7 @@ preview->addWidget(timeline);)CPP"), preview});
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *collapse = new ECollapse(preview);
-            collapse->setFixedWidth(600);
+            collapse->setMaximumWidth(600);
             collapse->setExpandIconPosition("left");
             collapse->setModel({QVariantMap{{"name", "overview"}, {"title", tr("ProjectOverview")}, {"content", tr("MultiplePanelsAccordionAndAsyncBeforeCollapseValidation")}},
                                  QVariantMap{{"name", "locked"}, {"title", tr("ChangeBlockedByValidation")}, {"content", tr("ThisPanelRemainsClosed")}},
@@ -9414,7 +9728,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *collapse = new ECollapse(preview);
-collapse->setFixedWidth(600);
+collapse->setMaximumWidth(600);
 collapse->setExpandIconPosition("left");
 collapse->setModel({QVariantMap{{"name", "overview"}, {"title", QStringLiteral("项目概况")}, {"content", QStringLiteral("支持多面板、手风琴和异步 beforeCollapse 校验。")}},
                      QVariantMap{{"name", "locked"}, {"title", QStringLiteral("校验拒绝切换")}, {"content", QStringLiteral("此项不会打开。")}},
@@ -9431,7 +9745,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *collapse = new ECollapse(preview);
-collapse->setFixedWidth(600);
+collapse->setMaximumWidth(600);
 collapse->setExpandIconPosition("left");
 collapse->setModel({QVariantMap{{"name", "overview"}, {"title", QStringLiteral("Project overview")}, {"content", QStringLiteral("Multiple panels, accordion and async beforeCollapse validation.")}},
                      QVariantMap{{"name", "locked"}, {"title", QStringLiteral("Change blocked by validation")}, {"content", QStringLiteral("This panel remains closed.")}},
@@ -9849,6 +10163,75 @@ for (const auto size : {ESize::Small, ESize::Medium, ESize::Large})
         }
         return cases;
     }
+    const auto addImagePreviews = [parent, chinese, &tr](QList<ExampleCase> &cases)
+    {
+        {
+            auto *preview = new EContainer(parent);
+            auto *image   = new EImage(preview);
+            image->setFixedSize(260, 160);
+            image->setSource(":/example/images/gallery/lake.jpg");
+            image->setPreview(true);
+            image->setShowThumbnails(true);
+            image->setPreviewSrcList({":/example/images/gallery/lake.jpg",
+                                      ":/example/images/gallery/neon-red.jpg",
+                                      ":/example/images/gallery/neon-purple.jpg",
+                                      ":/example/images/gallery/tree.jpg",
+                                      ":/example/images/gallery/ocean.jpg"});
+            preview->addWidget(image);
+            cases.append({tr("PrimeImageCase1"),
+                          QString::fromUtf8(R"euiExample(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *image = new EImage(preview);
+image->setFixedSize(260, 160);
+image->setSource(":/example/images/gallery/lake.jpg");
+image->setPreview(true);
+image->setShowThumbnails(true);
+image->setPreviewSrcList({":/example/images/gallery/lake.jpg", ":/example/images/gallery/neon-red.jpg", ":/example/images/gallery/neon-purple.jpg", ":/example/images/gallery/tree.jpg", ":/example/images/gallery/ocean.jpg"});
+preview->addWidget(image);
+)euiExample")
+                              .replace("const bool chinese = true",
+                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            auto *image   = new EImage(preview);
+            image->setFixedSize(260, 160);
+            image->setSource(":/example/images/gallery/lake.jpg");
+            image->setPreview(true);
+            image->setShowThumbnails(true);
+            image->setAllowDownload(false);
+            image->setPreviewSrcList({":/example/images/gallery/lake.jpg",
+                                      ":/example/images/gallery/neon-red.jpg",
+                                      ":/example/images/gallery/neon-purple.jpg",
+                                      ":/example/images/gallery/tree.jpg",
+                                      ":/example/images/gallery/ocean.jpg"});
+            preview->addWidget(image);
+            cases.append({tr("PrimeImageCase2"),
+                          QString::fromUtf8(R"euiExample(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+auto *image = new EImage(preview);
+image->setFixedSize(260, 160);
+image->setSource(":/example/images/gallery/lake.jpg");
+image->setPreview(true);
+image->setShowThumbnails(true);
+image->setAllowDownload(false);
+image->setPreviewSrcList({":/example/images/gallery/lake.jpg", ":/example/images/gallery/neon-red.jpg", ":/example/images/gallery/neon-purple.jpg", ":/example/images/gallery/tree.jpg", ":/example/images/gallery/ocean.jpg"});
+preview->addWidget(image);
+)euiExample")
+                              .replace("const bool chinese = true",
+                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                          preview});
+        }
+    };
     if (name == "EImage")
     {
         QList<ExampleCase> cases;
@@ -10028,72 +10411,7 @@ preview->addWidget(image);
                                        chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});
         }
-        {
-            auto *preview = new EContainer(parent);
-            auto *image   = new EImage(preview);
-            image->setFixedSize(260, 160);
-            image->setSource(":/example/images/gallery/lake.jpg");
-            image->setPreview(true);
-            image->setShowThumbnails(true);
-            image->setPreviewSrcList({":/example/images/gallery/lake.jpg",
-                                      ":/example/images/gallery/neon-red.jpg",
-                                      ":/example/images/gallery/neon-purple.jpg",
-                                      ":/example/images/gallery/tree.jpg",
-                                      ":/example/images/gallery/ocean.jpg"});
-            preview->addWidget(image);
-            cases.append({tr("PrimeImageCase1"),
-                          QString::fromUtf8(R"euiExample(#include <EUI.h>
-
-using namespace EUI;
-const bool chinese = true;
-
-auto *preview = new EContainer(parent);
-auto *image = new EImage(preview);
-image->setFixedSize(260, 160);
-image->setSource(":/example/images/gallery/lake.jpg");
-image->setPreview(true);
-image->setShowThumbnails(true);
-image->setPreviewSrcList({":/example/images/gallery/lake.jpg", ":/example/images/gallery/neon-red.jpg", ":/example/images/gallery/neon-purple.jpg", ":/example/images/gallery/tree.jpg", ":/example/images/gallery/ocean.jpg"});
-preview->addWidget(image);
-)euiExample")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *image   = new EImage(preview);
-            image->setFixedSize(260, 160);
-            image->setSource(":/example/images/gallery/lake.jpg");
-            image->setPreview(true);
-            image->setShowThumbnails(true);
-            image->setAllowDownload(false);
-            image->setPreviewSrcList({":/example/images/gallery/lake.jpg",
-                                      ":/example/images/gallery/neon-red.jpg",
-                                      ":/example/images/gallery/neon-purple.jpg",
-                                      ":/example/images/gallery/tree.jpg",
-                                      ":/example/images/gallery/ocean.jpg"});
-            preview->addWidget(image);
-            cases.append({tr("PrimeImageCase2"),
-                          QString::fromUtf8(R"euiExample(#include <EUI.h>
-
-using namespace EUI;
-const bool chinese = true;
-
-auto *preview = new EContainer(parent);
-auto *image = new EImage(preview);
-image->setFixedSize(260, 160);
-image->setSource(":/example/images/gallery/lake.jpg");
-image->setPreview(true);
-image->setShowThumbnails(true);
-image->setAllowDownload(false);
-image->setPreviewSrcList({":/example/images/gallery/lake.jpg", ":/example/images/gallery/neon-red.jpg", ":/example/images/gallery/neon-purple.jpg", ":/example/images/gallery/tree.jpg", ":/example/images/gallery/ocean.jpg"});
-preview->addWidget(image);
-)euiExample")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
+        addImagePreviews(cases);
         return cases;
     }
     if (name == "EImageViewer")
@@ -10101,231 +10419,207 @@ preview->addWidget(image);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *viewer = new EImageViewer(preview);
             viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
                                            ":/example/images/gallery/neon-red.jpg",
                                            ":/example/images/gallery/neon-purple.jpg",
                                            ":/example/images/gallery/tree.jpg",
                                            ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
+            auto *button = new EButton(text("OpenPreview"), preview);
             preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
+            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
             cases.append(
                 {tr("StandaloneImageViewer"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *viewer = new EImageViewer(preview);
+viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
+                               ":/example/images/gallery/neon-red.jpg",
+                               ":/example/images/gallery/neon-purple.jpg",
+                               ":/example/images/gallery/tree.jpg",
+                               ":/example/images/gallery/ocean.jpg"});
+auto *button = new EButton(text("OpenPreview"), preview);
+preview->addWidget(button);
+QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *viewer = new EImageViewer(preview);
-            viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
-                                           ":/example/images/gallery/neon-red.jpg",
-                                           ":/example/images/gallery/neon-purple.jpg",
-                                           ":/example/images/gallery/tree.jpg",
-                                           ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
-            viewer->setShowThumbnails(true);
-            cases.append(
-                {tr("PrimeImageViewerCase1"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setShowThumbnails(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *viewer = new EImageViewer(preview);
-            viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
-                                           ":/example/images/gallery/neon-red.jpg",
-                                           ":/example/images/gallery/neon-purple.jpg",
-                                           ":/example/images/gallery/tree.jpg",
-                                           ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
-            viewer->setToolbarWidget(new EText(chinese ? QStringLiteral("自定义工具栏 · ESC 关闭")
-                                                       : QString("Custom toolbar · ESC to close"),
-                                               viewer));
-            viewer->setAllowDownload(false);
-            cases.append(
-                {tr("PrimeImageViewerCase2"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setToolbarWidget(new EText(chinese ? "
-                     "QStringLiteral(\"自定义工具栏 · ESC 关闭\") : QString(\"Custom toolbar · ESC to "
-                     "close\"),viewer));viewer->setAllowDownload(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *viewer = new EImageViewer(preview);
-            viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
-                                           ":/example/images/gallery/neon-red.jpg",
-                                           ":/example/images/gallery/neon-purple.jpg",
-                                           ":/example/images/gallery/tree.jpg",
-                                           ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
             viewer->setUrlList({":/example/images/gallery/lake.jpg"});
+            auto *button = new EButton(text("ViewImages"), preview);
+            preview->addWidget(button);
+            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
             cases.append(
                 {tr("SingleImageViewer"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setUrlList({\":/example/images/gallery/lake.jpg\"});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *viewer = new EImageViewer(preview);
+viewer->setUrlList({":/example/images/gallery/lake.jpg"});
+auto *button = new EButton(text("ViewImages"), preview);
+preview->addWidget(button);
+QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *viewer = new EImageViewer(preview);
             viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
                                            ":/example/images/gallery/neon-red.jpg",
                                            ":/example/images/gallery/neon-purple.jpg",
                                            ":/example/images/gallery/tree.jpg",
                                            ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
             viewer->setInitialIndex(1);
             viewer->setInfinite(false);
+            auto *button = new EButton(text("StartFromTheSecondImage"), preview);
+            preview->addWidget(button);
+            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
             cases.append(
                 {tr("GalleryStartIndex"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setInitialIndex(1);viewer->setInfinite(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *viewer = new EImageViewer(preview);
+viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
+                               ":/example/images/gallery/neon-red.jpg",
+                               ":/example/images/gallery/neon-purple.jpg",
+                               ":/example/images/gallery/tree.jpg",
+                               ":/example/images/gallery/ocean.jpg"});
+viewer->setInitialIndex(1);
+viewer->setInfinite(false);
+auto *button = new EButton(text("StartFromTheSecondImage"), preview);
+preview->addWidget(button);
+QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *viewer = new EImageViewer(preview);
-            viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
-                                           ":/example/images/gallery/neon-red.jpg",
-                                           ":/example/images/gallery/neon-purple.jpg",
-                                           ":/example/images/gallery/tree.jpg",
-                                           ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
+            viewer->setUrlList({":/example/images/gallery/lake.jpg"});
             viewer->setMinScale(.5);
             viewer->setMaxScale(2);
             viewer->setShowProgress(false);
-            viewer->setHideOnClickModal(false);
+            viewer->setHideOnClickModal(true);
+            auto *button = new EButton(text("ViewPreview"), preview);
+            preview->addWidget(button);
+            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
             cases.append(
                 {tr("ViewerOptions"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setMinScale(.5);viewer->setMaxScale(2);viewer->"
-                     "setShowProgress(false);viewer->setHideOnClickModal(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *viewer = new EImageViewer(preview);
+viewer->setUrlList({":/example/images/gallery/lake.jpg"});
+viewer->setMinScale(.5);
+viewer->setMaxScale(2);
+viewer->setShowProgress(false);
+viewer->setHideOnClickModal(true);
+auto *button = new EButton(text("ViewPreview"), preview);
+preview->addWidget(button);
+QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *viewer = new EImageViewer(preview);
-            viewer->setUrlList(QStringList{":/example/images/gallery/lake.jpg",
-                                           ":/example/images/gallery/neon-red.jpg",
-                                           ":/example/images/gallery/neon-purple.jpg",
-                                           ":/example/images/gallery/tree.jpg",
-                                           ":/example/images/gallery/ocean.jpg"});
-            auto *button =
-                new EButton(chinese ? QStringLiteral("打开图片预览") : QString("Open image viewer"), preview);
-            preview->addWidget(button);
-            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(); });
+            viewer->setUrlList({":/example/images/gallery/lake.jpg"});
             viewer->setZoomRate(1.5);
             viewer->setCloseOnPressEscape(true);
+            auto *button = new EButton(text("ViewImages"), preview);
+            preview->addWidget(button);
+            QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
             cases.append(
                 {tr("ViewerZoomSteps"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *viewer=new "
-                     "EImageViewer(preview);viewer->setUrlList(QStringList{\":/example/images/gallery/lake.jpg\",\":/"
-                     "example/images/gallery/neon-red.jpg\",\":/example/images/gallery/neon-purple.jpg\",\":/example/"
-                     "images/gallery/tree.jpg\",\":/example/images/gallery/ocean.jpg\"});auto *button=new "
-                     "EButton(chinese ? QStringLiteral(\"打开图片预览\") : QString(\"Open image "
-                     "viewer\"),preview);preview->addWidget(button);QObject::connect(button,&EButton::clicked,viewer,["
-                     "viewer]{viewer->openPreview();});\nviewer->setZoomRate(1.5);viewer->setCloseOnPressEscape(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *viewer = new EImageViewer(preview);
+viewer->setUrlList({":/example/images/gallery/lake.jpg"});
+viewer->setZoomRate(1.5);
+viewer->setCloseOnPressEscape(true);
+auto *button = new EButton(text("ViewImages"), preview);
+preview->addWidget(button);
+QObject::connect(button, &EButton::clicked, viewer, [viewer] { viewer->openPreview(viewer->initialIndex()); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
+        addImagePreviews(cases);
         return cases;
     }
     if (name == "ECompare")
@@ -10335,7 +10629,8 @@ preview->addWidget(image);
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *compare = new ECompare(preview);
-            compare->setFixedSize(540, 260);
+            compare->setFixedHeight(220);
+            compare->setMaximumWidth(540);
             compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
             compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
             preview->addWidget(compare);
@@ -10346,7 +10641,7 @@ preview->addWidget(image);
                      "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
                      "true;\n\nauto *preview = new "
                      "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *compare=new "
-                     "ECompare(preview);compare->setFixedSize(540,260);compare->setBeforeSource(\":/example/images/"
+                     "ECompare(preview);compare->setFixedHeight(220);compare->setMaximumWidth(540);compare->setBeforeSource(\":/example/images/"
                      "gallery/neon-red.jpg\");compare->setAfterSource(\":/example/images/gallery/"
                      "neon-purple.jpg\");preview->addWidget(compare);\n")
                      .replace("const bool chinese = true",
@@ -10354,14 +10649,17 @@ preview->addWidget(image);
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *compare = new ECompare(preview);
-            compare->setFixedSize(540, 260);
-            compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
-            compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
-            preview->addWidget(compare);
-            compare->setHover(true);
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *compare = new ECompare(content);
+                compare->setFixedHeight(220);
+                compare->setMaximumWidth(540);
+                compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
+                compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
+                content->addWidget(compare);
+                compare->setHover(true);
+            });
             cases.append(
                 {tr("PrimeCompareCase2"),
                  QString::fromUtf8(
@@ -10369,7 +10667,7 @@ preview->addWidget(image);
                      "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
                      "true;\n\nauto *preview = new "
                      "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *compare=new "
-                     "ECompare(preview);compare->setFixedSize(540,260);compare->setBeforeSource(\":/example/images/"
+                     "ECompare(preview);compare->setFixedHeight(220);compare->setMaximumWidth(540);compare->setBeforeSource(\":/example/images/"
                      "gallery/neon-red.jpg\");compare->setAfterSource(\":/example/images/gallery/"
                      "neon-purple.jpg\");preview->addWidget(compare);\ncompare->setHover(true);")
                      .replace("const bool chinese = true",
@@ -10377,14 +10675,17 @@ preview->addWidget(image);
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *compare = new ECompare(preview);
-            compare->setFixedSize(540, 260);
-            compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
-            compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
-            preview->addWidget(compare);
-            compare->setVertical(true);
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *compare = new ECompare(content);
+                compare->setFixedHeight(220);
+                compare->setMaximumWidth(540);
+                compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
+                compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
+                content->addWidget(compare);
+                compare->setVertical(true);
+            });
             cases.append(
                 {tr("PrimeCompareCase3"),
                  QString::fromUtf8(
@@ -10392,7 +10693,7 @@ preview->addWidget(image);
                      "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
                      "true;\n\nauto *preview = new "
                      "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *compare=new "
-                     "ECompare(preview);compare->setFixedSize(540,260);compare->setBeforeSource(\":/example/images/"
+                     "ECompare(preview);compare->setFixedHeight(220);compare->setMaximumWidth(540);compare->setBeforeSource(\":/example/images/"
                      "gallery/neon-red.jpg\");compare->setAfterSource(\":/example/images/gallery/"
                      "neon-purple.jpg\");preview->addWidget(compare);\ncompare->setVertical(true);")
                      .replace("const bool chinese = true",
@@ -10400,17 +10701,20 @@ preview->addWidget(image);
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *compare = new ECompare(preview);
-            compare->setFixedSize(540, 260);
-            compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
-            compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
-            preview->addWidget(compare);
-            auto *handle = new EText(QString::fromUtf8("◆"), compare);
-            handle->setAlignment(Qt::AlignCenter);
-            handle->setColor(QColor("#409eff"));
-            compare->setHandleWidget(handle);
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *compare = new ECompare(content);
+                compare->setFixedHeight(220);
+                compare->setMaximumWidth(540);
+                compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
+                compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
+                content->addWidget(compare);
+                auto *handle = new EText(QString::fromUtf8("◆"), compare);
+                handle->setAlignment(Qt::AlignCenter);
+                handle->setColor(QColor("#409eff"));
+                compare->setHandleWidget(handle);
+            });
             cases.append(
                 {tr("PrimeCompareCase4"),
                  QString::fromUtf8(
@@ -10418,7 +10722,7 @@ preview->addWidget(image);
                      "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
                      "true;\n\nauto *preview = new "
                      "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *compare=new "
-                     "ECompare(preview);compare->setFixedSize(540,260);compare->setBeforeSource(\":/example/images/"
+                     "ECompare(preview);compare->setFixedHeight(220);compare->setMaximumWidth(540);compare->setBeforeSource(\":/example/images/"
                      "gallery/neon-red.jpg\");compare->setAfterSource(\":/example/images/gallery/"
                      "neon-purple.jpg\");preview->addWidget(compare);\nauto *handle=new "
                      "EText(QString::fromUtf8(\"◆\"),compare);handle->setAlignment(Qt::AlignCenter);handle->setColor("
@@ -10428,41 +10732,34 @@ preview->addWidget(image);
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *compare = new ECompare(preview);
-            compare->setFixedSize(540, 260);
-            compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
-            compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
-            preview->addWidget(compare);
-            compare->setValue(0);
-            auto *value = new EText("0%", preview);
-            preview->addWidget(value);
-            QObject::connect(compare,
-                             &ECompare::moved,
-                             value,
-                             [value](double progress) { value->setText(QString::number(progress, 'f', 0) + "%"); });
-            preview->addWidget(
-                new EText(chinese ? QStringLiteral("聚焦后使用方向键、Home 和 End 调整分界位置。")
-                                  : QString("Focus the comparison, then use arrows, Home and End to move the divider."),
-                          preview));
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                auto *compare = new ECompare(content);
+                compare->setFixedHeight(220);
+                compare->setMaximumWidth(540);
+                compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
+                compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
+                compare->setAccessibleDescription("Arrow keys, Home, End");
+                compare->setValue(0);
+                content->addWidget(compare);
+            });
             cases.append(
                 {tr("PrimeCompareCase5"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *compare=new "
-                     "ECompare(preview);compare->setFixedSize(540,260);compare->setBeforeSource(\":/example/images/"
-                     "gallery/neon-red.jpg\");compare->setAfterSource(\":/example/images/gallery/"
-                     "neon-purple.jpg\");preview->addWidget(compare);\ncompare->setValue(0);auto *value=new "
-                     "EText(\"0%\",preview);preview->addWidget(value);QObject::connect(compare,&ECompare::moved,value,["
-                     "value](double "
-                     "progress){value->setText(QString::number(progress,'f',0)+\"%\");});preview->addWidget(new "
-                     "EText(chinese ? QStringLiteral(\"聚焦后使用方向键、Home 和 End 调整分界位置。\") : "
-                     "QString(\"Focus the comparison, then use arrows, Home and End to move the divider.\"),preview));")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+auto *compare = new ECompare(preview);
+compare->setFixedHeight(220);
+compare->setMaximumWidth(540);
+compare->setBeforeSource(":/example/images/gallery/neon-red.jpg");
+compare->setAfterSource(":/example/images/gallery/neon-purple.jpg");
+compare->setAccessibleDescription("Arrow keys, Home, End");
+compare->setValue(0);
+preview->addWidget(compare);
+)CPP"),
                  preview});
         }
         return cases;
@@ -10470,233 +10767,408 @@ preview->addWidget(image);
     if (name == "ECarousel")
     {
         QList<ExampleCase> cases;
+        class SlideCaption : public EText
+        {
+        public:
+            using EText::EText;
+
+        protected:
+            void paintEvent(QPaintEvent *event) override
+            {
+                QPainter painter(this);
+                painter.setPen(QColor(0, 0, 0, 128));
+                for (const auto &offset : {QPoint(-1, 0), QPoint(1, 0), QPoint(0, -1), QPoint(0, 1)})
+                    EControlStyle::drawText(
+                        painter, contentsRect().translated(offset), Qt::AlignLeft | Qt::AlignTop, text());
+                painter.end();
+                EText::paintEvent(event);
+            }
+        };
+        const auto slideFactoryCode = QString::fromUtf8(R"CPP(class SlideCaption : public EText
+{
+public:
+    using EText::EText;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QPainter painter(this);
+        painter.setPen(QColor(0, 0, 0, 128));
+        for (const auto &offset : {QPoint(-1, 0), QPoint(1, 0), QPoint(0, -1), QPoint(0, 1)})
+            EControlStyle::drawText(
+                painter, contentsRect().translated(offset), Qt::AlignLeft | Qt::AlignTop, text());
+        painter.end();
+        EText::paintEvent(event);
+    }
+};
+carousel->setSlideFactory(
+    [](const QVariant &data, int, QWidget *owner)
+    {
+        const auto row = data.toMap();
+        auto *slide    = new QWidget(owner);
+        auto *layout   = new QVBoxLayout(slide);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto *clip = new EClip(slide);
+        clip->setRadius(8);
+        clip->contentLayout()->setContentsMargins(0, 0, 0, 0);
+        auto *photo = new EImage(clip);
+        photo->setFillMode(EImage::PreserveAspectCrop);
+        photo->setSource(row.value("source").toString());
+        auto *caption = new SlideCaption(row.value("title").toString(), photo);
+        caption->setContentsMargins(1, 1, 1, 1);
+        auto font = caption->font();
+        font.setPixelSize(24);
+        caption->setFont(font);
+        caption->setColor(Qt::white);
+        auto *overlay = new QVBoxLayout(photo);
+        overlay->setContentsMargins(11, 11, 11, 11);
+        overlay->addWidget(caption, 0, Qt::AlignBottom | Qt::AlignLeft);
+        clip->addWidget(photo);
+        layout->addWidget(clip);
+        return slide;
+    });
+)CPP");
+        const auto makeSlide = [](const QVariant &data, int, QWidget *owner)
+        {
+            const auto row = data.toMap();
+            auto *slide    = new QWidget(owner);
+            auto *layout   = new QVBoxLayout(slide);
+            layout->setContentsMargins(0, 0, 0, 0);
+            auto *clip = new EClip(slide);
+            clip->setRadius(8);
+            clip->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            auto *photo = new EImage(clip);
+            photo->setFillMode(EImage::PreserveAspectCrop);
+            photo->setSource(row.value("source").toString());
+            auto *caption = new SlideCaption(row.value("title").toString(), photo);
+            caption->setContentsMargins(1, 1, 1, 1);
+            auto font = caption->font();
+            font.setPixelSize(24);
+            caption->setFont(font);
+            caption->setColor(Qt::white);
+            auto *overlay = new QVBoxLayout(photo);
+            overlay->setContentsMargins(11, 11, 11, 11);
+            overlay->addWidget(caption, 0, Qt::AlignBottom | Qt::AlignLeft);
+            clip->addWidget(photo);
+            layout->addWidget(clip);
+            return slide;
+        };
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(12);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
             auto *carousel = new ECarousel(preview);
-            carousel->setFixedSize(600, 260);
-            carousel->setModel({QVariantMap{{"name", "design"},
-                                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
-                                            {"source", ":/example/images/gallery/lake.jpg"}},
-                                QVariantMap{{"name", "build"},
-                                            {"label", chinese ? QStringLiteral("开发") : QString("Build")},
-                                            {"source", ":/example/images/gallery/neon-red.jpg"}},
-                                QVariantMap{{"name", "ship"},
-                                            {"label", chinese ? QStringLiteral("交付") : QString("Ship")},
-                                            {"source", ":/example/images/gallery/neon-purple.jpg"}}});
-            preview->addWidget(carousel);
+            carousel->setFixedHeight(220);
+            carousel->setMaximumWidth(600);
+            carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             carousel->setType("card");
             carousel->setArrow("hover");
             carousel->setTrigger("hover");
             carousel->setPauseOnHover(true);
-            auto *locate = new EButton(chinese ? QStringLiteral("查看开发页") : QString("Open Build slide"), preview);
-            preview->addWidget(locate);
-            QObject::connect(locate, &EButton::clicked, carousel, [carousel] { carousel->setActiveItem("build"); });
+            carousel->setSlideFactory(makeSlide);
+            const auto slide = [preview](const QString &name, const QString &key, const QString &image)
+            {
+                return QVariantMap{{"name", name},
+                                   {"title", EConfigProvider::textFor(preview, key)},
+                                   {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+            };
+            carousel->setModel({slide("design", "DesignSystem", "lake"),
+                                slide("build", "ComponentEngineering", "neon-red"),
+                                slide("ship", "ProductDelivery", "neon-purple")});
+            preview->addWidget(carousel);
+            auto *jump = new EButton(EConfigProvider::textFor(preview, "OpenComponentEngineering"), preview);
+            jump->setObjectName("galleryNextSlide");
+            preview->contentLayout()->addWidget(jump, 0, Qt::AlignLeft);
+            QObject::connect(jump, &EButton::clicked, carousel, [carousel] { carousel->setActiveItem("build"); });
             cases.append(
                 {tr("CardCarouselHoverPauseAndNamedSlides"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *carousel=new "
-                     "ECarousel(preview);carousel->setFixedSize(600,260);carousel->setModel({QVariantMap{{\"name\","
-                     "\"design\"},{\"label\",chinese ? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"source\",\":/example/images/gallery/"
-                     "lake.jpg\"}},QVariantMap{{\"name\",\"build\"},{\"label\",chinese ? QStringLiteral(\"开发\") : "
-                     "QString(\"Build\")},{\"source\",\":/example/images/gallery/"
-                     "neon-red.jpg\"}},QVariantMap{{\"name\",\"ship\"},{\"label\",chinese ? QStringLiteral(\"交付\") : "
-                     "QString(\"Ship\")},{\"source\",\":/example/images/gallery/"
-                     "neon-purple.jpg\"}}});preview->addWidget(carousel);\ncarousel->setType(\"card\");carousel->"
-                     "setArrow(\"hover\");carousel->setTrigger(\"hover\");carousel->setPauseOnHover(true);auto "
-                     "*locate=new EButton(chinese ? QStringLiteral(\"查看开发页\") : QString(\"Open Build "
-                     "slide\"),preview);preview->addWidget(locate);QObject::connect(locate,&EButton::clicked,carousel,["
-                     "carousel]{carousel->setActiveItem(\"build\");});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QPainter>
+#include <QVBoxLayout>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(12);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+auto *carousel = new ECarousel(preview);
+carousel->setFixedHeight(220);
+carousel->setMaximumWidth(600);
+carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+carousel->setType("card");
+carousel->setArrow("hover");
+carousel->setTrigger("hover");
+carousel->setPauseOnHover(true);
+)CPP") + slideFactoryCode + QString::fromUtf8(R"CPP(const auto slide = [preview](const QString &name, const QString &key, const QString &image)
+{
+    return QVariantMap{{"name", name},
+                       {"title", EConfigProvider::textFor(preview, key)},
+                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+};
+carousel->setModel({slide("design", "DesignSystem", "lake"),
+                    slide("build", "ComponentEngineering", "neon-red"),
+                    slide("ship", "ProductDelivery", "neon-purple")});
+preview->addWidget(carousel);
+auto *jump = new EButton(EConfigProvider::textFor(preview, "OpenComponentEngineering"), preview);
+jump->setObjectName("galleryNextSlide");
+preview->contentLayout()->addWidget(jump, 0, Qt::AlignLeft);
+QObject::connect(jump, &EButton::clicked, carousel, [carousel] { carousel->setActiveItem("build"); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *carousel = new ECarousel(preview);
-            carousel->setFixedSize(600, 260);
-            carousel->setModel({QVariantMap{{"name", "design"},
-                                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
-                                            {"source", ":/example/images/gallery/lake.jpg"}},
-                                QVariantMap{{"name", "build"},
-                                            {"label", chinese ? QStringLiteral("开发") : QString("Build")},
-                                            {"source", ":/example/images/gallery/neon-red.jpg"}},
-                                QVariantMap{{"name", "ship"},
-                                            {"label", chinese ? QStringLiteral("交付") : QString("Ship")},
-                                            {"source", ":/example/images/gallery/neon-purple.jpg"}}});
-            preview->addWidget(carousel);
+            auto *preview = deferredPreview(parent, 220, [](EContainer *content)
+            {
+                content->setSpacing(16);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *carousel = new ECarousel(content);
+                carousel->setFixedHeight(220);
+                carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                carousel->setModel({":/example/images/gallery/lake.jpg",
+                                    ":/example/images/gallery/neon-red.jpg",
+                                    ":/example/images/gallery/neon-purple.jpg"});
+                content->addWidget(carousel);
+            });
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *carousel=new "
-                     "ECarousel(preview);carousel->setFixedSize(600,260);carousel->setModel({QVariantMap{{\"name\","
-                     "\"design\"},{\"label\",chinese ? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"source\",\":/example/images/gallery/"
-                     "lake.jpg\"}},QVariantMap{{\"name\",\"build\"},{\"label\",chinese ? QStringLiteral(\"开发\") : "
-                     "QString(\"Build\")},{\"source\",\":/example/images/gallery/"
-                     "neon-red.jpg\"}},QVariantMap{{\"name\",\"ship\"},{\"label\",chinese ? QStringLiteral(\"交付\") : "
-                     "QString(\"Ship\")},{\"source\",\":/example/images/gallery/"
-                     "neon-purple.jpg\"}}});preview->addWidget(carousel);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setSpacing(16);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *carousel = new ECarousel(preview);
+carousel->setFixedHeight(220);
+carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+carousel->setModel({":/example/images/gallery/lake.jpg",
+                    ":/example/images/gallery/neon-red.jpg",
+                    ":/example/images/gallery/neon-purple.jpg"});
+preview->addWidget(carousel);
+)CPP"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *carousel = new ECarousel(preview);
-            carousel->setFixedSize(600, 260);
-            carousel->setModel({QVariantMap{{"name", "design"},
-                                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
-                                            {"source", ":/example/images/gallery/lake.jpg"}},
-                                QVariantMap{{"name", "build"},
-                                            {"label", chinese ? QStringLiteral("开发") : QString("Build")},
-                                            {"source", ":/example/images/gallery/neon-red.jpg"}},
-                                QVariantMap{{"name", "ship"},
-                                            {"label", chinese ? QStringLiteral("交付") : QString("Ship")},
-                                            {"source", ":/example/images/gallery/neon-purple.jpg"}}});
-            preview->addWidget(carousel);
-            carousel->setType("card");
-            carousel->setCardScale(.75);
-            carousel->setAutoplay(false);
-            carousel->setSlideFactory(
-                [](const QVariant &data, int index, QWidget *parent)
+            auto *preview = deferredPreview(parent, 220, [chinese, makeSlide](EContainer *content)
+            {
+                content->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+                content->setSpacing(16);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *carousel = new ECarousel(content);
+                carousel->setFixedHeight(220);
+                carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                carousel->setMaximumWidth(480);
+                carousel->setAutoplay(false);
+                carousel->setType("card");
+                carousel->setIndicatorPosition("outside");
+                carousel->setSlideFactory(makeSlide);
+                const auto slide = [content](const QString &name, const QString &key, const QString &image)
                 {
-                    auto *card = new ECard(parent);
-                    card->setTitle(QString("Project %1").arg(index + 1));
-                    auto *image = new EImage(card);
-                    image->setSource(data.toMap().value("source").toString());
-                    image->setFillMode(EImage::PreserveAspectCrop);
-                    card->addWidget(image, 1);
-                    return card;
-                });
+                    return QVariantMap{{"name", name},
+                                       {"title", EConfigProvider::textFor(content, key)},
+                                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+                };
+                carousel->setModel({slide("design", "Design", "lake"),
+                                    slide("build", "Engineering", "neon-red"),
+                                    slide("ship", "Publish", "neon-purple")});
+                content->addWidget(carousel);
+            });
             cases.append(
                 {tr("CardCarousel"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *carousel=new "
-                     "ECarousel(preview);carousel->setFixedSize(600,260);carousel->setModel({QVariantMap{{\"name\","
-                     "\"design\"},{\"label\",chinese ? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"source\",\":/example/images/gallery/"
-                     "lake.jpg\"}},QVariantMap{{\"name\",\"build\"},{\"label\",chinese ? QStringLiteral(\"开发\") : "
-                     "QString(\"Build\")},{\"source\",\":/example/images/gallery/"
-                     "neon-red.jpg\"}},QVariantMap{{\"name\",\"ship\"},{\"label\",chinese ? QStringLiteral(\"交付\") : "
-                     "QString(\"Ship\")},{\"source\",\":/example/images/gallery/"
-                     "neon-purple.jpg\"}}});preview->addWidget(carousel);\ncarousel->setType(\"card\");carousel->"
-                     "setCardScale(.75);carousel->setAutoplay(false);carousel->setSlideFactory([](const QVariant "
-                     "&data,int index,QWidget *parent){auto *card=new ECard(parent);card->setTitle(QString(\"Project "
-                     "%1\").arg(index+1));auto *image=new "
-                     "EImage(card);image->setSource(data.toMap().value(\"source\").toString());image->setFillMode("
-                     "EImage::PreserveAspectCrop);card->addWidget(image,1);return card;});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QPainter>
+#include <QVBoxLayout>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(16);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *carousel = new ECarousel(preview);
+carousel->setFixedHeight(220);
+carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+carousel->setMaximumWidth(480);
+carousel->setAutoplay(false);
+carousel->setType("card");
+carousel->setIndicatorPosition("outside");
+)CPP") + slideFactoryCode + QString::fromUtf8(R"CPP(const auto slide = [preview](const QString &name, const QString &key, const QString &image)
+{
+    return QVariantMap{{"name", name},
+                       {"title", EConfigProvider::textFor(preview, key)},
+                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+};
+carousel->setModel({slide("design", "Design", "lake"),
+                    slide("build", "Engineering", "neon-red"),
+                    slide("ship", "Publish", "neon-purple")});
+preview->addWidget(carousel);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *carousel = new ECarousel(preview);
-            carousel->setFixedSize(600, 260);
-            carousel->setModel({QVariantMap{{"name", "design"},
-                                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
-                                            {"source", ":/example/images/gallery/lake.jpg"}},
-                                QVariantMap{{"name", "build"},
-                                            {"label", chinese ? QStringLiteral("开发") : QString("Build")},
-                                            {"source", ":/example/images/gallery/neon-red.jpg"}},
-                                QVariantMap{{"name", "ship"},
-                                            {"label", chinese ? QStringLiteral("交付") : QString("Ship")},
-                                            {"source", ":/example/images/gallery/neon-purple.jpg"}}});
-            preview->addWidget(carousel);
-            carousel->setDirection("vertical");
-            carousel->setMotionBlur(true);
-            carousel->setIndicatorPosition("outside");
+            auto *preview = deferredPreview(parent, 220, [chinese, makeSlide](EContainer *content)
+            {
+                content->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+                content->setSpacing(16);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *carousel = new ECarousel(content);
+                carousel->setFixedHeight(220);
+                carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                carousel->setMaximumWidth(480);
+                carousel->setAutoplay(false);
+                carousel->setInitialIndex(1);
+                carousel->setDirection("vertical");
+                carousel->setLoop(false);
+                carousel->setSlideFactory(makeSlide);
+                const auto slide = [content](const QString &name, const QString &key, const QString &image)
+                {
+                    return QVariantMap{{"name", name},
+                                       {"title", EConfigProvider::textFor(content, key)},
+                                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+                };
+                carousel->setModel({slide("design", "FirstSlide", "lake"),
+                                    slide("build", "SecondSlide", "neon-red"),
+                                    slide("ship", "ThirdSlide", "neon-purple")});
+                content->addWidget(carousel);
+            });
             cases.append(
                 {tr("VerticalCarousel"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *carousel=new "
-                     "ECarousel(preview);carousel->setFixedSize(600,260);carousel->setModel({QVariantMap{{\"name\","
-                     "\"design\"},{\"label\",chinese ? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"source\",\":/example/images/gallery/"
-                     "lake.jpg\"}},QVariantMap{{\"name\",\"build\"},{\"label\",chinese ? QStringLiteral(\"开发\") : "
-                     "QString(\"Build\")},{\"source\",\":/example/images/gallery/"
-                     "neon-red.jpg\"}},QVariantMap{{\"name\",\"ship\"},{\"label\",chinese ? QStringLiteral(\"交付\") : "
-                     "QString(\"Ship\")},{\"source\",\":/example/images/gallery/"
-                     "neon-purple.jpg\"}}});preview->addWidget(carousel);\ncarousel->setDirection(\"vertical\");"
-                     "carousel->setMotionBlur(true);carousel->setIndicatorPosition(\"outside\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QPainter>
+#include <QVBoxLayout>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(16);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *carousel = new ECarousel(preview);
+carousel->setFixedHeight(220);
+carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+carousel->setMaximumWidth(480);
+carousel->setAutoplay(false);
+carousel->setInitialIndex(1);
+carousel->setDirection("vertical");
+carousel->setLoop(false);
+)CPP") + slideFactoryCode + QString::fromUtf8(R"CPP(const auto slide = [preview](const QString &name, const QString &key, const QString &image)
+{
+    return QVariantMap{{"name", name},
+                       {"title", EConfigProvider::textFor(preview, key)},
+                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+};
+carousel->setModel({slide("design", "FirstSlide", "lake"),
+                    slide("build", "SecondSlide", "neon-red"),
+                    slide("ship", "ThirdSlide", "neon-purple")});
+preview->addWidget(carousel);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *carousel = new ECarousel(preview);
-            carousel->setFixedSize(600, 260);
-            carousel->setModel({QVariantMap{{"name", "design"},
-                                            {"label", chinese ? QStringLiteral("设计") : QString("Design")},
-                                            {"source", ":/example/images/gallery/lake.jpg"}},
-                                QVariantMap{{"name", "build"},
-                                            {"label", chinese ? QStringLiteral("开发") : QString("Build")},
-                                            {"source", ":/example/images/gallery/neon-red.jpg"}},
-                                QVariantMap{{"name", "ship"},
-                                            {"label", chinese ? QStringLiteral("交付") : QString("Ship")},
-                                            {"source", ":/example/images/gallery/neon-purple.jpg"}}});
-            preview->addWidget(carousel);
-            carousel->setLoop(false);
-            carousel->setAutoplay(false);
-            carousel->setArrow("never");
-            auto *row      = new ESpace(preview);
-            auto *previous = new EButton(chinese ? QStringLiteral("上一项") : QString("Previous"), row);
-            auto *next     = new EButton(chinese ? QStringLiteral("下一项") : QString("Next"), row);
-            auto *status   = new EText("1 / 3", row);
-            row->addWidget(previous);
-            row->addWidget(next);
-            row->addWidget(status);
-            preview->addWidget(row);
-            QObject::connect(previous, &EButton::clicked, carousel, &ECarousel::previous);
-            QObject::connect(next, &EButton::clicked, carousel, &ECarousel::next);
-            QObject::connect(carousel,
-                             &ECarousel::changed,
-                             status,
-                             [status](int index) { status->setText(QString("%1 / 3").arg(index + 1)); });
+            auto *preview = deferredPreview(parent, 268, [chinese, makeSlide](EContainer *content)
+            {
+                content->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+                content->setSpacing(16);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                auto *carousel = new ECarousel(content);
+                carousel->setFixedHeight(220);
+                carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                carousel->setMaximumWidth(480);
+                carousel->setAutoplay(false);
+                carousel->setSlideFactory(makeSlide);
+                const auto slide = [content](const QString &name, const QString &key, const QString &image)
+                {
+                    return QVariantMap{{"name", name},
+                                       {"title", EConfigProvider::textFor(content, key)},
+                                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+                };
+                carousel->setModel({slide("design", "Design", "lake"),
+                                    slide("build", "Engineering", "neon-red"),
+                                    slide("ship", "Publish", "neon-purple")});
+                content->addWidget(carousel);
+                auto *row = new ESpace(content);
+                row->setSize(16);
+                row->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+                auto *previous = new EButton(EConfigProvider::textFor(content, "PreviousItem"), row);
+                auto *next = new EButton(EConfigProvider::textFor(content, "NextItem"), row);
+                auto *status = new EText(row);
+                status->setObjectName("gallerySlideNumber");
+                const auto prefix = EConfigProvider::textFor(content, "CurrentItem");
+                const auto update = [status, prefix](int index) { status->setText(prefix + QString::number(index + 1)); };
+                row->addWidget(previous);
+                row->addWidget(next);
+                row->addWidget(status);
+                content->addWidget(row);
+                QObject::connect(carousel, &ECarousel::changed, status, update);
+                QObject::connect(previous, &EButton::clicked, carousel, &ECarousel::previous);
+                QObject::connect(next, &EButton::clicked, carousel, &ECarousel::next);
+                update(carousel->index());
+            });
             cases.append(
                 {tr("CarouselNavigation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *carousel=new "
-                     "ECarousel(preview);carousel->setFixedSize(600,260);carousel->setModel({QVariantMap{{\"name\","
-                     "\"design\"},{\"label\",chinese ? QStringLiteral(\"设计\") : "
-                     "QString(\"Design\")},{\"source\",\":/example/images/gallery/"
-                     "lake.jpg\"}},QVariantMap{{\"name\",\"build\"},{\"label\",chinese ? QStringLiteral(\"开发\") : "
-                     "QString(\"Build\")},{\"source\",\":/example/images/gallery/"
-                     "neon-red.jpg\"}},QVariantMap{{\"name\",\"ship\"},{\"label\",chinese ? QStringLiteral(\"交付\") : "
-                     "QString(\"Ship\")},{\"source\",\":/example/images/gallery/"
-                     "neon-purple.jpg\"}}});preview->addWidget(carousel);\ncarousel->setLoop(false);carousel->"
-                     "setAutoplay(false);carousel->setArrow(\"never\");auto *row=new ESpace(preview);auto "
-                     "*previous=new EButton(chinese ? QStringLiteral(\"上一项\") : QString(\"Previous\"),row);auto "
-                     "*next=new EButton(chinese ? QStringLiteral(\"下一项\") : QString(\"Next\"),row);auto *status=new "
-                     "EText(\"1 / "
-                     "3\",row);row->addWidget(previous);row->addWidget(next);row->addWidget(status);preview->addWidget("
-                     "row);QObject::connect(previous,&EButton::clicked,carousel,&ECarousel::previous);QObject::connect("
-                     "next,&EButton::clicked,carousel,&ECarousel::next);QObject::connect(carousel,&ECarousel::changed,"
-                     "status,[status](int index){status->setText(QString(\"%1 / 3\").arg(index+1));});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QPainter>
+#include <QVBoxLayout>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->setSpacing(16);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *carousel = new ECarousel(preview);
+carousel->setFixedHeight(220);
+carousel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+carousel->setMaximumWidth(480);
+carousel->setAutoplay(false);
+)CPP") + slideFactoryCode + QString::fromUtf8(R"CPP(const auto slide = [preview](const QString &name, const QString &key, const QString &image)
+{
+    return QVariantMap{{"name", name},
+                       {"title", EConfigProvider::textFor(preview, key)},
+                       {"source", "qrc:/example/images/gallery/" + image + ".jpg"}};
+};
+carousel->setModel({slide("design", "Design", "lake"),
+                    slide("build", "Engineering", "neon-red"),
+                    slide("ship", "Publish", "neon-purple")});
+preview->addWidget(carousel);
+auto *row = new ESpace(preview);
+row->setSize(16);
+row->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+auto *previous = new EButton(EConfigProvider::textFor(preview, "PreviousItem"), row);
+auto *next = new EButton(EConfigProvider::textFor(preview, "NextItem"), row);
+auto *status = new EText(row);
+status->setObjectName("gallerySlideNumber");
+const auto prefix = EConfigProvider::textFor(preview, "CurrentItem");
+const auto update = [status, prefix](int index) { status->setText(prefix + QString::number(index + 1)); };
+row->addWidget(previous);
+row->addWidget(next);
+row->addWidget(status);
+preview->addWidget(row);
+QObject::connect(carousel, &ECarousel::changed, status, update);
+QObject::connect(previous, &EButton::clicked, carousel, &ECarousel::previous);
+QObject::connect(next, &EButton::clicked, carousel, &ECarousel::next);
+update(carousel->index());
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -10706,186 +11178,43 @@ preview->addWidget(image);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
             auto *source = new EInput(preview);
-            source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件路径或媒体 URL")
-                                               : QString("Enter a local file path or media URL"));
+            source->setPlaceholderText(chinese ? QStringLiteral("file:///C:/media/video.mp4 或媒体网址")
+                                               : QStringLiteral("file:///C:/media/video.mp4 or a media URL"));
             preview->addWidget(source);
             auto *player = new EMediaPlayer(preview);
-            player->setFixedSize(600, 300);
+            player->setFixedHeight(260);
             preview->addWidget(player);
             QObject::connect(source,
                              &EInput::textChanged,
                              player,
                              [player](const QString &text)
                              { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-            auto *row   = new ESpace(preview);
-            auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
-            auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
-            auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
+            auto *row = new ESpace(preview);
+            row->setSpacing(12);
+            row->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+            auto *play = new EButton(chinese ? QStringLiteral("播放 / 暂停") : QStringLiteral("Play / pause"), row);
+            auto *stop = new EButton(chinese ? QStringLiteral("停止") : QStringLiteral("Stop"), row);
+            auto *mute = new ESwitch(row);
+            mute->setText(chinese ? QStringLiteral("静音") : QStringLiteral("Mute"));
             row->addWidget(play);
-            row->addWidget(pause);
             row->addWidget(stop);
+            row->addWidget(mute);
             preview->addWidget(row);
-            QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
-            QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
-            QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
-            cases.append({tr("BasicUsage"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                              "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool "
-                              "chinese = true;\n\nauto *preview = new "
-                              "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                              "*source=new EInput(preview);source->setPlaceholderText(chinese ? "
-                              "QStringLiteral(\"输入本地文件路径或媒体 URL\") : QString(\"Enter a local file path or "
-                              "media URL\"));preview->addWidget(source);auto *player=new "
-                              "EMediaPlayer(preview);player->setFixedSize(600,300);preview->addWidget(player);QObject::"
-                              "connect(source,&EInput::textChanged,player,[player](const QString "
-                              "&text){player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text));});\nauto "
-                              "*row=new ESpace(preview);auto *play=new EButton(chinese ? QStringLiteral(\"播放\") : "
-                              "QString(\"Play\"),row);auto *pause=new EButton(chinese ? QStringLiteral(\"暂停\") : "
-                              "QString(\"Pause\"),row);auto *stop=new EButton(chinese ? QStringLiteral(\"停止\") : "
-                              "QString(\"Stop\"),row);row->addWidget(play);row->addWidget(pause);row->addWidget(stop);"
-                              "preview->addWidget(row);QObject::connect(play,&EButton::clicked,player,&EMediaPlayer::"
-                              "play);QObject::connect(pause,&EButton::clicked,player,&EMediaPlayer::pause);QObject::"
-                              "connect(stop,&EButton::clicked,player,&EMediaPlayer::stop);\n")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *source = new EInput(preview);
-            source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件路径或媒体 URL")
-                                               : QString("Enter a local file path or media URL"));
-            preview->addWidget(source);
-            auto *player = new EMediaPlayer(preview);
-            player->setFixedSize(600, 300);
-            preview->addWidget(player);
-            QObject::connect(source,
-                             &EInput::textChanged,
+            play->setEnabled(false);
+            QObject::connect(source, &EInput::textChanged, play, [play](const QString &url) { play->setEnabled(!url.isEmpty()); });
+            QObject::connect(play,
+                             &EButton::clicked,
                              player,
-                             [player](const QString &text)
-                             { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-            auto *row   = new ESpace(preview);
-            auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
-            auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
-            auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
-            row->addWidget(play);
-            row->addWidget(pause);
-            row->addWidget(stop);
-            preview->addWidget(row);
-            QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
-            QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
+                             [player] { player->playbackState() == 1 ? player->pause() : player->play(); });
             QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
-            auto *autoplay = new ECheckBox(
-                chinese ? QStringLiteral("切换媒体后自动播放") : QString("Autoplay when the source changes"), preview);
-            preview->addWidget(autoplay);
-            QObject::connect(autoplay, &ECheckBox::toggled, player, &EMediaPlayer::setAutoPlay);
-            cases.append(
-                {tr("PlaybackControls"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *source=new "
-                     "EInput(preview);source->setPlaceholderText(chinese ? QStringLiteral(\"输入本地文件路径或媒体 "
-                     "URL\") : QString(\"Enter a local file path or media URL\"));preview->addWidget(source);auto "
-                     "*player=new "
-                     "EMediaPlayer(preview);player->setFixedSize(600,300);preview->addWidget(player);QObject::connect("
-                     "source,&EInput::textChanged,player,[player](const QString "
-                     "&text){player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text));});\nauto *row=new "
-                     "ESpace(preview);auto *play=new EButton(chinese ? QStringLiteral(\"播放\") : "
-                     "QString(\"Play\"),row);auto *pause=new EButton(chinese ? QStringLiteral(\"暂停\") : "
-                     "QString(\"Pause\"),row);auto *stop=new EButton(chinese ? QStringLiteral(\"停止\") : "
-                     "QString(\"Stop\"),row);row->addWidget(play);row->addWidget(pause);row->addWidget(stop);preview->"
-                     "addWidget(row);QObject::connect(play,&EButton::clicked,player,&EMediaPlayer::play);QObject::"
-                     "connect(pause,&EButton::clicked,player,&EMediaPlayer::pause);QObject::connect(stop,&EButton::"
-                     "clicked,player,&EMediaPlayer::stop);\nauto *autoplay=new ECheckBox(chinese ? "
-                     "QStringLiteral(\"切换媒体后自动播放\") : QString(\"Autoplay when the source "
-                     "changes\"),preview);preview->addWidget(autoplay);QObject::connect(autoplay,&ECheckBox::toggled,"
-                     "player,&EMediaPlayer::setAutoPlay);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *source = new EInput(preview);
-            source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件路径或媒体 URL")
-                                               : QString("Enter a local file path or media URL"));
-            preview->addWidget(source);
-            auto *player = new EMediaPlayer(preview);
-            player->setFixedSize(600, 300);
-            preview->addWidget(player);
-            QObject::connect(source,
-                             &EInput::textChanged,
-                             player,
-                             [player](const QString &text)
-                             { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-            auto *volume = new ESlider(preview);
-            volume->setNumberRange(0, 1);
-            volume->setNumberStep(.05);
-            volume->setNumberValue(.5);
-            player->setVolume(.5);
-            preview->addWidget(volume);
-            QObject::connect(volume, &ESlider::moved, player, &EMediaPlayer::setVolume);
-            auto *mute = new ECheckBox(chinese ? QStringLiteral("静音") : QString("Mute"), preview);
-            preview->addWidget(mute);
-            QObject::connect(mute, &ECheckBox::toggled, player, &EMediaPlayer::setMuted);
-            cases.append(
-                {tr("VolumeAndMute"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *source=new "
-                     "EInput(preview);source->setPlaceholderText(chinese ? QStringLiteral(\"输入本地文件路径或媒体 "
-                     "URL\") : QString(\"Enter a local file path or media URL\"));preview->addWidget(source);auto "
-                     "*player=new "
-                     "EMediaPlayer(preview);player->setFixedSize(600,300);preview->addWidget(player);QObject::connect("
-                     "source,&EInput::textChanged,player,[player](const QString "
-                     "&text){player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text));});\nauto "
-                     "*volume=new "
-                     "ESlider(preview);volume->setNumberRange(0,1);volume->setNumberStep(.05);volume->setNumberValue(."
-                     "5);player->setVolume(.5);preview->addWidget(volume);QObject::connect(volume,&ESlider::moved,"
-                     "player,&EMediaPlayer::setVolume);auto *mute=new ECheckBox(chinese ? QStringLiteral(\"静音\") : "
-                     "QString(\"Mute\"),preview);preview->addWidget(mute);QObject::connect(mute,&ECheckBox::toggled,"
-                     "player,&EMediaPlayer::setMuted);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *source = new EInput(preview);
-            source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件路径或媒体 URL")
-                                               : QString("Enter a local file path or media URL"));
-            preview->addWidget(source);
-            auto *player = new EMediaPlayer(preview);
-            player->setFixedSize(600, 300);
-            preview->addWidget(player);
-            QObject::connect(source,
-                             &EInput::textChanged,
-                             player,
-                             [player](const QString &text)
-                             { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-            auto *row   = new ESpace(preview);
-            auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
-            auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
-            auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
-            row->addWidget(play);
-            row->addWidget(pause);
-            row->addWidget(stop);
-            preview->addWidget(row);
-            QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
-            QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
-            QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
-            player->setControlsVisible(false);
+            QObject::connect(mute, &ESwitch::toggled, player, &EMediaPlayer::setMuted);
             auto *seek = new ESlider(preview);
+            seek->setObjectName("mediaProgress");
+            seek->setMaximumWidth(480);
             seek->setEnabled(false);
             preview->addWidget(seek);
             QObject::connect(player,
@@ -10906,1769 +11235,622 @@ preview->addWidget(image);
                              });
             QObject::connect(
                 seek, &ESlider::moved, player, [player](double position) { player->seek(qint64(position)); });
+            auto *error = new EText(preview);
+            error->setWordWrap(true);
+            error->setType("danger");
+            error->setMinimumHeight(error->fontMetrics().height());
+            preview->addWidget(error);
+            QObject::connect(player, &EMediaPlayer::errorStringChanged, error, &EText::setText);
             cases.append(
-                {tr("CustomSeeking"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *source=new "
-                     "EInput(preview);source->setPlaceholderText(chinese ? QStringLiteral(\"输入本地文件路径或媒体 "
-                     "URL\") : QString(\"Enter a local file path or media URL\"));preview->addWidget(source);auto "
-                     "*player=new "
-                     "EMediaPlayer(preview);player->setFixedSize(600,300);preview->addWidget(player);QObject::connect("
-                     "source,&EInput::textChanged,player,[player](const QString "
-                     "&text){player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text));});\nauto *row=new "
-                     "ESpace(preview);auto *play=new EButton(chinese ? QStringLiteral(\"播放\") : "
-                     "QString(\"Play\"),row);auto *pause=new EButton(chinese ? QStringLiteral(\"暂停\") : "
-                     "QString(\"Pause\"),row);auto *stop=new EButton(chinese ? QStringLiteral(\"停止\") : "
-                     "QString(\"Stop\"),row);row->addWidget(play);row->addWidget(pause);row->addWidget(stop);preview->"
-                     "addWidget(row);QObject::connect(play,&EButton::clicked,player,&EMediaPlayer::play);QObject::"
-                     "connect(pause,&EButton::clicked,player,&EMediaPlayer::pause);QObject::connect(stop,&EButton::"
-                     "clicked,player,&EMediaPlayer::stop);\nplayer->setControlsVisible(false);auto *seek=new "
-                     "ESlider(preview);seek->setEnabled(false);preview->addWidget(seek);QObject::connect(player,&"
-                     "EMediaPlayer::durationChanged,seek,[seek](qint64 "
-                     "duration){seek->setNumberRange(0,double(duration));seek->setEnabled(duration>0);});QObject::"
-                     "connect(player,&EMediaPlayer::positionChanged,seek,[seek](qint64 "
-                     "position){if(!seek->isSliderDown())seek->setNumberValue(double(position));});QObject::connect("
-                     "seek,&ESlider::moved,player,[player](double position){player->seek(qint64(position));});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+auto *source = new EInput(preview);
+source->setPlaceholderText(chinese ? QStringLiteral("file:///C:/media/video.mp4 或媒体网址")
+                                   : QStringLiteral("file:///C:/media/video.mp4 or a media URL"));
+preview->addWidget(source);
+auto *player = new EMediaPlayer(preview);
+player->setFixedHeight(260);
+preview->addWidget(player);
+QObject::connect(source,
+                 &EInput::textChanged,
+                 player,
+                 [player](const QString &text)
+                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+auto *row = new ESpace(preview);
+row->setSpacing(12);
+row->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+auto *play = new EButton(chinese ? QStringLiteral("播放 / 暂停") : QStringLiteral("Play / pause"), row);
+auto *stop = new EButton(chinese ? QStringLiteral("停止") : QStringLiteral("Stop"), row);
+auto *mute = new ESwitch(row);
+mute->setText(chinese ? QStringLiteral("静音") : QStringLiteral("Mute"));
+row->addWidget(play);
+row->addWidget(stop);
+row->addWidget(mute);
+preview->addWidget(row);
+play->setEnabled(false);
+QObject::connect(source, &EInput::textChanged, play, [play](const QString &url) { play->setEnabled(!url.isEmpty()); });
+QObject::connect(play,
+                 &EButton::clicked,
+                 player,
+                 [player] { player->playbackState() == 1 ? player->pause() : player->play(); });
+QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
+QObject::connect(mute, &ESwitch::toggled, player, &EMediaPlayer::setMuted);
+auto *seek = new ESlider(preview);
+seek->setObjectName("mediaProgress");
+seek->setMaximumWidth(480);
+seek->setEnabled(false);
+preview->addWidget(seek);
+QObject::connect(player,
+                 &EMediaPlayer::durationChanged,
+                 seek,
+                 [seek](qint64 duration)
+                 {
+                     seek->setNumberRange(0, double(duration));
+                     seek->setEnabled(duration > 0);
+                 });
+QObject::connect(player,
+                 &EMediaPlayer::positionChanged,
+                 seek,
+                 [seek](qint64 position)
+                 {
+                     if (!seek->isSliderDown())
+                         seek->setNumberValue(double(position));
+                 });
+QObject::connect(
+    seek, &ESlider::moved, player, [player](double position) { player->seek(qint64(position)); });
+auto *error = new EText(preview);
+error->setWordWrap(true);
+error->setType("danger");
+error->setMinimumHeight(error->fontMetrics().height());
+preview->addWidget(error);
+QObject::connect(player, &EMediaPlayer::errorStringChanged, error, &EText::setText);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *source = new EInput(preview);
-            source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件路径或媒体 URL")
-                                               : QString("Enter a local file path or media URL"));
-            preview->addWidget(source);
-            auto *player = new EMediaPlayer(preview);
-            player->setFixedSize(600, 300);
-            preview->addWidget(player);
-            QObject::connect(source,
-                             &EInput::textChanged,
-                             player,
-                             [player](const QString &text)
-                             { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-            auto *row   = new ESpace(preview);
-            auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
-            auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
-            auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
-            row->addWidget(play);
-            row->addWidget(pause);
-            row->addWidget(stop);
-            preview->addWidget(row);
-            QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
-            QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
-            QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
-            auto *error = new EText(preview);
-            error->setWordWrap(true);
-            error->setColor(QColor("#f56c6c"));
-            preview->addWidget(error);
-            QObject::connect(player, &EMediaPlayer::failed, error, &EText::setText);
-            auto *invalid =
-                new EButton(chinese ? QStringLiteral("加载不存在的文件") : QString("Load a missing file"), preview);
-            preview->addWidget(invalid);
-            QObject::connect(invalid,
-                             &EButton::clicked,
-                             player,
-                             [player]
-                             {
-                                 player->setSource(QUrl::fromLocalFile("/eui-missing-media/example.mp4"));
-                                 player->play();
-                             });
+            auto *preview = deferredPreview(parent, 316, [chinese](EContainer *content)
+            {
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                content->setSpacing(16);
+                auto *source = new EInput(content);
+                source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                                   : QStringLiteral("Enter a local file path or media URL"));
+                source->setMaximumWidth(480);
+                content->addWidget(source);
+                auto *player = new EMediaPlayer(content);
+                player->setFixedHeight(220);
+                player->setMaximumWidth(640);
+                player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                content->addWidget(player);
+                QObject::connect(source,
+                                 &EInput::textChanged,
+                                 player,
+                                 [player](const QString &text)
+                                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+                auto *row   = new ESpace(content);
+                row->setSpacing(16);
+                auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
+                auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
+                auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
+                row->addWidget(play);
+                row->addWidget(pause);
+                row->addWidget(stop);
+                content->addWidget(row);
+                play->setEnabled(false);
+                QObject::connect(source, &EInput::textChanged, play, [play](const QString &url) { play->setEnabled(!url.isEmpty()); });
+                QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
+                QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
+                QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
+                auto *autoplay = new ECheckBox(
+                    chinese ? QStringLiteral("切换媒体后自动播放") : QString("Autoplay when the source changes"), row);
+                row->addWidget(autoplay);
+                QObject::connect(autoplay, &ECheckBox::toggled, player, &EMediaPlayer::setAutoPlay);
+            });
+            cases.append(
+                {tr("PlaybackControls"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *source = new EInput(preview);
+source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                   : QStringLiteral("Enter a local file path or media URL"));
+source->setMaximumWidth(480);
+preview->addWidget(source);
+auto *player = new EMediaPlayer(preview);
+player->setFixedHeight(220);
+player->setMaximumWidth(640);
+player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(player);
+QObject::connect(source,
+                 &EInput::textChanged,
+                 player,
+                 [player](const QString &text)
+                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+auto *row   = new ESpace(preview);
+row->setSpacing(16);
+auto *play  = new EButton(chinese ? QStringLiteral("播放") : QString("Play"), row);
+auto *pause = new EButton(chinese ? QStringLiteral("暂停") : QString("Pause"), row);
+auto *stop  = new EButton(chinese ? QStringLiteral("停止") : QString("Stop"), row);
+row->addWidget(play);
+row->addWidget(pause);
+row->addWidget(stop);
+preview->addWidget(row);
+play->setEnabled(false);
+QObject::connect(source, &EInput::textChanged, play, [play](const QString &url) { play->setEnabled(!url.isEmpty()); });
+QObject::connect(play, &EButton::clicked, player, &EMediaPlayer::play);
+QObject::connect(pause, &EButton::clicked, player, &EMediaPlayer::pause);
+QObject::connect(stop, &EButton::clicked, player, &EMediaPlayer::stop);
+auto *autoplay = new ECheckBox(
+    chinese ? QStringLiteral("切换媒体后自动播放") : QString("Autoplay when the source changes"), row);
+row->addWidget(autoplay);
+QObject::connect(autoplay, &ECheckBox::toggled, player, &EMediaPlayer::setAutoPlay);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 342, [chinese](EContainer *content)
+            {
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                content->setSpacing(16);
+                auto *source = new EInput(content);
+                source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                                   : QStringLiteral("Enter a local file path or media URL"));
+                source->setMaximumWidth(480);
+                content->addWidget(source);
+                auto *player = new EMediaPlayer(content);
+                player->setFixedHeight(220);
+                player->setMaximumWidth(640);
+                player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                content->addWidget(player);
+                QObject::connect(source,
+                                 &EInput::textChanged,
+                                 player,
+                                 [player](const QString &text)
+                                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+                auto *volume = new ESlider(content);
+                volume->setMaximumWidth(480);
+                volume->setNumberRange(0, 1);
+                volume->setNumberStep(.05);
+                volume->setNumberValue(.5);
+                player->setVolume(.5);
+                content->addWidget(volume);
+                QObject::connect(volume, &ESlider::moved, player, &EMediaPlayer::setVolume);
+                auto *mute = new ESwitch(content);
+                mute->setText(chinese ? QStringLiteral("静音") : QStringLiteral("Mute"));
+                content->addWidget(mute);
+                QObject::connect(mute, &ESwitch::toggled, player, &EMediaPlayer::setMuted);
+            });
+            cases.append(
+                {tr("VolumeAndMute"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *source = new EInput(preview);
+source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                   : QStringLiteral("Enter a local file path or media URL"));
+source->setMaximumWidth(480);
+preview->addWidget(source);
+auto *player = new EMediaPlayer(preview);
+player->setFixedHeight(220);
+player->setMaximumWidth(640);
+player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(player);
+QObject::connect(source,
+                 &EInput::textChanged,
+                 player,
+                 [player](const QString &text)
+                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+auto *volume = new ESlider(preview);
+volume->setMaximumWidth(480);
+volume->setNumberRange(0, 1);
+volume->setNumberStep(.05);
+volume->setNumberValue(.5);
+player->setVolume(.5);
+preview->addWidget(volume);
+QObject::connect(volume, &ESlider::moved, player, &EMediaPlayer::setVolume);
+auto *mute = new ESwitch(preview);
+mute->setText(chinese ? QStringLiteral("静音") : QStringLiteral("Mute"));
+preview->addWidget(mute);
+QObject::connect(mute, &ESwitch::toggled, player, &EMediaPlayer::setMuted);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 306, [chinese](EContainer *content)
+            {
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                content->setSpacing(16);
+                auto *source = new EInput(content);
+                source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                                   : QStringLiteral("Enter a local file path or media URL"));
+                source->setMaximumWidth(480);
+                content->addWidget(source);
+                auto *player = new EMediaPlayer(content);
+                player->setFixedHeight(220);
+                player->setMaximumWidth(640);
+                player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                content->addWidget(player);
+                QObject::connect(source,
+                                 &EInput::textChanged,
+                                 player,
+                                 [player](const QString &text)
+                                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+                player->setControlsVisible(false);
+                auto *seek = new ESlider(content);
+                seek->setObjectName("mediaProgress");
+                seek->setMaximumWidth(480);
+                seek->setEnabled(false);
+                content->addWidget(seek);
+                QObject::connect(player,
+                                 &EMediaPlayer::durationChanged,
+                                 seek,
+                                 [seek](qint64 duration)
+                                 {
+                                     seek->setNumberRange(0, double(duration));
+                                     seek->setEnabled(duration > 0);
+                                 });
+                QObject::connect(player,
+                                 &EMediaPlayer::positionChanged,
+                                 seek,
+                                 [seek](qint64 position)
+                                 {
+                                     if (!seek->isSliderDown())
+                                         seek->setNumberValue(double(position));
+                                 });
+                QObject::connect(
+                    seek, &ESlider::moved, player, [player](double position) { player->seek(qint64(position)); });
+            });
+            cases.append(
+                {tr("CustomSeeking"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *source = new EInput(preview);
+source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                   : QStringLiteral("Enter a local file path or media URL"));
+source->setMaximumWidth(480);
+preview->addWidget(source);
+auto *player = new EMediaPlayer(preview);
+player->setFixedHeight(220);
+player->setMaximumWidth(640);
+player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(player);
+QObject::connect(source,
+                 &EInput::textChanged,
+                 player,
+                 [player](const QString &text)
+                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+player->setControlsVisible(false);
+auto *seek = new ESlider(preview);
+seek->setObjectName("mediaProgress");
+seek->setMaximumWidth(480);
+seek->setEnabled(false);
+preview->addWidget(seek);
+QObject::connect(player,
+                 &EMediaPlayer::durationChanged,
+                 seek,
+                 [seek](qint64 duration)
+                 {
+                     seek->setNumberRange(0, double(duration));
+                     seek->setEnabled(duration > 0);
+                 });
+QObject::connect(player,
+                 &EMediaPlayer::positionChanged,
+                 seek,
+                 [seek](qint64 position)
+                 {
+                     if (!seek->isSliderDown())
+                         seek->setNumberValue(double(position));
+                 });
+QObject::connect(
+    seek, &ESlider::moved, player, [player](double position) { player->seek(qint64(position)); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = deferredPreview(parent, 303, [chinese](EContainer *content)
+            {
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                content->contentLayout()->setAlignment(Qt::AlignTop);
+                content->setSpacing(16);
+                auto *source = new EInput(content);
+                source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                                   : QStringLiteral("Enter a local file path or media URL"));
+                source->setMaximumWidth(480);
+                content->addWidget(source);
+                auto *player = new EMediaPlayer(content);
+                player->setFixedHeight(220);
+                player->setMaximumWidth(640);
+                player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                content->addWidget(player);
+                QObject::connect(source,
+                                 &EInput::textChanged,
+                                 player,
+                                 [player](const QString &text)
+                                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+                const auto waiting = chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL");
+                auto *error = new EText(waiting, content);
+                error->setWordWrap(true);
+                content->addWidget(error);
+                QObject::connect(player,
+                                 &EMediaPlayer::errorStringChanged,
+                                 error,
+                                 [error, waiting](const QString &message)
+                                 { error->setText(message.isEmpty() ? waiting : message); });
+                auto *missing = new EButton(chinese ? QStringLiteral("加载不存在的文件") : QStringLiteral("Load a missing file"), source);
+                source->setAppendWidget(missing);
+                QObject::connect(missing,
+                                 &EButton::clicked,
+                                 source,
+                                 [source, player]
+                                 {
+                                     source->setText("file:///eui-missing-media/example.mp4");
+                                     player->play();
+                                 });
+            });
             cases.append(
                 {tr("MediaErrors"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *source=new "
-                     "EInput(preview);source->setPlaceholderText(chinese ? QStringLiteral(\"输入本地文件路径或媒体 "
-                     "URL\") : QString(\"Enter a local file path or media URL\"));preview->addWidget(source);auto "
-                     "*player=new "
-                     "EMediaPlayer(preview);player->setFixedSize(600,300);preview->addWidget(player);QObject::connect("
-                     "source,&EInput::textChanged,player,[player](const QString "
-                     "&text){player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text));});\nauto *row=new "
-                     "ESpace(preview);auto *play=new EButton(chinese ? QStringLiteral(\"播放\") : "
-                     "QString(\"Play\"),row);auto *pause=new EButton(chinese ? QStringLiteral(\"暂停\") : "
-                     "QString(\"Pause\"),row);auto *stop=new EButton(chinese ? QStringLiteral(\"停止\") : "
-                     "QString(\"Stop\"),row);row->addWidget(play);row->addWidget(pause);row->addWidget(stop);preview->"
-                     "addWidget(row);QObject::connect(play,&EButton::clicked,player,&EMediaPlayer::play);QObject::"
-                     "connect(pause,&EButton::clicked,player,&EMediaPlayer::pause);QObject::connect(stop,&EButton::"
-                     "clicked,player,&EMediaPlayer::stop);\nauto *error=new "
-                     "EText(preview);error->setWordWrap(true);error->setColor(QColor(\"#f56c6c\"));preview->addWidget("
-                     "error);QObject::connect(player,&EMediaPlayer::failed,error,&EText::setText);auto *invalid=new "
-                     "EButton(chinese ? QStringLiteral(\"加载不存在的文件\") : QString(\"Load a missing "
-                     "file\"),preview);preview->addWidget(invalid);QObject::connect(invalid,&EButton::clicked,player,["
-                     "player]{player->setSource(QUrl::fromLocalFile(\"/eui-missing-media/"
-                     "example.mp4\"));player->play();});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *source = new EInput(preview);
+source->setPlaceholderText(chinese ? QStringLiteral("输入本地文件地址或媒体 URL")
+                                   : QStringLiteral("Enter a local file path or media URL"));
+source->setMaximumWidth(480);
+preview->addWidget(source);
+auto *player = new EMediaPlayer(preview);
+player->setFixedHeight(220);
+player->setMaximumWidth(640);
+player->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+preview->addWidget(player);
+QObject::connect(source,
+                 &EInput::textChanged,
+                 player,
+                 [player](const QString &text)
+                 { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
+const auto waiting = chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL");
+auto *error = new EText(waiting, preview);
+error->setWordWrap(true);
+preview->addWidget(error);
+QObject::connect(player,
+                 &EMediaPlayer::errorStringChanged,
+                 error,
+                 [error, waiting](const QString &message)
+                 { error->setText(message.isEmpty() ? waiting : message); });
+auto *missing = new EButton(chinese ? QStringLiteral("加载不存在的文件") : QStringLiteral("Load a missing file"), source);
+source->setAppendWidget(missing);
+QObject::connect(missing,
+                 &EButton::clicked,
+                 source,
+                 [source, player]
+                 {
+                     source->setText("file:///eui-missing-media/example.mp4");
+                     player->play();
+                 });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
     }
     if (name == "EECharts")
     {
+        const QPair<QString, bool> types[] = {
+            {"line", true}, {"bar", true}, {"doughnut", true}, {"scatter", true}, {"area", true},
+            {"stackedLine", true}, {"stepLine", true}, {"horizontalBar", true}, {"stackedBar", true},
+            {"negativeBar", false}, {"mixed", false}, {"pie", true}, {"rose", true}, {"nestedPie", true},
+            {"bubble", false}, {"effectScatter", false}, {"radar", false}, {"gauge", false},
+            {"progressGauge", false}, {"funnel", false}, {"heatmap", false}, {"calendar", false},
+            {"candlestick", false}, {"boxplot", false}, {"graph", false}, {"tree", false},
+            {"radialTree", false}, {"treemap", false}, {"sunburst", false}, {"sankey", false},
+            {"parallel", false}, {"themeRiver", false}, {"polarBar", false}, {"pictorialBar", false},
+            {"lines", false}, {"dataset", false},
+        };
+        const auto options = chartOptions(chinese);
         QList<ExampleCase> cases;
+        QVariantList choices;
+        for (const auto &type : types)
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            QFile file(":/example/echarts-options.json");
-            file.open(QIODevice::ReadOnly);
-            const auto options = QJsonDocument::fromJson(file.readAll()).object();
-            auto *select       = new ESelect(preview);
-            select->setTextRole("label");
-            select->setValueRole("value");
-            select->setOptions(QVariantList{
-                QVariantMap{{"value", "line"}, {"label", chinese ? QStringLiteral("折线图") : QString("Line")}},
-                QVariantMap{{"value", "bar"},
-                            {"label", chinese ? QStringLiteral("分组柱状图") : QString("Grouped bar")}},
-                QVariantMap{{"value", "doughnut"}, {"label", chinese ? QStringLiteral("圆环图") : QString("Doughnut")}},
-                QVariantMap{{"value", "scatter"}, {"label", chinese ? QStringLiteral("散点图") : QString("Scatter")}},
-                QVariantMap{{"value", "area"}, {"label", chinese ? QStringLiteral("面积图") : QString("Area")}},
-                QVariantMap{{"value", "stackedLine"},
-                            {"label", chinese ? QStringLiteral("堆叠面积图") : QString("Stacked area")}},
-                QVariantMap{{"value", "stepLine"},
-                            {"label", chinese ? QStringLiteral("阶梯折线图") : QString("Step line")}},
-                QVariantMap{{"value", "horizontalBar"},
-                            {"label", chinese ? QStringLiteral("横向条形图") : QString("Horizontal bar")}},
-                QVariantMap{{"value", "stackedBar"},
-                            {"label", chinese ? QStringLiteral("堆叠柱状图") : QString("Stacked bar")}},
-                QVariantMap{{"value", "negativeBar"},
-                            {"label", chinese ? QStringLiteral("正负条形图") : QString("Positive and negative bar")}},
-                QVariantMap{
-                    {"value", "mixed"},
-                    {"label", chinese ? QStringLiteral("柱线双轴组合图") : QString("Bar and line with dual axes")}},
-                QVariantMap{{"value", "pie"}, {"label", chinese ? QStringLiteral("饼图") : QString("Pie")}},
-                QVariantMap{{"value", "rose"},
-                            {"label", chinese ? QStringLiteral("南丁格尔玫瑰图") : QString("Nightingale rose")}},
-                QVariantMap{{"value", "nestedPie"},
-                            {"label", chinese ? QStringLiteral("多层圆环图") : QString("Nested rings")}},
-                QVariantMap{{"value", "bubble"}, {"label", chinese ? QStringLiteral("气泡图") : QString("Bubble")}},
-                QVariantMap{{"value", "effectScatter"},
-                            {"label", chinese ? QStringLiteral("涟漪散点图") : QString("Ripple scatter")}},
-                QVariantMap{{"value", "radar"}, {"label", chinese ? QStringLiteral("雷达图") : QString("Radar")}},
-                QVariantMap{{"value", "gauge"}, {"label", chinese ? QStringLiteral("仪表盘") : QString("Gauge")}},
-                QVariantMap{{"value", "progressGauge"},
-                            {"label", chinese ? QStringLiteral("进度仪表盘") : QString("Progress gauge")}},
-                QVariantMap{{"value", "funnel"}, {"label", chinese ? QStringLiteral("漏斗图") : QString("Funnel")}},
-                QVariantMap{{"value", "heatmap"},
-                            {"label", chinese ? QStringLiteral("笛卡尔热力图") : QString("Cartesian heatmap")}},
-                QVariantMap{{"value", "calendar"},
-                            {"label", chinese ? QStringLiteral("日历热力图") : QString("Calendar heatmap")}},
-                QVariantMap{{"value", "candlestick"},
-                            {"label", chinese ? QStringLiteral("K 线图") : QString("Candlestick")}},
-                QVariantMap{{"value", "boxplot"}, {"label", chinese ? QStringLiteral("箱线图") : QString("Boxplot")}},
-                QVariantMap{{"value", "graph"}, {"label", chinese ? QStringLiteral("关系图") : QString("Graph")}},
-                QVariantMap{{"value", "tree"}, {"label", chinese ? QStringLiteral("树形图") : QString("Tree")}},
-                QVariantMap{{"value", "radialTree"},
-                            {"label", chinese ? QStringLiteral("径向树图") : QString("Radial tree")}},
-                QVariantMap{{"value", "treemap"}, {"label", chinese ? QStringLiteral("矩形树图") : QString("Treemap")}},
-                QVariantMap{{"value", "sunburst"}, {"label", chinese ? QStringLiteral("旭日图") : QString("Sunburst")}},
-                QVariantMap{{"value", "sankey"}, {"label", chinese ? QStringLiteral("桑基图") : QString("Sankey")}},
-                QVariantMap{{"value", "parallel"},
-                            {"label", chinese ? QStringLiteral("平行坐标图") : QString("Parallel coordinates")}},
-                QVariantMap{{"value", "themeRiver"},
-                            {"label", chinese ? QStringLiteral("主题河流图") : QString("Theme river")}},
-                QVariantMap{{"value", "polarBar"},
-                            {"label", chinese ? QStringLiteral("极坐标柱状图") : QString("Polar bar")}},
-                QVariantMap{{"value", "pictorialBar"},
-                            {"label", chinese ? QStringLiteral("象形柱图") : QString("Pictorial bar")}},
-                QVariantMap{{"value", "lines"},
-                            {"label", chinese ? QStringLiteral("路径流向图") : QString("Flow lines")}},
-                QVariantMap{
-                    {"value", "dataset"},
-                    {"label", chinese ? QStringLiteral("Dataset 与编码映射") : QString("Dataset and encode")}}});
-            select->selectValue("line");
-            preview->addWidget(select);
-            auto *chart = new EECharts(preview);
-            chart->setFixedSize(640, 360);
-            chart->setLanguage(chinese ? "zh" : "en");
-            chart->setOption(options.value("line").toObject());
-            preview->addWidget(chart);
-            QObject::connect(select,
-                             QOverload<int>::of(&QComboBox::currentIndexChanged),
-                             chart,
-                             [chart, select, options](int)
-                             { chart->setOption(options.value(select->currentData().toString()).toObject()); });
-            auto *status = new EText(preview);
-            preview->addWidget(status);
-            QObject::connect(
-                chart,
-                &EECharts::clicked,
-                status,
-                [status](const QVariantMap &point)
-                { status->setText(point.value("name").toString() + ": " + point.value("value").toString()); });
-            auto *update = new EButton(chinese ? QStringLiteral("更新数据") : QString("Update data"), preview);
-            preview->addWidget(update);
-            QObject::connect(update,
-                             &EButton::clicked,
-                             chart,
-                             [chart]
-                             {
-                                 auto option = chart->option();
-                                 auto series = option.value("series").toArray();
-                                 for (int i = 0; i < series.size(); ++i)
-                                 {
-                                     auto row  = series[i].toObject();
-                                     auto data = row.value("data").toArray();
-                                     for (int j = 0; j < data.size(); ++j)
-                                         if (data[j].isDouble())
-                                             data[j] = qMax(1., data[j].toDouble() + ((j % 2) ? 10 : -5));
-                                     row["data"] = data;
-                                     series[i]   = row;
-                                 }
-                                 option["series"] = series;
-                                 chart->setOption(option);
-                             });
-            cases.append(
-                {tr("EChartsExplorer"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nQFile "
-                     "file(\":/example/echarts-options.json\");file.open(QIODevice::ReadOnly);const auto "
-                     "options=QJsonDocument::fromJson(file.readAll()).object();auto *select=new "
-                     "ESelect(preview);select->setTextRole(\"label\");select->setValueRole(\"value\");select->"
-                     "setOptions(QVariantList{QVariantMap{{\"value\",\"line\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"折线图\") : "
-                     "QString(\"Line\")}},QVariantMap{{\"value\",\"bar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"分组柱状图\") : QString(\"Grouped "
-                     "bar\")}},QVariantMap{{\"value\",\"doughnut\"},{\"label\",chinese ? QStringLiteral(\"圆环图\") : "
-                     "QString(\"Doughnut\")}},QVariantMap{{\"value\",\"scatter\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"散点图\") : "
-                     "QString(\"Scatter\")}},QVariantMap{{\"value\",\"area\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"面积图\") : "
-                     "QString(\"Area\")}},QVariantMap{{\"value\",\"stackedLine\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"堆叠面积图\") : QString(\"Stacked "
-                     "area\")}},QVariantMap{{\"value\",\"stepLine\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"阶梯折线图\") : QString(\"Step "
-                     "line\")}},QVariantMap{{\"value\",\"horizontalBar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"横向条形图\") : QString(\"Horizontal "
-                     "bar\")}},QVariantMap{{\"value\",\"stackedBar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"堆叠柱状图\") : QString(\"Stacked "
-                     "bar\")}},QVariantMap{{\"value\",\"negativeBar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"正负条形图\") : QString(\"Positive and negative "
-                     "bar\")}},QVariantMap{{\"value\",\"mixed\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"柱线双轴组合图\") : QString(\"Bar and line with dual "
-                     "axes\")}},QVariantMap{{\"value\",\"pie\"},{\"label\",chinese ? QStringLiteral(\"饼图\") : "
-                     "QString(\"Pie\")}},QVariantMap{{\"value\",\"rose\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"南丁格尔玫瑰图\") : QString(\"Nightingale "
-                     "rose\")}},QVariantMap{{\"value\",\"nestedPie\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"多层圆环图\") : QString(\"Nested "
-                     "rings\")}},QVariantMap{{\"value\",\"bubble\"},{\"label\",chinese ? QStringLiteral(\"气泡图\") : "
-                     "QString(\"Bubble\")}},QVariantMap{{\"value\",\"effectScatter\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"涟漪散点图\") : QString(\"Ripple "
-                     "scatter\")}},QVariantMap{{\"value\",\"radar\"},{\"label\",chinese ? QStringLiteral(\"雷达图\") : "
-                     "QString(\"Radar\")}},QVariantMap{{\"value\",\"gauge\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"仪表盘\") : "
-                     "QString(\"Gauge\")}},QVariantMap{{\"value\",\"progressGauge\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"进度仪表盘\") : QString(\"Progress "
-                     "gauge\")}},QVariantMap{{\"value\",\"funnel\"},{\"label\",chinese ? QStringLiteral(\"漏斗图\") : "
-                     "QString(\"Funnel\")}},QVariantMap{{\"value\",\"heatmap\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"笛卡尔热力图\") : QString(\"Cartesian "
-                     "heatmap\")}},QVariantMap{{\"value\",\"calendar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"日历热力图\") : QString(\"Calendar "
-                     "heatmap\")}},QVariantMap{{\"value\",\"candlestick\"},{\"label\",chinese ? QStringLiteral(\"K "
-                     "线图\") : QString(\"Candlestick\")}},QVariantMap{{\"value\",\"boxplot\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"箱线图\") : "
-                     "QString(\"Boxplot\")}},QVariantMap{{\"value\",\"graph\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"关系图\") : "
-                     "QString(\"Graph\")}},QVariantMap{{\"value\",\"tree\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"树形图\") : "
-                     "QString(\"Tree\")}},QVariantMap{{\"value\",\"radialTree\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"径向树图\") : QString(\"Radial "
-                     "tree\")}},QVariantMap{{\"value\",\"treemap\"},{\"label\",chinese ? QStringLiteral(\"矩形树图\") "
-                     ": QString(\"Treemap\")}},QVariantMap{{\"value\",\"sunburst\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"旭日图\") : "
-                     "QString(\"Sunburst\")}},QVariantMap{{\"value\",\"sankey\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"桑基图\") : "
-                     "QString(\"Sankey\")}},QVariantMap{{\"value\",\"parallel\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"平行坐标图\") : QString(\"Parallel "
-                     "coordinates\")}},QVariantMap{{\"value\",\"themeRiver\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"主题河流图\") : QString(\"Theme "
-                     "river\")}},QVariantMap{{\"value\",\"polarBar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"极坐标柱状图\") : QString(\"Polar "
-                     "bar\")}},QVariantMap{{\"value\",\"pictorialBar\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"象形柱图\") : QString(\"Pictorial "
-                     "bar\")}},QVariantMap{{\"value\",\"lines\"},{\"label\",chinese ? QStringLiteral(\"路径流向图\") : "
-                     "QString(\"Flow lines\")}},QVariantMap{{\"value\",\"dataset\"},{\"label\",chinese ? "
-                     "QStringLiteral(\"Dataset 与编码映射\") : QString(\"Dataset and "
-                     "encode\")}}});select->selectValue(\"line\");preview->addWidget(select);auto *chart=new "
-                     "EECharts(preview);chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(options.value(\"line\").toObject());preview->addWidget(chart);QObject::"
-                     "connect(select,QOverload<int>::of(&QComboBox::currentIndexChanged),chart,[chart,select,options]("
-                     "int){chart->setOption(options.value(select->currentData().toString()).toObject());});auto "
-                     "*status=new "
-                     "EText(preview);preview->addWidget(status);QObject::connect(chart,&EECharts::clicked,status,["
-                     "status](const QVariantMap &point){status->setText(point.value(\"name\").toString()+\": "
-                     "\"+point.value(\"value\").toString());});auto *update=new EButton(chinese ? "
-                     "QStringLiteral(\"更新数据\") : QString(\"Update "
-                     "data\"),preview);preview->addWidget(update);QObject::connect(update,&EButton::clicked,chart,["
-                     "chart]{auto option=chart->option();auto series=option.value(\"series\").toArray();for(int "
-                     "i=0;i<series.size();++i){auto row=series[i].toObject();auto "
-                     "data=row.value(\"data\").toArray();for(int "
-                     "j=0;j<data.size();++j)if(data[j].isDouble())data[j]=qMax(1.,data[j].toDouble()+((j%2)?10:-5));"
-                     "row[\"data\"]=data;series[i]=row;}option[\"series\"]=series;chart->setOption(option);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
+            const auto key = "ApacheChart" + type.first.left(1).toUpper() + type.first.mid(1);
+            const auto label = galleryText(key, chinese);
+            choices.append(QVariantMap{{"value", type.first}, {"label", label}, {"live", type.second}});
+            const auto option = options.value(type.first).toObject();
+            auto *loader = new EDeferred(parent);
+            loader->setOnce(false);
+            loader->setFixedHeight(360);
+            loader->setPlaceholderHeight(360);
+            loader->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+            loader->setFactory([option, chinese]
+            {
+                auto *chart = new EECharts;
+                chart->setFixedHeight(360);
+                chart->setLanguage(chinese ? "zh" : "en");
+                chart->setOption(option);
+                return chart;
+            });
+            cases.append({label, chartSource(option, chinese), loader});
         }
+        auto *preview = new EContainer(parent);
+        auto *controls = new QWidget(preview);
+        auto *row = new QHBoxLayout(controls);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setAlignment(Qt::AlignLeft);
+        row->setSpacing(20);
+        auto *field = new EContainer(controls);
+        field->setFixedWidth(280);
+        field->setSpacing(8);
+        field->contentLayout()->setContentsMargins(0, 0, 0, 0);
+        auto *label = new EText(chinese ? QStringLiteral("图表类型") : QString("Chart type"), field);
+        label->setProperty("galleryRegular", true);
+        field->addWidget(label);
+        auto *select = new ESelect(field);
+        select->setObjectName("galleryChartType");
+        select->setTextRole("label");
+        select->setValueRole("value");
+        select->setOptions(choices);
+        select->selectValue("line");
+        field->addWidget(select);
+        row->addWidget(field);
+        auto *live = new ESwitch(controls);
+        live->setObjectName("galleryChartLive");
+        live->setText(chinese ? QStringLiteral("实时数据") : QString("Live data"));
+        row->addWidget(live, 0, Qt::AlignVCenter);
+        auto *reset = new EButton(chinese ? QStringLiteral("重置图表") : QString("Reset chart"), controls);
+        reset->setObjectName("galleryChartReset");
+        row->addWidget(reset, 0, Qt::AlignVCenter);
+        preview->addWidget(controls);
+        auto *chart = new EECharts(preview);
+        chart->setObjectName("galleryApacheChart");
+        chart->setFixedHeight(400);
+        chart->setLanguage(chinese ? "zh" : "en");
+        preview->addWidget(chart);
+        auto *status = new EText(tr("Waiting"), preview);
+        status->setObjectName("galleryChartResult");
+        status->setProperty("galleryRegular", true);
+        preview->addWidget(status);
+        auto *error = new EText(preview);
+        error->setType("danger");
+        error->setWordWrap(true);
+        preview->addWidget(error);
+        const auto showError = [chart, error]
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"line","smooth":true,"data":[120,182,191,234,290,330,310]},{"name":"Desktop","type":"line","smooth":true,"data":[90,132,151,184,240,270,290]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartLine"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"line\","
-                     "\"smooth\":true,\"data\":[120,182,191,234,290,330,310]},{\"name\":\"Desktop\",\"type\":\"line\","
-                     "\"smooth\":true,\"data\":[90,132,151,184,240,270,290]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            error->setText(chart->errorString());
+            error->setVisible(!error->text().isEmpty());
+        };
+        QObject::connect(chart, &EECharts::changed, error, showError);
+        showError();
+        const auto selected = [select, options]
+        { return options.value(select->value().toString()).toObject(); };
+        const auto restore = [select, live, chart, selected]
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"bar","barMaxWidth":28,"data":[120,182,191,234,290,330,310]},{"name":"Desktop","type":"bar","barMaxWidth":28,"data":[90,132,151,184,240,270,290]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"bar\","
-                     "\"barMaxWidth\":28,\"data\":[120,182,191,234,290,330,310]},{\"name\":\"Desktop\",\"type\":"
-                     "\"bar\",\"barMaxWidth\":28,\"data\":[90,132,151,184,240,270,290]}]})chart\").object();auto "
-                     "*deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            live->setChecked(false);
+            live->setEnabled(select->options().value(select->currentIndex()).toMap().value("live").toBool());
+            chart->setOption(selected());
+        };
+        QObject::connect(reset, &EButton::clicked, chart, restore);
+        QObject::connect(select, &ESelect::valueChanged, chart, restore);
+        restore();
+        auto *timer = new QTimer(chart);
+        timer->setInterval(1500);
+        const auto syncUpdates = [chart, live, timer]
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"bottom":12},"series":[{"type":"pie","radius":["42%","68%"],"center":["50%","46%"],"label":{"show":true},"data":[{"value":1048,"name":"Search"},{"value":735,"name":"Direct"},{"value":580,"name":"Referral"},{"value":484,"name":"Social"}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartDoughnut"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{"
-                     "\"bottom\":12},\"series\":[{\"type\":\"pie\",\"radius\":[\"42%\",\"68%\"],\"center\":[\"50%\","
-                     "\"46%\"],\"label\":{\"show\":true},\"data\":[{\"value\":1048,\"name\":\"Search\"},{\"value\":735,"
-                     "\"name\":\"Direct\"},{\"value\":580,\"name\":\"Referral\"},{\"value\":484,\"name\":\"Social\"}]}]"
-                     "})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            if (chart->isReady() && live->isEnabled() && live->isChecked())
+                timer->start();
+            else
+                timer->stop();
+        };
+        QObject::connect(live, &ESwitch::toggled, timer, syncUpdates);
+        QObject::connect(chart, &EECharts::readyChanged, timer, syncUpdates);
+        QObject::connect(timer, &QTimer::timeout, chart, [chart] { updateChartData(chart); });
+        QObject::connect(chart, &EECharts::dataZoomed, status, [status, chinese]
+        { status->setText(chinese ? QStringLiteral("缩放范围已更新") : QString("Zoom range updated")); });
+        QObject::connect(chart, &EECharts::legendSelected, status, [status, chinese](const QVariantMap &point)
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"value"},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"scatter","symbolSize":14,"data":[[10,12],[18,24],[26,19],[34,42],[42,36],[50,58],[58,52]]},{"name":"Desktop","type":"scatter","symbolSize":14,"data":[[12,20],[20,14],[28,31],[36,28],[44,49],[52,42],[60,64]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartScatter"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"value\"},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":"
-                     "\"inside\"},{\"type\":\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\","
-                     "\"type\":\"scatter\",\"symbolSize\":14,\"data\":[[10,12],[18,24],[26,19],[34,42],[42,36],[50,58],"
-                     "[58,52]]},{\"name\":\"Desktop\",\"type\":\"scatter\",\"symbolSize\":14,\"data\":[[12,20],[20,14],"
-                     "[28,31],[36,28],[44,49],[52,42],[60,64]]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            const auto pattern = chinese ? QStringLiteral("图例：%1") : QString("Legend: %1");
+            status->setText(pattern.arg(point.value("name").toString()));
+        });
+        QObject::connect(chart, &EECharts::clicked, status, [status, chinese](const QVariantMap &point)
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"line","smooth":true,"data":[120,182,191,234,290,330,310],"areaStyle":{"opacity":0.2}},{"name":"Desktop","type":"line","smooth":true,"data":[90,132,151,184,240,270,290],"areaStyle":{"opacity":0.2}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartArea"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"line\","
-                     "\"smooth\":true,\"data\":[120,182,191,234,290,330,310],\"areaStyle\":{\"opacity\":0.2}},{"
-                     "\"name\":\"Desktop\",\"type\":\"line\",\"smooth\":true,\"data\":[90,132,151,184,240,270,290],"
-                     "\"areaStyle\":{\"opacity\":0.2}}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            const auto pattern = chinese ? QStringLiteral("已选择 %1：%2") : QString("Selected %1: %2");
+            const auto value = point.value("value");
+            status->setText(pattern.arg(point.value("name").toString(),
+                                        value.userType() == QMetaType::QVariantList ? value.toStringList().join(',')
+                                                                                    : value.toString()));
+        });
+        ExampleCase explorer{tr("EChartsExplorer"), chartSource(selected(), chinese), preview};
+        explorer.bindSource = [select, selected, chinese](ECodeView *code)
         {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"line","smooth":true,"data":[120,182,191,234,290,330,310],"areaStyle":{"opacity":0.2},"stack":"total"},{"name":"Desktop","type":"line","smooth":true,"data":[90,132,151,184,240,270,290],"areaStyle":{"opacity":0.2},"stack":"total"}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartStackedLine"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"line\","
-                     "\"smooth\":true,\"data\":[120,182,191,234,290,330,310],\"areaStyle\":{\"opacity\":0.2},\"stack\":"
-                     "\"total\"},{\"name\":\"Desktop\",\"type\":\"line\",\"smooth\":true,\"data\":[90,132,151,184,240,"
-                     "270,290],\"areaStyle\":{\"opacity\":0.2},\"stack\":\"total\"}]})chart\").object();auto "
-                     "*deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"line","smooth":false,"data":[120,182,191,234,290,330,310],"step":"middle"},{"name":"Desktop","type":"line","smooth":false,"data":[90,132,151,184,240,270,290],"step":"middle"}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartStepLine"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"line\","
-                     "\"smooth\":false,\"data\":[120,182,191,234,290,330,310],\"step\":\"middle\"},{\"name\":"
-                     "\"Desktop\",\"type\":\"line\",\"smooth\":false,\"data\":[90,132,151,184,240,270,290],\"step\":"
-                     "\"middle\"}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"value"},"yAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"series":[{"name":"Mobile","type":"bar","barMaxWidth":28,"data":[120,182,191,234,290,330,310]},{"name":"Desktop","type":"bar","barMaxWidth":28,"data":[90,132,151,184,240,270,290]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartHorizontalBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"value\"},\"yAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\","
-                     "\"Wed\",\"Thu\",\"Fri\",\"Sat\",\"Sun\"]},\"series\":[{\"name\":\"Mobile\",\"type\":\"bar\","
-                     "\"barMaxWidth\":28,\"data\":[120,182,191,234,290,330,310]},{\"name\":\"Desktop\",\"type\":"
-                     "\"bar\",\"barMaxWidth\":28,\"data\":[90,132,151,184,240,270,290]}]})chart\").object();auto "
-                     "*deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"bar","barMaxWidth":28,"data":[120,182,191,234,290,330,310],"stack":"total"},{"name":"Desktop","type":"bar","barMaxWidth":28,"data":[90,132,151,184,240,270,290],"stack":"total"}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartStackedBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\"},{\"type\":"
-                     "\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\",\"type\":\"bar\","
-                     "\"barMaxWidth\":28,\"data\":[120,182,191,234,290,330,310],\"stack\":\"total\"},{\"name\":"
-                     "\"Desktop\",\"type\":\"bar\",\"barMaxWidth\":28,\"data\":[90,132,151,184,240,270,290],\"stack\":"
-                     "\"total\"}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"value"},"yAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"series":[{"name":"Mobile","type":"bar","barMaxWidth":28,"data":[120,182,191,234,290,330,310]},{"name":"Desktop","type":"bar","barMaxWidth":28,"data":[-90,-132,-151,-184,-240,-270,-290]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartNegativeBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"value\"},\"yAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\","
-                     "\"Wed\",\"Thu\",\"Fri\",\"Sat\",\"Sun\"]},\"series\":[{\"name\":\"Mobile\",\"type\":\"bar\","
-                     "\"barMaxWidth\":28,\"data\":[120,182,191,234,290,330,310]},{\"name\":\"Desktop\",\"type\":"
-                     "\"bar\",\"barMaxWidth\":28,\"data\":[-90,-132,-151,-184,-240,-270,-290]}]})chart\").object();"
-                     "auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":[{"type":"value"},{"type":"value","max":100}],"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"bar","barMaxWidth":28,"data":[120,182,191,234,290,330,310]},{"name":"Desktop","type":"line","barMaxWidth":28,"data":[32,48,45,60,76,90,85],"yAxisIndex":1}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartMixed"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\","
-                     "\"Sun\"]},\"yAxis\":[{\"type\":\"value\"},{\"type\":\"value\",\"max\":100}],\"dataZoom\":[{"
-                     "\"type\":\"inside\"},{\"type\":\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":"
-                     "\"Mobile\",\"type\":\"bar\",\"barMaxWidth\":28,\"data\":[120,182,191,234,290,330,310]},{\"name\":"
-                     "\"Desktop\",\"type\":\"line\",\"barMaxWidth\":28,\"data\":[32,48,45,60,76,90,85],\"yAxisIndex\":"
-                     "1}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"bottom":12},"series":[{"type":"pie","radius":"65%","center":["50%","46%"],"label":{"show":true},"data":[{"value":1048,"name":"Search"},{"value":735,"name":"Direct"},{"value":580,"name":"Referral"},{"value":484,"name":"Social"}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartPie"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{"
-                     "\"bottom\":12},\"series\":[{\"type\":\"pie\",\"radius\":\"65%\",\"center\":[\"50%\",\"46%\"],"
-                     "\"label\":{\"show\":true},\"data\":[{\"value\":1048,\"name\":\"Search\"},{\"value\":735,\"name\":"
-                     "\"Direct\"},{\"value\":580,\"name\":\"Referral\"},{\"value\":484,\"name\":\"Social\"}]}]})"
-                     "chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"bottom":12},"series":[{"type":"pie","radius":["20%","68%"],"center":["50%","46%"],"label":{"show":true},"data":[{"value":1048,"name":"Search"},{"value":735,"name":"Direct"},{"value":580,"name":"Referral"},{"value":484,"name":"Social"}],"roseType":"area"}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartRose"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{"
-                     "\"bottom\":12},\"series\":[{\"type\":\"pie\",\"radius\":[\"20%\",\"68%\"],\"center\":[\"50%\","
-                     "\"46%\"],\"label\":{\"show\":true},\"data\":[{\"value\":1048,\"name\":\"Search\"},{\"value\":735,"
-                     "\"name\":\"Direct\"},{\"value\":580,\"name\":\"Referral\"},{\"value\":484,\"name\":\"Social\"}],"
-                     "\"roseType\":\"area\"}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"bottom":12},"series":[{"type":"pie","radius":["48%","68%"],"center":["50%","46%"],"label":{"show":true},"data":[{"value":1048,"name":"Search"},{"value":735,"name":"Direct"},{"value":580,"name":"Referral"},{"value":484,"name":"Social"}]},{"type":"pie","radius":["20%","38%"],"center":["50%","46%"],"label":{"position":"inside"},"data":[{"name":"Mobile","value":60},{"name":"Desktop","value":40}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartNestedPie"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{"
-                     "\"bottom\":12},\"series\":[{\"type\":\"pie\",\"radius\":[\"48%\",\"68%\"],\"center\":[\"50%\","
-                     "\"46%\"],\"label\":{\"show\":true},\"data\":[{\"value\":1048,\"name\":\"Search\"},{\"value\":735,"
-                     "\"name\":\"Direct\"},{\"value\":580,\"name\":\"Referral\"},{\"value\":484,\"name\":\"Social\"}]},"
-                     "{\"type\":\"pie\",\"radius\":[\"20%\",\"38%\"],\"center\":[\"50%\",\"46%\"],\"label\":{"
-                     "\"position\":\"inside\"},\"data\":[{\"name\":\"Mobile\",\"value\":60},{\"name\":\"Desktop\","
-                     "\"value\":40}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"value"},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"scatter","symbolSize":14,"data":[{"value":[10,12],"symbolSize":12},{"value":[18,24],"symbolSize":18},{"value":[26,19],"symbolSize":24},{"value":[34,42],"symbolSize":30},{"value":[42,36],"symbolSize":36},{"value":[50,58],"symbolSize":42},{"value":[58,52],"symbolSize":48}]},{"name":"Desktop","type":"scatter","symbolSize":14,"data":[{"value":[12,20],"symbolSize":12},{"value":[20,14],"symbolSize":18},{"value":[28,31],"symbolSize":24},{"value":[36,28],"symbolSize":30},{"value":[44,49],"symbolSize":36},{"value":[52,42],"symbolSize":42},{"value":[60,64],"symbolSize":48}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartBubble"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"value\"},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":"
-                     "\"inside\"},{\"type\":\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\","
-                     "\"type\":\"scatter\",\"symbolSize\":14,\"data\":[{\"value\":[10,12],\"symbolSize\":12},{"
-                     "\"value\":[18,24],\"symbolSize\":18},{\"value\":[26,19],\"symbolSize\":24},{\"value\":[34,42],"
-                     "\"symbolSize\":30},{\"value\":[42,36],\"symbolSize\":36},{\"value\":[50,58],\"symbolSize\":42},{"
-                     "\"value\":[58,52],\"symbolSize\":48}]},{\"name\":\"Desktop\",\"type\":\"scatter\",\"symbolSize\":"
-                     "14,\"data\":[{\"value\":[12,20],\"symbolSize\":12},{\"value\":[20,14],\"symbolSize\":18},{"
-                     "\"value\":[28,31],\"symbolSize\":24},{\"value\":[36,28],\"symbolSize\":30},{\"value\":[44,49],"
-                     "\"symbolSize\":36},{\"value\":[52,42],\"symbolSize\":42},{\"value\":[60,64],\"symbolSize\":48}]}]"
-                     "})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"top":8,"data":["Mobile","Desktop"]},"grid":{"left":48,"right":24,"top":56,"bottom":72},"xAxis":{"type":"value"},"yAxis":{"type":"value"},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":12}],"series":[{"name":"Mobile","type":"effectScatter","symbolSize":14,"data":[[10,12],[18,24],[26,19],[34,42],[42,36],[50,58],[58,52]],"rippleEffect":{"scale":3,"brushType":"stroke"}},{"name":"Desktop","type":"effectScatter","symbolSize":14,"data":[[12,20],[20,14],[28,31],[36,28],[44,49],[52,42],[60,64]],"rippleEffect":{"scale":3,"brushType":"stroke"}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartEffectScatter"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{\"top\":"
-                     "8,\"data\":[\"Mobile\",\"Desktop\"]},\"grid\":{\"left\":48,\"right\":24,\"top\":56,\"bottom\":72}"
-                     ",\"xAxis\":{\"type\":\"value\"},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":"
-                     "\"inside\"},{\"type\":\"slider\",\"height\":20,\"bottom\":12}],\"series\":[{\"name\":\"Mobile\","
-                     "\"type\":\"effectScatter\",\"symbolSize\":14,\"data\":[[10,12],[18,24],[26,19],[34,42],[42,36],["
-                     "50,58],[58,52]],\"rippleEffect\":{\"scale\":3,\"brushType\":\"stroke\"}},{\"name\":\"Desktop\","
-                     "\"type\":\"effectScatter\",\"symbolSize\":14,\"data\":[[12,20],[20,14],[28,31],[36,28],[44,49],["
-                     "52,42],[60,64]],\"rippleEffect\":{\"scale\":3,\"brushType\":\"stroke\"}}]})chart\").object();"
-                     "auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"legend":{"bottom":0},"radar":{"radius":"65%","indicator":[{"name":"Speed","max":100},{"name":"Quality","max":100},{"name":"Cost","max":100},{"name":"Reliability","max":100},{"name":"Coverage","max":100}]},"series":[{"type":"radar","areaStyle":{"opacity":0.15},"data":[{"name":"Mobile","value":[90,80,60,85,75]},{"name":"Desktop","value":[70,95,80,90,60]}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartRadar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"legend\":{\"bottom\":0},\"radar\":{"
-                     "\"radius\":\"65%\",\"indicator\":[{\"name\":\"Speed\",\"max\":100},{\"name\":\"Quality\",\"max\":"
-                     "100},{\"name\":\"Cost\",\"max\":100},{\"name\":\"Reliability\",\"max\":100},{\"name\":"
-                     "\"Coverage\",\"max\":100}]},\"series\":[{\"type\":\"radar\",\"areaStyle\":{\"opacity\":0.15},"
-                     "\"data\":[{\"name\":\"Mobile\",\"value\":[90,80,60,85,75]},{\"name\":\"Desktop\",\"value\":[70,"
-                     "95,80,90,60]}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"gauge","min":0,"max":100,"radius":"80%","detail":{"formatter":"{value}%"},"data":[{"name":"Completion","value":72}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartGauge"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"gauge\",\"min\":"
-                     "0,\"max\":100,\"radius\":\"80%\",\"detail\":{\"formatter\":\"{value}%\"},\"data\":[{\"name\":"
-                     "\"Completion\",\"value\":72}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"gauge","min":0,"max":100,"radius":"80%","detail":{"formatter":"{value}%"},"data":[{"name":"Completion","value":72}],"startAngle":90,"endAngle":-270,"progress":{"show":true,"roundCap":true},"pointer":{"show":false},"axisLine":{"lineStyle":{"width":20}},"axisTick":{"show":false},"splitLine":{"show":false},"axisLabel":{"show":false}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartProgressGauge"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"gauge\",\"min\":"
-                     "0,\"max\":100,\"radius\":\"80%\",\"detail\":{\"formatter\":\"{value}%\"},\"data\":[{\"name\":"
-                     "\"Completion\",\"value\":72}],\"startAngle\":90,\"endAngle\":-270,\"progress\":{\"show\":true,"
-                     "\"roundCap\":true},\"pointer\":{\"show\":false},\"axisLine\":{\"lineStyle\":{\"width\":20}},"
-                     "\"axisTick\":{\"show\":false},\"splitLine\":{\"show\":false},\"axisLabel\":{\"show\":false}}]})"
-                     "chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"legend":{"bottom":0},"series":[{"type":"funnel","top":20,"bottom":50,"left":"15%","width":"70%","label":{"position":"inside"},"data":[{"name":"Visitors","value":100},{"name":"Signups","value":82},{"name":"Trials","value":64},{"name":"Orders","value":46},{"name":"Renewals","value":28}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartFunnel"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"legend\":{"
-                     "\"bottom\":0},\"series\":[{\"type\":\"funnel\",\"top\":20,\"bottom\":50,\"left\":\"15%\","
-                     "\"width\":\"70%\",\"label\":{\"position\":\"inside\"},\"data\":[{\"name\":\"Visitors\",\"value\":"
-                     "100},{\"name\":\"Signups\",\"value\":82},{\"name\":\"Trials\",\"value\":64},{\"name\":\"Orders\","
-                     "\"value\":46},{\"name\":\"Renewals\",\"value\":28}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"grid":{"left":55,"right":25,"top":25,"bottom":75},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"type":"category","data":["00:00","06:00","12:00","18:00"]},"visualMap":{"min":0,"max":100,"orient":"horizontal","left":"center","bottom":0},"series":[{"type":"heatmap","label":{"show":true},"data":[[0,0,0],[0,1,23],[0,2,46],[0,3,69],[1,0,19],[1,1,42],[1,2,65],[1,3,88],[2,0,38],[2,1,61],[2,2,84],[2,3,6],[3,0,57],[3,1,80],[3,2,2],[3,3,25],[4,0,76],[4,1,99],[4,2,21],[4,3,44],[5,0,95],[5,1,17],[5,2,40],[5,3,63],[6,0,13],[6,1,36],[6,2,59],[6,3,82]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartHeatmap"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"grid\":{\"left\":55,\"right\":25,"
-                     "\"top\":25,\"bottom\":75},\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\","
-                     "\"Thu\",\"Fri\",\"Sat\",\"Sun\"]},\"yAxis\":{\"type\":\"category\",\"data\":[\"00:00\",\"06:00\","
-                     "\"12:00\",\"18:00\"]},\"visualMap\":{\"min\":0,\"max\":100,\"orient\":\"horizontal\",\"left\":"
-                     "\"center\",\"bottom\":0},\"series\":[{\"type\":\"heatmap\",\"label\":{\"show\":true},\"data\":[["
-                     "0,0,0],[0,1,23],[0,2,46],[0,3,69],[1,0,19],[1,1,42],[1,2,65],[1,3,88],[2,0,38],[2,1,61],[2,2,84],"
-                     "[2,3,6],[3,0,57],[3,1,80],[3,2,2],[3,3,25],[4,0,76],[4,1,99],[4,2,21],[4,3,44],[5,0,95],[5,1,17],"
-                     "[5,2,40],[5,3,63],[6,0,13],[6,1,36],[6,2,59],[6,3,82]]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"calendar":{"top":65,"left":60,"right":30,"range":"2026-10","cellSize":["auto","auto"],"yearLabel":{"show":false},"bottom":70},"visualMap":{"min":0,"max":100,"orient":"horizontal","left":"center","bottom":0},"series":[{"type":"heatmap","coordinateSystem":"calendar","data":[["2026-10-01",17],["2026-10-02",34],["2026-10-03",51],["2026-10-04",68],["2026-10-05",85],["2026-10-06",1],["2026-10-07",18],["2026-10-08",35],["2026-10-09",52],["2026-10-10",69],["2026-10-11",86],["2026-10-12",2],["2026-10-13",19],["2026-10-14",36],["2026-10-15",53],["2026-10-16",70],["2026-10-17",87],["2026-10-18",3],["2026-10-19",20],["2026-10-20",37],["2026-10-21",54],["2026-10-22",71],["2026-10-23",88],["2026-10-24",4],["2026-10-25",21],["2026-10-26",38],["2026-10-27",55],["2026-10-28",72],["2026-10-29",89],["2026-10-30",5],["2026-10-31",22]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartCalendar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"calendar\":{\"top\":65,\"left\":60,"
-                     "\"right\":30,\"range\":\"2026-10\",\"cellSize\":[\"auto\",\"auto\"],\"yearLabel\":{\"show\":"
-                     "false},\"bottom\":70},\"visualMap\":{\"min\":0,\"max\":100,\"orient\":\"horizontal\",\"left\":"
-                     "\"center\",\"bottom\":0},\"series\":[{\"type\":\"heatmap\",\"coordinateSystem\":\"calendar\","
-                     "\"data\":[[\"2026-10-01\",17],[\"2026-10-02\",34],[\"2026-10-03\",51],[\"2026-10-04\",68],["
-                     "\"2026-10-05\",85],[\"2026-10-06\",1],[\"2026-10-07\",18],[\"2026-10-08\",35],[\"2026-10-09\",52]"
-                     ",[\"2026-10-10\",69],[\"2026-10-11\",86],[\"2026-10-12\",2],[\"2026-10-13\",19],[\"2026-10-14\","
-                     "36],[\"2026-10-15\",53],[\"2026-10-16\",70],[\"2026-10-17\",87],[\"2026-10-18\",3],[\"2026-10-"
-                     "19\",20],[\"2026-10-20\",37],[\"2026-10-21\",54],[\"2026-10-22\",71],[\"2026-10-23\",88],[\"2026-"
-                     "10-24\",4],[\"2026-10-25\",21],[\"2026-10-26\",38],[\"2026-10-27\",55],[\"2026-10-28\",72],["
-                     "\"2026-10-29\",89],[\"2026-10-30\",5],[\"2026-10-31\",22]]}]})chart\").object();auto "
-                     "*deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"grid":{"left":55,"right":25,"top":25,"bottom":65},"xAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]},"yAxis":{"scale":true},"dataZoom":[{"type":"inside"},{"type":"slider","height":20,"bottom":0}],"series":[{"type":"candlestick","data":[[20,25,18,28],[25,23,20,29],[23,30,21,32],[30,28,26,34],[28,35,27,38],[35,33,31,39],[33,40,32,42]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartCandlestick"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"grid\":{\"left\":"
-                     "55,\"right\":25,\"top\":25,\"bottom\":65},\"xAxis\":{\"type\":\"category\",\"data\":[\"Mon\","
-                     "\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\",\"Sun\"]},\"yAxis\":{\"scale\":true},\"dataZoom\":[{"
-                     "\"type\":\"inside\"},{\"type\":\"slider\",\"height\":20,\"bottom\":0}],\"series\":[{\"type\":"
-                     "\"candlestick\",\"data\":[[20,25,18,28],[25,23,20,29],[23,30,21,32],[30,28,26,34],[28,35,27,38],["
-                     "35,33,31,39],[33,40,32,42]]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"grid":{"left":50,"right":25,"top":25,"bottom":40},"xAxis":{"type":"category","data":["Mobile","Desktop","Search","Social"]},"yAxis":{"type":"value"},"series":[{"type":"boxplot","data":[[5,15,25,35,50],[10,25,40,55,70],[8,20,32,48,65],[12,30,45,62,85]]},{"type":"scatter","data":[[0,65],[2,80],[3,95]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartBoxplot"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"grid\":{\"left\":"
-                     "50,\"right\":25,\"top\":25,\"bottom\":40},\"xAxis\":{\"type\":\"category\",\"data\":[\"Mobile\","
-                     "\"Desktop\",\"Search\",\"Social\"]},\"yAxis\":{\"type\":\"value\"},\"series\":[{\"type\":"
-                     "\"boxplot\",\"data\":[[5,15,25,35,50],[10,25,40,55,70],[8,20,32,48,65],[12,30,45,62,85]]},{"
-                     "\"type\":\"scatter\",\"data\":[[0,65],[2,80],[3,95]]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"graph","layout":"circular","roam":true,"symbolSize":64,"label":{"show":true},"edgeSymbol":["none","arrow"],"lineStyle":{"curveness":0.15},"data":[{"name":"Client"},{"name":"Gateway"},{"name":"Service"},{"name":"Storage"},{"name":"Cache"}],"links":[{"source":"Client","target":"Gateway"},{"source":"Gateway","target":"Service"},{"source":"Service","target":"Storage"},{"source":"Service","target":"Cache"},{"source":"Client","target":"Cache"}],"top":35,"bottom":35}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartGraph"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"graph\","
-                     "\"layout\":\"circular\",\"roam\":true,\"symbolSize\":64,\"label\":{\"show\":true},\"edgeSymbol\":"
-                     "[\"none\",\"arrow\"],\"lineStyle\":{\"curveness\":0.15},\"data\":[{\"name\":\"Client\"},{"
-                     "\"name\":\"Gateway\"},{\"name\":\"Service\"},{\"name\":\"Storage\"},{\"name\":\"Cache\"}],"
-                     "\"links\":[{\"source\":\"Client\",\"target\":\"Gateway\"},{\"source\":\"Gateway\",\"target\":"
-                     "\"Service\"},{\"source\":\"Service\",\"target\":\"Storage\"},{\"source\":\"Service\",\"target\":"
-                     "\"Cache\"},{\"source\":\"Client\",\"target\":\"Cache\"}],\"top\":35,\"bottom\":35}]})chart\")."
-                     "object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"tree","top":30,"bottom":30,"left":"12%","right":"18%","symbolSize":12,"initialTreeDepth":-1,"label":{"position":"left"},"leaves":{"label":{"position":"right"}},"data":[{"name":"EUI","children":[{"name":"Interface","children":[{"name":"QML"},{"name":"Controls"}]},{"name":"Engine","children":[{"name":"C++"},{"name":"Rendering"}]}]}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartTree"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"tree\",\"top\":"
-                     "30,\"bottom\":30,\"left\":\"12%\",\"right\":\"18%\",\"symbolSize\":12,\"initialTreeDepth\":-1,"
-                     "\"label\":{\"position\":\"left\"},\"leaves\":{\"label\":{\"position\":\"right\"}},\"data\":[{"
-                     "\"name\":\"EUI\",\"children\":[{\"name\":\"Interface\",\"children\":[{\"name\":\"QML\"},{"
-                     "\"name\":\"Controls\"}]},{\"name\":\"Engine\",\"children\":[{\"name\":\"C++\"},{\"name\":"
-                     "\"Rendering\"}]}]}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"tree","top":30,"bottom":30,"left":"10%","right":"10%","symbolSize":12,"initialTreeDepth":-1,"label":{"position":"right","distance":8},"leaves":{"label":{"position":"right"}},"data":[{"name":"EUI","children":[{"name":"Interface","children":[{"name":"QML"},{"name":"Controls"}]},{"name":"Engine","children":[{"name":"C++"},{"name":"Rendering"}]}]}],"layout":"radial"}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartRadialTree"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"tree\",\"top\":"
-                     "30,\"bottom\":30,\"left\":\"10%\",\"right\":\"10%\",\"symbolSize\":12,\"initialTreeDepth\":-1,"
-                     "\"label\":{\"position\":\"right\",\"distance\":8},\"leaves\":{\"label\":{\"position\":\"right\"}}"
-                     ",\"data\":[{\"name\":\"EUI\",\"children\":[{\"name\":\"Interface\",\"children\":[{\"name\":"
-                     "\"QML\"},{\"name\":\"Controls\"}]},{\"name\":\"Engine\",\"children\":[{\"name\":\"C++\"},{"
-                     "\"name\":\"Rendering\"}]}]}],\"layout\":\"radial\"}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"treemap","top":15,"bottom":35,"left":10,"right":10,"upperLabel":{"show":true,"height":24,"color":"#303133"},"data":[{"name":"Mobile","value":60,"children":[{"name":"Search","value":35},{"name":"Social","value":25}]},{"name":"Desktop","value":40,"children":[{"name":"Direct","value":25},{"name":"Referral","value":15}]}],"itemStyle":{"borderColor":"#e8edf4","borderWidth":3,"gapWidth":3}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartTreemap"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"treemap\","
-                     "\"top\":15,\"bottom\":35,\"left\":10,\"right\":10,\"upperLabel\":{\"show\":true,\"height\":24,"
-                     "\"color\":\"#303133\"},\"data\":[{\"name\":\"Mobile\",\"value\":60,\"children\":[{\"name\":"
-                     "\"Search\",\"value\":35},{\"name\":\"Social\",\"value\":25}]},{\"name\":\"Desktop\",\"value\":40,"
-                     "\"children\":[{\"name\":\"Direct\",\"value\":25},{\"name\":\"Referral\",\"value\":15}]}],"
-                     "\"itemStyle\":{\"borderColor\":\"#e8edf4\",\"borderWidth\":3,\"gapWidth\":3}}]})chart\").object()"
-                     ";auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"series":[{"type":"sunburst","radius":["15%","80%"],"label":{"rotate":"radial"},"data":[{"name":"Mobile","value":60,"children":[{"name":"Search","value":35},{"name":"Social","value":25}]},{"name":"Desktop","value":40,"children":[{"name":"Direct","value":25},{"name":"Referral","value":15}]}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartSunburst"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"series\":[{\"type\":\"sunburst\","
-                     "\"radius\":[\"15%\",\"80%\"],\"label\":{\"rotate\":\"radial\"},\"data\":[{\"name\":\"Mobile\","
-                     "\"value\":60,\"children\":[{\"name\":\"Search\",\"value\":35},{\"name\":\"Social\",\"value\":25}]"
-                     "},{\"name\":\"Desktop\",\"value\":40,\"children\":[{\"name\":\"Direct\",\"value\":25},{\"name\":"
-                     "\"Referral\",\"value\":15}]}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"item"},"series":[{"type":"sankey","left":35,"right":90,"top":25,"bottom":25,"lineStyle":{"color":"source","curveness":0.5},"data":[{"name":"Search"},{"name":"Social"},{"name":"Mobile"},{"name":"Desktop"},{"name":"Orders"}],"links":[{"source":"Search","target":"Mobile","value":40},{"source":"Search","target":"Desktop","value":25},{"source":"Social","target":"Mobile","value":30},{"source":"Social","target":"Desktop","value":15},{"source":"Mobile","target":"Orders","value":55},{"source":"Desktop","target":"Orders","value":30}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartSankey"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"item\"},\"series\":[{"
-                     "\"type\":\"sankey\",\"left\":35,\"right\":90,\"top\":25,\"bottom\":25,\"lineStyle\":{\"color\":"
-                     "\"source\",\"curveness\":0.5},\"data\":[{\"name\":\"Search\"},{\"name\":\"Social\"},{\"name\":"
-                     "\"Mobile\"},{\"name\":\"Desktop\"},{\"name\":\"Orders\"}],\"links\":[{\"source\":\"Search\","
-                     "\"target\":\"Mobile\",\"value\":40},{\"source\":\"Search\",\"target\":\"Desktop\",\"value\":25},{"
-                     "\"source\":\"Social\",\"target\":\"Mobile\",\"value\":30},{\"source\":\"Social\",\"target\":"
-                     "\"Desktop\",\"value\":15},{\"source\":\"Mobile\",\"target\":\"Orders\",\"value\":55},{\"source\":"
-                     "\"Desktop\",\"target\":\"Orders\",\"value\":30}]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"parallel":{"left":55,"right":55,"top":40,"bottom":35},"parallelAxis":[{"dim":0,"name":"Speed","min":0,"max":100},{"dim":1,"name":"Quality","min":0,"max":100},{"dim":2,"name":"Cost","min":0,"max":100},{"dim":3,"name":"Reliability","min":0,"max":100},{"dim":4,"name":"Coverage","min":0,"max":100}],"series":[{"type":"parallel","lineStyle":{"width":2,"opacity":0.6},"data":[[90,80,60,85,75],[70,95,80,90,60],[60,70,95,65,90],[85,65,70,95,80]]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartParallel"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"parallel\":{\"left\":55,\"right\":55,\"top\":40,"
-                     "\"bottom\":35},\"parallelAxis\":[{\"dim\":0,\"name\":\"Speed\",\"min\":0,\"max\":100},{\"dim\":1,"
-                     "\"name\":\"Quality\",\"min\":0,\"max\":100},{\"dim\":2,\"name\":\"Cost\",\"min\":0,\"max\":100},{"
-                     "\"dim\":3,\"name\":\"Reliability\",\"min\":0,\"max\":100},{\"dim\":4,\"name\":\"Coverage\","
-                     "\"min\":0,\"max\":100}],\"series\":[{\"type\":\"parallel\",\"lineStyle\":{\"width\":2,"
-                     "\"opacity\":0.6},\"data\":[[90,80,60,85,75],[70,95,80,90,60],[60,70,95,65,90],[85,65,70,95,80]]}]"
-                     "})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"bottom":0},"singleAxis":{"type":"time","top":30,"bottom":60},"series":[{"type":"themeRiver","data":[["2026-10-01",23,"Mobile"],["2026-10-01",24,"Desktop"],["2026-10-01",25,"Search"],["2026-10-02",26,"Mobile"],["2026-10-02",28,"Desktop"],["2026-10-02",30,"Search"],["2026-10-03",29,"Mobile"],["2026-10-03",32,"Desktop"],["2026-10-03",35,"Search"],["2026-10-04",32,"Mobile"],["2026-10-04",36,"Desktop"],["2026-10-04",40,"Search"],["2026-10-05",35,"Mobile"],["2026-10-05",40,"Desktop"],["2026-10-05",45,"Search"],["2026-10-06",38,"Mobile"],["2026-10-06",44,"Desktop"],["2026-10-06",50,"Search"],["2026-10-07",41,"Mobile"],["2026-10-07",48,"Desktop"],["2026-10-07",20,"Search"],["2026-10-08",44,"Mobile"],["2026-10-08",52,"Desktop"],["2026-10-08",25,"Search"],["2026-10-09",47,"Mobile"],["2026-10-09",21,"Desktop"],["2026-10-09",30,"Search"],["2026-10-10",50,"Mobile"],["2026-10-10",25,"Desktop"],["2026-10-10",35,"Search"],["2026-10-11",53,"Mobile"],["2026-10-11",29,"Desktop"],["2026-10-11",40,"Search"],["2026-10-12",21,"Mobile"],["2026-10-12",33,"Desktop"],["2026-10-12",45,"Search"],["2026-10-13",24,"Mobile"],["2026-10-13",37,"Desktop"],["2026-10-13",50,"Search"],["2026-10-14",27,"Mobile"],["2026-10-14",41,"Desktop"],["2026-10-14",20,"Search"]],"label":{"show":false}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartThemeRiver"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{"
-                     "\"bottom\":0},\"singleAxis\":{\"type\":\"time\",\"top\":30,\"bottom\":60},\"series\":[{\"type\":"
-                     "\"themeRiver\",\"data\":[[\"2026-10-01\",23,\"Mobile\"],[\"2026-10-01\",24,\"Desktop\"],[\"2026-"
-                     "10-01\",25,\"Search\"],[\"2026-10-02\",26,\"Mobile\"],[\"2026-10-02\",28,\"Desktop\"],[\"2026-10-"
-                     "02\",30,\"Search\"],[\"2026-10-03\",29,\"Mobile\"],[\"2026-10-03\",32,\"Desktop\"],[\"2026-10-"
-                     "03\",35,\"Search\"],[\"2026-10-04\",32,\"Mobile\"],[\"2026-10-04\",36,\"Desktop\"],[\"2026-10-"
-                     "04\",40,\"Search\"],[\"2026-10-05\",35,\"Mobile\"],[\"2026-10-05\",40,\"Desktop\"],[\"2026-10-"
-                     "05\",45,\"Search\"],[\"2026-10-06\",38,\"Mobile\"],[\"2026-10-06\",44,\"Desktop\"],[\"2026-10-"
-                     "06\",50,\"Search\"],[\"2026-10-07\",41,\"Mobile\"],[\"2026-10-07\",48,\"Desktop\"],[\"2026-10-"
-                     "07\",20,\"Search\"],[\"2026-10-08\",44,\"Mobile\"],[\"2026-10-08\",52,\"Desktop\"],[\"2026-10-"
-                     "08\",25,\"Search\"],[\"2026-10-09\",47,\"Mobile\"],[\"2026-10-09\",21,\"Desktop\"],[\"2026-10-"
-                     "09\",30,\"Search\"],[\"2026-10-10\",50,\"Mobile\"],[\"2026-10-10\",25,\"Desktop\"],[\"2026-10-"
-                     "10\",35,\"Search\"],[\"2026-10-11\",53,\"Mobile\"],[\"2026-10-11\",29,\"Desktop\"],[\"2026-10-"
-                     "11\",40,\"Search\"],[\"2026-10-12\",21,\"Mobile\"],[\"2026-10-12\",33,\"Desktop\"],[\"2026-10-"
-                     "12\",45,\"Search\"],[\"2026-10-13\",24,\"Mobile\"],[\"2026-10-13\",37,\"Desktop\"],[\"2026-10-"
-                     "13\",50,\"Search\"],[\"2026-10-14\",27,\"Mobile\"],[\"2026-10-14\",41,\"Desktop\"],[\"2026-10-"
-                     "14\",20,\"Search\"]],\"label\":{\"show\":false}}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"legend":{"bottom":0},"polar":{"radius":"70%"},"angleAxis":{"type":"category","data":["Mon","Tue","Wed","Thu","Fri"]},"radiusAxis":{},"series":[{"name":"Mobile","type":"bar","coordinateSystem":"polar","stack":"total","data":[12,18,15,25,20]},{"name":"Desktop","type":"bar","coordinateSystem":"polar","stack":"total","data":[8,12,10,15,18]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartPolarBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"legend\":{\"bottom\":0},\"polar\":{"
-                     "\"radius\":\"70%\"},\"angleAxis\":{\"type\":\"category\",\"data\":[\"Mon\",\"Tue\",\"Wed\","
-                     "\"Thu\",\"Fri\"]},\"radiusAxis\":{},\"series\":[{\"name\":\"Mobile\",\"type\":\"bar\","
-                     "\"coordinateSystem\":\"polar\",\"stack\":\"total\",\"data\":[12,18,15,25,20]},{\"name\":"
-                     "\"Desktop\",\"type\":\"bar\",\"coordinateSystem\":\"polar\",\"stack\":\"total\",\"data\":[8,12,"
-                     "10,15,18]}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"grid":{"left":50,"right":25,"top":25,"bottom":40},"xAxis":{"type":"category","data":["QML","C++","Qt"]},"yAxis":{"type":"value"},"series":[{"type":"pictorialBar","symbol":"roundRect","symbolRepeat":true,"symbolSize":[35,10],"symbolMargin":3,"data":[75,92,86]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartPictorialBar"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"grid\":{\"left\":50,\"right\":25,"
-                     "\"top\":25,\"bottom\":40},\"xAxis\":{\"type\":\"category\",\"data\":[\"QML\",\"C++\",\"Qt\"]},"
-                     "\"yAxis\":{\"type\":\"value\"},\"series\":[{\"type\":\"pictorialBar\",\"symbol\":\"roundRect\","
-                     "\"symbolRepeat\":true,\"symbolSize\":[35,10],\"symbolMargin\":3,\"data\":[75,92,86]}]})chart\")."
-                     "object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{},"grid":{"left":35,"right":35,"top":25,"bottom":30},"xAxis":{"min":0,"max":100},"yAxis":{"min":0,"max":100},"series":[{"type":"lines","coordinateSystem":"cartesian2d","effect":{"show":true,"symbolSize":6},"lineStyle":{"width":2,"curveness":0.2},"data":[{"coords":[[10,20],[90,80]]},{"coords":[[10,80],[90,20]]},{"coords":[[10,50],[90,50]]}]}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartLines"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{},\"grid\":{\"left\":35,\"right\":35,"
-                     "\"top\":25,\"bottom\":30},\"xAxis\":{\"min\":0,\"max\":100},\"yAxis\":{\"min\":0,\"max\":100},"
-                     "\"series\":[{\"type\":\"lines\",\"coordinateSystem\":\"cartesian2d\",\"effect\":{\"show\":true,"
-                     "\"symbolSize\":6},\"lineStyle\":{\"width\":2,\"curveness\":0.2},\"data\":[{\"coords\":[[10,20],["
-                     "90,80]]},{\"coords\":[[10,80],[90,20]]},{\"coords\":[[10,50],[90,50]]}]}]})chart\").object();"
-                     "auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            const auto option =
-                QJsonDocument::fromJson(
-                    R"chart({"tooltip":{"trigger":"axis"},"legend":{"bottom":0},"grid":{"left":50,"right":25,"top":25,"bottom":65},"dataset":{"source":[["Product","Mobile","Desktop"],["QML",75,90],["C++",85,70],["Qt",95,80]]},"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"bar","encode":{"x":"Product","y":"Mobile"}},{"type":"bar","encode":{"x":"Product","y":"Desktop"}}]})chart")
-                    .object();
-            auto *deferred = new EDeferred(preview);
-            deferred->setPlaceholderHeight(360);
-            deferred->setFactory(
-                [option, chinese]
-                {
-                    auto *chart = new EECharts;
-                    chart->setFixedSize(640, 360);
-                    chart->setLanguage(chinese ? "zh" : "en");
-                    chart->setOption(option);
-                    return chart;
-                });
-            preview->addWidget(deferred);
-            cases.append(
-                {tr("ApacheChartDataset"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QFile>\n#include <QTimer>\n#include <QJsonArray>\n#include "
-                     "<QJsonDocument>\n#include <QStyledItemDelegate>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new "
-                     "EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nconst auto "
-                     "option=QJsonDocument::fromJson(R\"chart({\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{"
-                     "\"bottom\":0},\"grid\":{\"left\":50,\"right\":25,\"top\":25,\"bottom\":65},\"dataset\":{"
-                     "\"source\":[[\"Product\",\"Mobile\",\"Desktop\"],[\"QML\",75,90],[\"C++\",85,70],[\"Qt\",95,80]]}"
-                     ",\"xAxis\":{\"type\":\"category\"},\"yAxis\":{},\"series\":[{\"type\":\"bar\",\"encode\":{\"x\":"
-                     "\"Product\",\"y\":\"Mobile\"}},{\"type\":\"bar\",\"encode\":{\"x\":\"Product\",\"y\":\"Desktop\"}"
-                     "}]})chart\").object();auto *deferred=new "
-                     "EDeferred(preview);deferred->setPlaceholderHeight(360);deferred->setFactory([option,chinese]{"
-                     "auto *chart=new EECharts;chart->setFixedSize(640,360);chart->setLanguage(chinese ? \"zh\" : "
-                     "\"en\");chart->setOption(option);return chart;});preview->addWidget(deferred);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
+            const auto refresh = [code, selected, chinese] { code->setCode(chartSource(selected(), chinese)); };
+            QObject::connect(select, &ESelect::valueChanged, code, refresh);
+            refresh();
+        };
+        cases.prepend(explorer);
         return cases;
     }
     if (name == "ETour")
     {
         QList<ExampleCase> cases;
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            auto *target = new EButton(chinese ? QStringLiteral("启动引导") : QString("Start tour"), preview);
+            target->setObjectName("tourAction");
+            preview->addWidget(target);
+            auto *tour = new ETour(preview);
+            tour->setLocale(QLocale(chinese ? QLocale::Chinese : QLocale::English));
+            tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                                        {"title", chinese ? QStringLiteral("操作入口") : QString("Action entry")},
+                                        {"description",
+                                         chinese ? QStringLiteral("引导期间仍可点击目标。")
+                                                 : QString("The target remains clickable during the tour.")}},
+                            QVariantMap{{"title", chinese ? QStringLiteral("完成") : QString("Done")},
+                                        {"description",
+                                         chinese ? QStringLiteral("空目标的引导卡片自动居中。")
+                                                 : QString("A tour card without a target appears in the center.")}}});
+            QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+            tour->setPlacement("bottom-start");
+            tour->setTargetAreaClickable(true);
+            tour->setGap({{"offset", 8}, {"radius", 6}});
+            cases.append(
+                {tr("PlacementMasksAndTargetInteraction"),
+                 QString::fromUtf8(
+                     "#include <EUI.h>\n#include <QLocale>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *previ"
+                     "ew = new EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *target = new"
+                     " EButton(chinese ? QStringLiteral(\"启动引导\") : QString(\"Start tour\"), preview);\ntarget->setObjectName"
+                     "(\"tourAction\");\npreview->addWidget(target);\nauto *tour = new ETour(preview);\ntour->setLocale(QLoca"
+                     "le(chinese ? QLocale::Chinese : QLocale::English));\ntour->setSteps({QVariantMap{{\"target\", QVariant:"
+                     ":fromValue<QObject *>(target)},\n                            {\"title\", chinese ? QStringLiteral(\"操作入"
+                     "口\") : QString(\"Action entry\")},\n                            {\"description\",\n                    "
+                     "         chinese ? QStringLiteral(\"引导期间仍可点击目标。\")\n                                     : QString(\"Th"
+                     "e target remains clickable during the tour.\")}},\n                QVariantMap{{\"title\", chinese ? QS"
+                     "tringLiteral(\"完成\") : QString(\"Done\")},\n                            {\"description\",\n            "
+                     "                 chinese ? QStringLiteral(\"空目标的引导卡片自动居中。\")\n                                     : QS"
+                     "tring(\"A tour card without a target appears in the center.\")}}});\nQObject::connect(target, &EButton:"
+                     ":clicked, tour, &ETour::start);\ntour->setPlacement(\"bottom-start\");\ntour->setTargetAreaClickable(tr"
+                     "ue);\ntour->setGap({{\"offset\", 8}, {\"radius\", 6}});\n")
+                     .replace("const bool chinese = true",
+                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 preview});
+        }
         {
             auto *preview = new EContainer(parent);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
@@ -12722,44 +11904,116 @@ preview->addWidget(image);
         }
         {
             auto *preview = new EContainer(parent);
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *target = new EButton(chinese ? QStringLiteral("启动引导") : QString("Start tour"), preview);
-            target->setObjectName("tourAction");
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *target = new EButton(text("StartTour"), preview);
             preview->addWidget(target);
             auto *tour = new ETour(preview);
-            tour->setLocale(QLocale(chinese ? QLocale::Chinese : QLocale::English));
+            tour->setGap({{"offset", 8}, {"radius", 12}});
             tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
-                                        {"title", chinese ? QStringLiteral("操作入口") : QString("Action entry")},
-                                        {"description",
-                                         chinese ? QStringLiteral("引导期间仍可点击目标。")
-                                                 : QString("The target remains clickable during the tour.")}},
-                            QVariantMap{{"title", chinese ? QStringLiteral("完成") : QString("Done")},
-                                        {"description",
-                                         chinese ? QStringLiteral("空目标的引导卡片自动居中。")
-                                                 : QString("A tour card without a target appears in the center.")}}});
+                                        {"title", text("CreateProject")},
+                                        {"description", text("StartYourWorkHere")}},
+                            QVariantMap{{"title", text("Ready2")}, {"description", text("ContinueExploringTheComponents")}}});
             QObject::connect(target, &EButton::clicked, tour, &ETour::start);
-            tour->setPlacement("bottom-start");
-            tour->setTargetAreaClickable(true);
-            tour->setGap({{"offset", 8}, {"radius", 6}});
             cases.append(
-                {tr("PlacementMasksAndTargetInteraction"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QLocale>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *previ"
-                     "ew = new EContainer(parent);\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto *target = new"
-                     " EButton(chinese ? QStringLiteral(\"启动引导\") : QString(\"Start tour\"), preview);\ntarget->setObjectName"
-                     "(\"tourAction\");\npreview->addWidget(target);\nauto *tour = new ETour(preview);\ntour->setLocale(QLoca"
-                     "le(chinese ? QLocale::Chinese : QLocale::English));\ntour->setSteps({QVariantMap{{\"target\", QVariant:"
-                     ":fromValue<QObject *>(target)},\n                            {\"title\", chinese ? QStringLiteral(\"操作入"
-                     "口\") : QString(\"Action entry\")},\n                            {\"description\",\n                    "
-                     "         chinese ? QStringLiteral(\"引导期间仍可点击目标。\")\n                                     : QString(\"Th"
-                     "e target remains clickable during the tour.\")}},\n                QVariantMap{{\"title\", chinese ? QS"
-                     "tringLiteral(\"完成\") : QString(\"Done\")},\n                            {\"description\",\n            "
-                     "                 chinese ? QStringLiteral(\"空目标的引导卡片自动居中。\")\n                                     : QS"
-                     "tring(\"A tour card without a target appears in the center.\")}}});\nQObject::connect(target, &EButton:"
-                     ":clicked, tour, &ETour::start);\ntour->setPlacement(\"bottom-start\");\ntour->setTargetAreaClickable(tr"
-                     "ue);\ntour->setGap({{\"offset\", 8}, {\"radius\", 6}});\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *target = new EButton(text("StartTour"), preview);
+preview->addWidget(target);
+auto *tour = new ETour(preview);
+tour->setGap({{"offset", 8}, {"radius", 12}});
+tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                            {"title", text("CreateProject")},
+                            {"description", text("StartYourWorkHere")}},
+                QVariantMap{{"title", text("Ready2")}, {"description", text("ContinueExploringTheComponents")}}});
+QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *target = new EButton(text("ShowHint"), preview);
+            preview->addWidget(target);
+            auto *tour = new ETour(preview);
+            tour->setMask(false);
+            tour->setType("primary");
+            tour->setPlacement("right");
+            tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                                        {"title", text("ActionHint")},
+                                        {"description", text("ALightweightTourPreservesThePageContext")}}});
+            QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *target = new EButton(text("ShowHint"), preview);
+preview->addWidget(target);
+auto *tour = new ETour(preview);
+tour->setMask(false);
+tour->setType("primary");
+tour->setPlacement("right");
+tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                            {"title", text("ActionHint")},
+                            {"description", text("ALightweightTourPreservesThePageContext")}}});
+QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *target = new EButton(text("StartTour"), preview);
+            preview->addWidget(target);
+            auto *tour = new ETour(preview);
+            tour->setShowClose(true);
+            tour->setShowArrow(false);
+            tour->setMaskColor(QColor("#B30B1423"));
+            tour->setCloseOnPressEscape(true);
+            tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                                        {"title", text("Workspace2")},
+                                        {"description", text("PressEscapeToEndTheTour")}}});
+            QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *target = new EButton(text("StartTour"), preview);
+preview->addWidget(target);
+auto *tour = new ETour(preview);
+tour->setShowClose(true);
+tour->setShowArrow(false);
+tour->setMaskColor(QColor("#B30B1423"));
+tour->setCloseOnPressEscape(true);
+tour->setSteps({QVariantMap{{"target", QVariant::fromValue<QObject *>(target)},
+                            {"title", text("Workspace2")},
+                            {"description", text("PressEscapeToEndTheTour")}}});
+QObject::connect(target, &EButton::clicked, tour, &ETour::start);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {

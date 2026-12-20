@@ -46,6 +46,8 @@ int main(int argc, char **argv)
         for (int size : {0, 1, 2})
             for (const QString &variant : {QString("text"),
                                            QString("placeholder"),
+                                           QString("placeholder-narrow"),
+                                           QString("placeholder-tiny"),
                                            QString("password"),
                                            QString("disabled"),
                                            QString("disabled-placeholder"),
@@ -120,6 +122,14 @@ int main(int argc, char **argv)
                 view.resize(300, 120);
                 view.show();
                 auto *reference = root->findChild<QQuickItem *>("reference");
+                const QString hint = variant.startsWith("placeholder-") ? QString("Press Enter to add")
+                                     : variant.startsWith("natural-")   ? QString()
+                                                                       : QString("Hello EUI");
+                if (variant.startsWith("placeholder-"))
+                {
+                    reference->setWidth(variant == "placeholder-tiny" ? 41 : 120);
+                    reference->setProperty("placeholderText", hint);
+                }
                 if (variant.startsWith("natural-"))
                 {
                     reference->setProperty("placeholderText", QString());
@@ -135,7 +145,7 @@ int main(int argc, char **argv)
                 EUI::EInput input(&owner);
                 input.setSize(EUI::ESize(size));
                 input.setText(text);
-                input.setPlaceholderText(variant.startsWith("natural-") ? QString() : QString("Hello EUI"));
+                input.setPlaceholderText(hint);
                 input.setPassword(variant == "password");
                 input.setReadOnly(variant == "readonly");
                 input.setEnabled(!disabled);

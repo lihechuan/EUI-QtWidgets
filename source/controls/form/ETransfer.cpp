@@ -1,19 +1,67 @@
 #include <QEvent>
+#include <QPainter>
 #include <QKeyEvent>
 #include <algorithm>
 #include <QMouseEvent>
 #include <QApplication>
 #include <QSignalBlocker>
+#include <QStyledItemDelegate>
 
 #include "../../EIcons.h"
 #include "EFormControls.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
-#include "EChoiceItemDelegate.h"
 #include "../../style/EControlStyle.h"
 
 namespace EUI
 {
+namespace
+{
+class TransferDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+};
+
+QSize TransferDelegate::sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const
+{
+    return QSize(0, EControlStyle::height(int(ESize::Medium)));
+}
+void TransferDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    const auto tokens  = EControlStyle::tokens();
+    const bool enabled = option.state & QStyle::State_Enabled && index.flags() & Qt::ItemIsEnabled;
+    const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
+    const bool hover   = enabled && option.state & QStyle::State_MouseOver;
+    const int size     = EControlStyle::indicatorSize(int(ESize::Medium));
+    const int padding  = EControlStyle::padding(int(ESize::Medium));
+    const auto box     = option.rect;
+    const auto mark    = QStyle::visualRect(option.direction, box, QRect(box.x() + padding,
+                                                                       box.y() + (box.height() - size) / 2,
+                                                                       size,
+                                                                       size));
+    const int start    = padding + size + 18;
+    const auto label   = QStyle::visualRect(option.direction, box, box.adjusted(start, 0, -padding, 0));
+    const auto primary = EControlStyle::seed(1);
+    const auto border  = !enabled ? tokens.borderDisabled : hover || checked ? primary : tokens.border;
+    const auto fill    = !enabled ? tokens.borderDisabled : checked ? primary : tokens.surface;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    EControlStyle::drawSurface(*painter, mark, 3, fill, border);
+    if (checked)
+        EControlStyle::drawIcon(*painter, mark, int(EIcons::IconType::CHECK), enabled ? Qt::white : tokens.textDisabled, size);
+    painter->setPen(!enabled ? tokens.textDisabled : hover ? primary : tokens.textRegular);
+    painter->setFont(EControlStyle::font(int(ESize::Medium), true));
+    const auto text = painter->fontMetrics().elidedText(index.data().toString(), Qt::ElideRight, label.width());
+    const auto side = option.direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft;
+    EControlStyle::drawText(*painter, label, side | Qt::AlignVCenter, text);
+    painter->restore();
+}
+}
+
 ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
 {
     auto *row = new QHBoxLayout(this);
@@ -26,7 +74,7 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         panel->setRadius(4);
         panel->setBorderWidth(1);
         panel->setObjectName(QString("transferPanel%1").arg(side));
-        box->setContentsMargins(1, 1, 1, 7);
+        box->setContentsMargins(1, 1, 1, 1);
         box->setSpacing(0);
         auto *header = new QWidget(panel);
         header->setObjectName("transferHeader");
@@ -43,7 +91,7 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         QFont countFont = count->font();
         countFont.setPixelSize(12);
         count->setFont(countFont);
-        count->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        count->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         all->setBorderVisible(false);
         all->setFixedWidth(28);
         head->addWidget(all);
@@ -64,26 +112,26 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
         auto *list = new QListWidget(panel);
         list->setObjectName(side ? "transferTarget" : "transferSource");
         list->setFrameShape(QFrame::NoFrame);
-        list->setItemDelegate(new EChoiceItemDelegate(list));
+        list->setItemDelegate(new TransferDelegate(list));
         list->setSelectionMode(QAbstractItemView::MultiSelection);
         list->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         auto *empty = new EText(list->viewport());
-        empty->setAlignment(Qt::AlignCenter);
         empty->setAttribute(Qt::WA_TransparentForMouseEvents);
-        auto *emptyBox = new QVBoxLayout(list->viewport());
-        emptyBox->setContentsMargins(0, 0, 0, 0);
-        emptyBox->addWidget(empty, 0, Qt::AlignVCenter);
         box->addWidget(list, 1);
         list->installEventFilter(this);
         list->viewport()->installEventFilter(this);
+        box->addSpacing(6);
         auto *order = new QHBoxLayout;
+        order->setSpacing(6);
+        order->addStretch();
         for (int delta : {-1, 1})
         {
-            auto *button = new EButton(delta < 0 ? "↑" : "↓", panel);
+            auto *button = new ETextButton(delta < 0 ? "↑" : "↓", panel);
             button->setObjectName("transferReorder");
             order->addWidget(button);
             connect(button, &EButton::clicked, this, [this, side, delta] { moveSelection(side, delta); });
         }
+        order->addStretch();
         box->addLayout(order);
         m_panels.append(panel);
         m_counts.append(count);
@@ -157,6 +205,11 @@ ETransfer::ETransfer(QWidget *parent) : QWidget(parent)
 QSize ETransfer::sizeHint() const
 {
     return QSize(520, 280);
+}
+bool ETransfer::hasHeightForWidth() const
+{
+    // A wrapping footer must not shrink the two scrollable lists to their zero minimum height.
+    return false;
 }
 bool ETransfer::sameKey(const QVariant &left, const QVariant &right) const
 {
@@ -489,6 +542,8 @@ void ETransfer::refreshChecks()
                     ++checked;
             }
         }
+        for (auto *button : m_panels[side]->findChildren<ETextButton *>("transferReorder"))
+            button->setEnabled(checked > 0);
         m_all[side]->setTristate(true);
         m_all[side]->setEnabled(total > 0);
         m_all[side]->setCheckState(checked == 0       ? Qt::Unchecked
@@ -507,7 +562,9 @@ void ETransfer::refreshTexts()
             m_titles[side]->setText(title);
         m_buttons[!side]->setAccessibleName(title);
         m_filters[side]->setPlaceholderText(EConfigProvider::textFor(this, "Search2"));
-        m_emptyLabels[side]->setText(EConfigProvider::textFor(this, "NoOptions"));
+        auto *empty = m_emptyLabels[side];
+        empty->setText(EConfigProvider::textFor(this, "NoOptions"));
+        EControlStyle::centerLabel(empty, empty->sizeHint());
     }
 }
 void ETransfer::refreshColors()
@@ -524,7 +581,7 @@ void ETransfer::refreshColors()
         panel->setStyleSheet(
             QString("QWidget#transferHeader {background:%1;border-bottom:1px solid %2;} QListWidget "
                     "{background:transparent;color:%3;border:0;}QListWidget::item "
-                    "{min-height:30px;}QListWidget::item:disabled {color:%4;}QListWidget::item:selected "
+                    "{min-height:32px;}QListWidget::item:disabled {color:%4;}QListWidget::item:selected "
                     "{background:%1;color:%3;}")
                 .arg(tokens.surfaceHover.name(),
                      tokens.border.name(),
@@ -627,6 +684,8 @@ bool ETransfer::eventFilter(QObject *object, QEvent *event)
     if (side < 0)
         return QWidget::eventFilter(object, event);
     auto *list = m_lists[side];
+    if (object == list->viewport() && event->type() == QEvent::Resize)
+        EControlStyle::centerLabel(m_emptyLabels[side], m_emptyLabels[side]->sizeHint());
     if (event->type() == QEvent::MouseButtonPress)
         m_dragStart = static_cast<QMouseEvent *>(event)->pos();
     if (event->type() == QEvent::MouseButtonRelease && (m_draggable || m_reorderable))

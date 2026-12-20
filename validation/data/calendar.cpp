@@ -679,8 +679,11 @@ int main(int argc, char **argv)
                 const bool next = variant == "button-next";
                 QTest::mouseClick(
                     &view, Qt::LeftButton, Qt::NoModifier, QPoint(20 + width - (next ? 38 : 118), 20 + 28));
-                QTest::mouseClick(calendar.findChild<EUI::EButton *>(next ? "calendarAction1" : "calendarAction-1"),
-                                  Qt::LeftButton);
+                auto *button = calendar.findChild<EUI::EButton *>(next ? "calendarAction1" : "calendarAction-1");
+                QTest::mouseClick(button, Qt::LeftButton);
+                QTest::mouseMove(&view, QPoint(2, 2));
+                QEvent leave(QEvent::Leave);
+                QApplication::sendEvent(button, &leave);
             }
             QTest::qWait(60);
             const qreal captureScale = QT_VERSION < QT_VERSION_CHECK(6, 0, 0) ? view.devicePixelRatio() : 1;

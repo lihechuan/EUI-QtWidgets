@@ -1,6 +1,7 @@
 #include <QFile>
 #include <QtMath>
 #include <QPainter>
+#include <QRawFont>
 #include <typeinfo>
 #include <QMetaEnum>
 #include <algorithm>
@@ -159,24 +160,47 @@ void EControlStyle::drawGlyphRuns(QPainter &painter, const QList<QGlyphRun> &run
         if (!merged)
             grouped.append(next);
     }
-    for (const auto &run : grouped)
+    for (auto &run : grouped)
     {
+#ifdef Q_OS_WIN
+        if (QGuiApplication::platformName() == QStringLiteral("windows") &&
+            painter.paintEngine()->type() == QPaintEngine::Raster)
+        {
+            // Use smooth outlines without changing line metrics or reinterpreting fallback glyph indices.
+            auto face           = painter.font();
+            const auto original = run.rawFont();
+            if (face.hintingPreference() == QFont::PreferDefaultHinting && original == QRawFont::fromFont(face))
+            {
+                face.setHintingPreference(QFont::PreferNoHinting);
+                const auto outline = QRawFont::fromFont(face);
+                if (outline.isValid() && outline.familyName() == original.familyName() &&
+                    outline.styleName() == original.styleName() && outline.weight() == original.weight() &&
+                    outline.style() == original.style() && outline.pixelSize() == original.pixelSize())
+                    run.setRawFont(outline);
+            }
+            // Windows antialiasing can extend one pixel past the reported glyph bounds.
+            painter.drawGlyphRun(QPointF(), run);
+            continue;
+        }
+#endif
         const auto indexes   = run.glyphIndexes();
         const auto positions = run.positions();
         const auto font      = run.rawFont();
         QRectF bounds;
         for (int index = 0; index < qMin(indexes.size(), positions.size()); ++index)
         {
-            auto glyph = font.boundingRect(indexes[index]);
-            if (font.style() != QFont::StyleNormal)
-            {
-                const auto path = font.pathForGlyph(indexes[index]).boundingRect();
-                if (!path.isEmpty())
-                    glyph.setLeft(path.toAlignedRect().left());
-            }
-            const auto box = glyph.translated(positions[index]);
+            const auto box = font.boundingRect(indexes[index]).translated(positions[index]);
             if (!index)
+            {
                 bounds = box;
+                // Synthetic bold can extend left of a zero bearing reported by the fallback font.
+                if (font.weight() >= QFont::DemiBold && box.left() == positions[index].x())
+                {
+                    const auto left = font.pathForGlyph(indexes[index]).boundingRect().left();
+                    if (left < 0)
+                        bounds.setLeft(box.left() + left);
+                }
+            }
             else
                 bounds = QRectF(QPointF(qMin(bounds.left(), box.left()), qMin(bounds.top(), box.top())),
                                 QPointF(qMax(bounds.right(), box.right()), qMax(bounds.bottom(), box.bottom())));
@@ -526,10 +550,12 @@ void EControlStyle::centerLabel(EText *label, const QSize &hint)
 {
     if (!label || !label->parentWidget())
         return;
-    const auto area  = label->parentWidget()->size();
-    const auto width = textSizeF(label->text(), label->font()).width();
-    const int x      = qRound(area.width() / 2.) - qRound(hint.width() / 2.);
-    const int y      = qRound(area.height() / 2.) - qRound(hint.height() / 2.);
+    const auto area = label->parentWidget()->size();
+    qreal width     = 0;
+    for (const auto &line : label->text().split('\n'))
+        width = qMax(width, textSizeF(line, label->font()).width());
+    const int x = qRound(area.width() / 2.) - qRound(hint.width() / 2.);
+    const int y = qRound(area.height() / 2.) - qRound(hint.height() / 2.);
     label->setProperty("euiTextOffsetX", anchorCenter(qCeil(width)) - anchorCenter(width));
     label->setGeometry(QRect(QPoint(x, y), hint));
 }

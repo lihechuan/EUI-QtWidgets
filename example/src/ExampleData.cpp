@@ -9,6 +9,22 @@
 
 using namespace EUI;
 
+EDeferred *deferredPreview(QWidget *parent, int height, const std::function<void(EContainer *)> &build)
+{
+    auto *loader = new EDeferred(parent);
+    loader->setPlaceholderHeight(height);
+    loader->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    loader->setFactory(
+        [loader, build]
+        {
+            auto *content = new EContainer(loader);
+            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            build(content);
+            return content;
+        });
+    return loader;
+}
+
 void configureExample(QWidget *widget, bool chinese)
 {
     const QString save = chinese ? QStringLiteral("保存") : QString("Save");

@@ -38,8 +38,16 @@ add_executable(toolbar_safety toolbar-safety.cpp)
 add_executable(toolbar_focus toolbar-focus.cpp)
 add_executable(divider_images divider-images.cpp)
 add_executable(divider_safety divider-safety.cpp)
+add_executable(gallery_api_resize gallery-api-resize.cpp
+    ../../example/src/ExampleApi.cpp ../../example/src/ExampleText.cpp ../../example/example.qrc)
+set_target_properties(gallery_api_resize PROPERTIES AUTORCC ON)
 
-foreach(target toolbar_focus toolbar_safety toolbar_parity toolbar_images divider_safety divider_images appbar_input appbar_parity appbar_images appbar_safety masonry_images masonry_parity focus_trap scrollbar_safety scrollbar_opacity fieldset_images fieldset_parity scrollbar_input scrollbar_images scrollbar_parity space_parity space_images row_parity row_images flex_parity flex_images flex_overflow splitter_parity splitter_images splitter_input splitter_guards splitter_collapse)
+file(GLOB gallery_sources CONFIGURE_DEPENDS "../../example/src/Example*.cpp")
+add_executable(gallery_previews EXCLUDE_FROM_ALL gallery-previews.cpp ${gallery_sources} ../../example/example.qrc)
+set_target_properties(gallery_previews PROPERTIES AUTOMOC ON AUTORCC ON)
+target_compile_definitions(gallery_previews PRIVATE EUI_VERSION="test")
+
+foreach(target gallery_previews gallery_api_resize toolbar_focus toolbar_safety toolbar_parity toolbar_images divider_safety divider_images appbar_input appbar_parity appbar_images appbar_safety masonry_images masonry_parity focus_trap scrollbar_safety scrollbar_opacity fieldset_images fieldset_parity scrollbar_input scrollbar_images scrollbar_parity space_parity space_images row_parity row_images flex_parity flex_images flex_overflow splitter_parity splitter_images splitter_input splitter_guards splitter_collapse)
     target_include_directories(${target} PRIVATE ../../source)
     target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
     target_link_libraries(${target} PRIVATE "${EUI_WIDGETS_LIBRARY}" Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::PrintSupport Qt${QT_VERSION_MAJOR}::WebEngineWidgets Qt${QT_VERSION_MAJOR}::WebChannel Qt${QT_VERSION_MAJOR}::MultimediaWidgets Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::Test)

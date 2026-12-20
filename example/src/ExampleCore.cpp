@@ -751,8 +751,7 @@ QList<ExampleCase> flexItemExamples(bool chinese, QWidget *parent)
             layout->setContentsMargins(0, 0, 0, 0);
             auto *text = new EText(i == 0 ? "A" : "B", rectangle);
             text->setColor(Qt::white);
-            text->setAlignment(Qt::AlignCenter);
-            layout->addWidget(text);
+            layout->addWidget(text, 0, Qt::AlignCenter);
             item->addWidget(rectangle);
             code += QString("auto *rectangle%1 = new EUI::ERectangle(item%1);\nrectangle%1->setRadius(6);\n"
                             "const auto refresh%1 = [rectangle%1] { "
@@ -767,7 +766,7 @@ QList<ExampleCase> flexItemExamples(bool chinese, QWidget *parent)
             code +=
                 QString("auto *layout%1 = new QVBoxLayout(rectangle%1);\nlayout%1->setContentsMargins(0, 0, 0, 0);\n"
                         "auto *text%1 = new EUI::EText(\"%2\", rectangle%1);\ntext%1->setColor(Qt::white);\n"
-                        "text%1->setAlignment(Qt::AlignCenter);\nlayout%1->addWidget(text%1);\nitem%1->addWidget("
+                        "layout%1->addWidget(text%1, 0, Qt::AlignCenter);\nitem%1->addWidget("
                         "rectangle%1);\n")
                     .arg(i)
                     .arg(i == 0 ? "A" : "B");

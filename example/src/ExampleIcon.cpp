@@ -121,6 +121,8 @@ class IconGrid : public QListView
 public:
     explicit IconGrid(QWidget *parent);
 
+    void refreshGrid();
+
 protected:
     void resizeEvent(QResizeEvent *event) override;
 
@@ -165,11 +167,12 @@ void IconDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
     painter->setPen(galleryColor("#686a70", "#aaaaaf"));
     auto name = index.data().toString();
     name.replace('_', QString::fromUtf8("_\xe2\x80\x8b"));
-    painter->setClipRect(rect.adjusted(8, 44, -8, -8));
+    painter->setClipRect(rect.adjusted(8, 44, -8, 0), Qt::IntersectClip);
     QTextLayout layout(name, font);
     QTextOption textOption;
-    textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    textOption.setWrapMode(QTextOption::WordWrap);
     textOption.setUseDesignMetrics(true);
+    textOption.setAlignment(Qt::AlignHCenter);
     layout.setTextOption(textOption);
     layout.beginLayout();
     for (int i = 0; i < 2; ++i)
@@ -178,10 +181,10 @@ void IconDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
         if (!line.isValid())
             break;
         line.setLineWidth(qMax(qreal(1), rect.width() - 16));
-        line.setPosition(QPointF(rect.x() + (rect.width() - line.naturalTextWidth()) / 2, rect.y() + 44 + i * qCeil(line.height())));
+        line.setPosition(QPointF(rect.x() + 8, rect.y() + 44 + i * qCeil(line.height())));
     }
     layout.endLayout();
-    layout.draw(painter, QPointF());
+    EControlStyle::drawTextLayout(*painter, layout, QPointF());
     painter->restore();
 }
 IconGrid::IconGrid(QWidget *parent) : QListView(parent), m_scrollBar(new IconScrollBar(this))
@@ -224,13 +227,17 @@ void IconGrid::refreshScrollBar()
 void IconGrid::resizeEvent(QResizeEvent *event)
 {
     QListView::resizeEvent(event);
-    const int columns = qMax(1, viewport()->width() / 144);
-    setGridSize(QSize(viewport()->width() / columns, 96));
+    refreshGrid();
+    refreshScrollBar();
+}
+void IconGrid::refreshGrid()
+{
+    const int columns = qMax(1, width() / 144);
+    setGridSize(QSize(qMax(1, width() / columns), 96));
     if (model())
         setFixedHeight(qMin(4, qMax(1, (model()->rowCount() + columns - 1) / columns)) * 96);
     if (auto *empty = findChild<EEmpty *>("galleryIconEmptyState"))
         empty->setGeometry(viewport()->rect());
-    refreshScrollBar();
 }
 }
 
@@ -331,7 +338,7 @@ QList<ExampleCase> iconExamples(const QString &name, bool chinese, QWidget *pare
     descriptionFont.setPixelSize(14);
     description->setFont(descriptionFont);
     description->setWordWrap(true);
-    description->setLineHeight(1.45);
+    description->setObjectName("galleryIconDescription");
     browser->addWidget(description);
     auto *searchRow = new ESpace(browser);
     searchRow->contentLayout()->setContentsMargins(0, 0, 0, 0);
@@ -377,13 +384,8 @@ QList<ExampleCase> iconExamples(const QString &name, bool chinese, QWidget *pare
             model->appendRow(item);
         }
         count->setText(QString("%1 / %2").arg(model->rowCount()).arg(allIcons.keyCount()));
-        grid->setFixedHeight(qMin(4,
-                                  qMax(1,
-                                       (model->rowCount() + qMax(1, grid->viewport()->width() / 144) - 1) /
-                                           qMax(1, grid->viewport()->width() / 144))) *
-                             96);
+        grid->refreshGrid();
         grid->scrollToTop();
-        empty->setGeometry(grid->viewport()->rect());
         empty->setVisible(model->rowCount() == 0);
         const auto matches = model->findItems(*selected);
         if (!matches.isEmpty())
@@ -425,7 +427,7 @@ QList<ExampleCase> iconExamples(const QString &name, bool chinese, QWidget *pare
     buttonFont.setBold(false);
     copyName->setFont(buttonFont);
     buttons->addWidget(copyName);
-    auto *copyCode = new EButton(chinese ? QStringLiteral("复制 QML") : QStringLiteral("Copy QML"), buttons);
+    auto *copyCode = new EButton(tr("CopySource"), buttons);
     copyCode->setObjectName("galleryIconCopyCode");
     copyCode->setPlain(true);
     copyCode->setIconSource(int(EIcons::IconType::CODE));
@@ -461,10 +463,10 @@ QList<ExampleCase> iconExamples(const QString &name, bool chinese, QWidget *pare
     {
         const auto text = code ? iconCode(*selected) : "EIcons." + *selected;
         QApplication::clipboard()->setText(text);
-        feedback->setText(tr("Copied") + " " + (code ? QStringLiteral("QML") : text));
+        feedback->setText(tr("Copied") + (code ? QStringLiteral("EIcon") : text));
         feedback->show();
         feedbackTimer->start();
-        EMessage::show(browser, tr("Copied"), 2400);
+        EMessage::show(browser, feedback->text(), 2400);
     };
     QObject::connect(copyName, &QPushButton::clicked, browser, [copy] { copy(false); });
     QObject::connect(copyCode, &QPushButton::clicked, browser, [copy] { copy(true); });

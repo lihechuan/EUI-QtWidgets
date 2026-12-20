@@ -1007,6 +1007,7 @@ signals:
     void searchFailed(const QString &message);
 
 protected:
+    void updateEditor();
     void hidePopup() override;
     void showPopup() override;
     void refreshPopupGeometry();
@@ -1025,7 +1026,6 @@ private:
     void rebuildTags();
     void arrangePopup();
     void refreshPopup();
-    void updateEditor();
     bool advanced() const;
     void rebuildOptions();
     QRectF indicatorRect() const;
@@ -2148,6 +2148,7 @@ public:
     void setData(const QVariantList &data);
     void setItems(const QStringList &items);
     void setProps(const QVariantMap &props);
+    bool hasHeightForWidth() const override;
     QVariantList panelData(bool right) const;
     void setValue(const QVariantList &value);
     bool moveSelection(bool right, int delta);
@@ -3111,6 +3112,7 @@ private:
     void abortActive();
     void refreshFiles();
     void setBusy(bool busy);
+    void updateCardHeight();
     void refreshAppearance();
     void removeUid(quint64 uid);
     int fileIndex(quint64 uid) const;

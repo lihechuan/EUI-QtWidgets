@@ -1,6 +1,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTest>
+#include <QtMath>
 #include <QPainter>
 #include <QJsonArray>
 #include <QQmlEngine>
@@ -9,9 +10,11 @@
 #include <QSignalSpy>
 #include <QJsonObject>
 #include <QApplication>
+#include <QQuickWindow>
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlExpression>
+#include <QQuickRenderControl>
 #include <QQuickItemGrabResult>
 
 #include "EContainer.h"
@@ -21,7 +24,8 @@
 class SegmentContent : public QWidget
 {
 public:
-    explicit SegmentContent(QSize size, QWidget *parent = nullptr);
+    explicit SegmentContent(QSize size, QWidget *parent = nullptr, QColor fill = QColor("#90b0d0"));
+
     QSize sizeHint() const override;
 
 protected:
@@ -29,9 +33,12 @@ protected:
 
 private:
     QSize m_size;
+    QColor m_fill;
 };
-SegmentContent::SegmentContent(QSize size, QWidget *parent) : QWidget(parent), m_size(size)
+SegmentContent::SegmentContent(QSize size, QWidget *parent, QColor fill) : QWidget(parent), m_size(size), m_fill(fill)
 {
+    // Match Qt Quick's occlusion of the pixels covered by a solid Rectangle.
+    setAttribute(Qt::WA_OpaquePaintEvent, fill.alpha() == 255);
 }
 QSize SegmentContent::sizeHint() const
 {
@@ -40,13 +47,39 @@ QSize SegmentContent::sizeHint() const
 void SegmentContent::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(property("selected").toBool() ? "#6080c0" : "#90b0d0"));
+    painter.fillRect(rect(), m_fill);
 }
+static QImage captureReference(QQuickView &view)
+{
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // Qt 5 grabToImage renders the software scene at DPR 1 even on a scaled display.
+    QQuickRenderControl rendering;
+    QQuickWindow window(&rendering);
+    auto *item = view.rootObject();
+    window.resize(item->size().toSize());
+    item->setParentItem(window.contentItem());
+    rendering.initialize(nullptr);
+    const auto image = rendering.grab();
+    item->setParentItem(view.contentItem());
+    rendering.invalidate();
+    return image;
+#else
+    auto capture = view.contentItem()->grabToImage();
+    QSignalSpy ready(capture.data(), &QQuickItemGrabResult::ready);
+    if (capture->image().isNull() && !ready.wait(1000))
+        qFatal("Capture timed out");
+    return capture->image();
+#endif
+}
+
 int main(int argc, char **argv)
 {
     qputenv("QT_QUICK_BACKEND", "software");
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     qputenv("QT_QPA_FONTDIR", qgetenv("WINDIR") + "/Fonts");
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+#endif
     QApplication app(argc, argv);
     if (argc != 3 && argc != 4)
         qFatal("Usage: segmented_parity imports output [filter]");
@@ -76,7 +109,8 @@ int main(int argc, char **argv)
                                            QString("slot-small"),    QString("slot-large"),
                                            QString("slot-clear"),    QString("large-height"),
                                            QString("click"),         QString("select-disabled"),
-                                           QString("set-value"),     QString("value-strict")})
+                                           QString("set-value"),     QString("value-strict"),
+                                           QString("slot-alpha"),    QString("block-four")})
             {
                 const QString name = QString("%1-%2-%3").arg(dark ? "dark" : "light").arg(enabled).arg(variant);
                 if (argc == 4 && !name.contains(QString::fromLocal8Bit(argv[3])))
@@ -84,6 +118,8 @@ int main(int argc, char **argv)
                 EUI::ETheme::instance()->setDark(dark);
                 QVariantList model{"Daily", "Weekly", "Monthly"};
                 QVariantMap props;
+                if (variant == "block-four")
+                    model = {"Day", "Week", "Month", "Year"};
                 if (variant == "one")
                     model = {"Daily"};
                 if (variant == "empty")
@@ -118,11 +154,15 @@ int main(int argc, char **argv)
                 const bool vertical  = variant.startsWith("vertical");
                 const bool block     = variant.startsWith("block") || variant == "vertical-block";
                 const bool slot      = variant == "option-slot" || variant.startsWith("slot-");
-                const int width      = variant == "block-odd" ? 121 : variant == "block-narrow" ? 61 : 300;
+                const int width      = variant == "block-odd"    ? 121
+                                       : variant == "block-four"  ? 360
+                                       : variant == "block-narrow" ? 61
+                                                                    : 300;
                 const int size       = variant == "small" || variant == "slot-small"   ? 0
                                        : variant == "large" || variant == "slot-large" ? 2
                                                                                        : 1;
                 const int slotHeight = variant == "slot-tall" ? 60 : 16;
+                const bool alphaSlot = variant == "slot-alpha";
                 const int index      = variant == "last" || variant == "wrap" ? 2 : variant == "outside" ? 6 : 0;
                 QString properties   = QString("size:%1;block:%2;direction:'%3';currentIndex:%4;")
                                          .arg(size)
@@ -134,8 +174,9 @@ int main(int argc, char **argv)
                     properties += "height:80;";
                 if (slot)
                     properties += QString("optionDelegate:Component{Rectangle{implicitWidth:40;implicitHeight:%1;color:"
-                                          "parent.selected?'#6080c0':'#90b0d0'}}")
-                                      .arg(slotHeight);
+                                          "parent.selected?'%2':'%3'}}")
+                                      .arg(slotHeight)
+                                      .arg(alphaSlot ? "#806080c0" : "#6080c0", alphaSlot ? "#8090b0d0" : "#90b0d0");
                 const auto encoded = QJsonDocument(QJsonArray::fromVariantList(model)).toJson(QJsonDocument::Compact);
                 const auto encodedProps =
                     QJsonDocument(QJsonObject::fromVariantMap(props)).toJson(QJsonDocument::Compact);
@@ -185,13 +226,15 @@ int main(int argc, char **argv)
                     reference->setProperty("currentIndex", index);
                 if (slot)
                     widget.setOptionFactory(
-                        [slotHeight](const QVariant &, bool selected, QWidget *parent)
+                        [slotHeight, alphaSlot](const QVariant &, bool selected, QWidget *parent)
                         {
-                            auto *content = new SegmentContent(QSize(40, slotHeight), parent);
-                            content->setProperty("selected", selected);
-                            return content;
+                            QColor fill(selected ? "#6080c0" : "#90b0d0");
+                            if (alphaSlot)
+                                fill.setAlpha(128);
+                            return new SegmentContent(QSize(40, slotHeight), parent, fill);
                         });
-                widget.setGeometry(40, 40, qRound(reference->width()), qRound(reference->height()));
+                // The Quick background covers the last partial column of a naturally sized control.
+                widget.setGeometry(40, 40, qCeil(reference->width()), qRound(reference->height()));
                 owner.show();
                 widget.show();
                 QTest::qWait(30);
@@ -289,16 +332,18 @@ int main(int argc, char **argv)
                         if (button->text() != target)
                             button->setText("");
                 }
-                widget.resize(qRound(reference->width()), qRound(reference->height()));
-                auto capture = view.contentItem()->grabToImage();
-                QSignalSpy ready(capture.data(), &QQuickItemGrabResult::ready);
-                if (capture->image().isNull() && !ready.wait(1000))
-                    qFatal("Capture timed out");
-                const auto original = capture->image().convertToFormat(QImage::Format_ARGB32),
-                           actual   = owner.grab().toImage().convertToFormat(QImage::Format_ARGB32);
+                widget.resize(qCeil(reference->width()), qRound(reference->height()));
+                const auto actual   = owner.grab().toImage().convertToFormat(QImage::Format_ARGB32);
+                const auto original = captureReference(view).convertToFormat(QImage::Format_ARGB32);
+                if (original.isNull() || original.size() != actual.size())
+                    qFatal("Segmented capture size mismatch: reference %dx%d, native %dx%d",
+                           original.width(),
+                           original.height(),
+                           actual.width(),
+                           actual.height());
                 int different = 0, maximum = 0;
-                for (int y = 0; y < 240; ++y)
-                    for (int x = 0; x < 620; ++x)
+                for (int y = 0; y < original.height(); ++y)
+                    for (int x = 0; x < original.width(); ++x)
                     {
                         const auto a = original.pixelColor(x, y), b = actual.pixelColor(x, y);
                         const int delta =
@@ -307,7 +352,7 @@ int main(int argc, char **argv)
                         maximum = qMax(maximum, delta);
                     }
                 const bool geometry = widget.sizeHint().height() == qRound(reference->implicitHeight()) &&
-                                      (block || widget.sizeHint().width() == qRound(reference->implicitWidth()));
+                                      (block || widget.sizeHint().width() == qCeil(reference->implicitWidth()));
                 const bool matched = !different && geometry &&
                                      reference->property("currentIndex").toInt() == widget.currentIndex() &&
                                      originalSelected.size() == actualSelected.size() && originalResult == actualResult;
@@ -329,6 +374,9 @@ int main(int argc, char **argv)
                 collect(reference);
                 samples.append(QJsonObject{{"case", name},
                                            {"matched", matched},
+                                           {"dpr", view.devicePixelRatio()},
+                                           {"width", original.width()},
+                                           {"height", original.height()},
                                            {"differentPixels", different},
                                            {"maxDelta", maximum},
                                            {"geometry", geometry},

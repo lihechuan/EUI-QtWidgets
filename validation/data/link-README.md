@@ -6,13 +6,13 @@
 
 四种独立安全用例 `safety-delete`、`safety-url`、`safety-empty`、`safety-argument` 两套各 4 项通过。修复前 Qt 6 在 activated 回调销毁后继续读取成员，进程异常退出 -1073740940。修复后发出稳定的地址参数，回调后检查存活；修改/清空目标仍遵循既有行为，下一位监听器收到原始激活地址。
 
-扩展外观矩阵两套 Qt 的 100%、125%、150%、200% 每档均为 396/408 通过，保留 12 项失败，全部属于极窄链接。矩阵覆盖明暗主题、三种尺寸、普通/窄/极窄/空/中文、单行/换行/窄富文本、下划线策略、自定义颜色及五种语义样式，逐项包含普通/悬停/按下/禁用。
+Qt 5 和 Qt 6 在 100%、125%、150%、200% 缩放下每档均通过 456/456 项外观检查。覆盖明暗主题、三种尺寸、普通及极窄宽度、空文本、中文、换行、富文本、下划线、自定义颜色及五种语义样式。每种组合都检查普通、悬停、按下和禁用状态。
 
 恢复普通文字省略，按实际字形字体计算下划线厚度和位置；富文本按可用宽度和高度裁剪为相应文本行并省略。提取 EText 已有的简单行内富文本绘制为 EControlStyle::drawTextDocument，链接复用同一路径，复杂文档保留原生 QTextDocument 绘制。共享实现变更后，原 2,408 项基础外观、118 项图标与共享文字、24 项颜色和 8 项复杂富文本兼容检查，在两套 Qt 均通过。
 
-## 尚待选择与验收
+## 文字可用宽度
 
-当宽度 10px 小于两侧留白合计 22/30/38px 时，原版悬停/按下会把整段文字画到边界外；Widgets 受父级裁剪。已按 AGENTS.md 询问“修复原 EUI/Python/Widgets，在空间不足时隐藏”或“保留原版溢出”，尚未收到选择，相关修改暂停，12 项失败保留。其他富文本格式、RTL、可访问性与配置提供器等未宣称完整验收。
+控件宽度小于或等于两侧留白之和时，三个版本都隐藏文字和下划线。链接保留原有交互，恢复宽度后再次显示文字。除 10 px 极窄场景外，新增 48 项检查覆盖宽度恰好等于 22、30、38 px 留白的普通文本和富文本。未覆盖全部富文本格式、RTL、可访问性及配置组合。
 
 ## 抓图方式
 
@@ -24,7 +24,7 @@ Qt 5 的 grabToImage 离屏目标以 DPR 1 生成圆角缓存，即使输出图�
 
 - `build/link-behavior-accepted-qtN/report.json`：12 项操作。
 - `build/link-safety-accepted-qtN/report.json`：4 项安全汇总；单项在 `build/link-accepted-safety-CASE-qtN`。
-- `build/link-images-accepted-dprS-qtN/report.json`：408 项，12 项极窄失败保留，全部成对 PNG。
+- 旧版 `build/link-images-accepted-dprS-qtN/report.json` 保留 408 项中的 12 项极窄失败和成对截图。
 - `build/appearance-link-shared-document-qtN/report.json`：共享函数提取后完整 2,408 项，全部通过。
 - `build/icon-after-shared-document-qtN`、`build/text-color-after-link-qtN`、`build/text-fallback-after-link-qtN`：118/24/8 项共享回归。
 - `build/link-images-before-qt6/report.json`：初始 240 项有 60 项不同；`build/link-expanded-qt6` 扩展到 408 项时有 60 项不同。

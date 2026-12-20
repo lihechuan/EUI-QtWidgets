@@ -28,7 +28,16 @@ ETextEditor::ETextEditor(QWidget *parent)
     layout->addWidget(m_editor, 1);
     m_editor->setFrameStyle(QFrame::NoFrame);
     m_editor->setFont(EControlStyle::font(1));
-    m_editor->setStyleSheet("QTextEdit {border:0;min-height:0;padding:8px;background:transparent;}");
+    m_editor->document()->setDocumentMargin(0);
+    const auto styleEditor = [this]
+    {
+        const auto tokens = EControlStyle::tokens();
+        m_editor->setStyleSheet(
+            QString("QTextEdit {border:0;min-height:0;padding:8px;background:transparent;color:%1;selection-background-color:%2;}")
+                .arg(tokens.textPrimary.name(), ETheme::instance()->primary().name()));
+        update();
+    };
+    styleEditor();
     const QStringList operations{"bold", "italic", "underline", "strike", "align", "align", "list", "list", "clear"};
     const QStringList english{"Bold",
                               "Italic",
@@ -147,7 +156,7 @@ ETextEditor::ETextEditor(QWidget *parent)
                 refreshToolbar();
                 emit redoAvailable(available);
             });
-    connect(ETheme::instance(), &ETheme::changed, this, QOverload<>::of(&QWidget::update));
+    connect(ETheme::instance(), &ETheme::changed, this, styleEditor);
     refreshToolbar();
 }
 QSize ETextEditor::sizeHint() const
@@ -185,10 +194,12 @@ bool ETextEditor::canRedo() const
 void ETextEditor::setHtml(const QString &html)
 {
     m_editor->setHtml(html);
+    m_editor->setTextCursor(QTextCursor(m_editor->document()));
 }
 void ETextEditor::setText(const QString &text)
 {
     m_editor->setText(text);
+    m_editor->setTextCursor(QTextCursor(m_editor->document()));
 }
 void ETextEditor::setPlaceholderText(const QString &text)
 {
@@ -332,7 +343,6 @@ void ETextEditor::refreshToolbar()
         {
             button->setChecked(format.value(button->property("euiFormatOperation").toString()).toBool());
             button->setStyleType(button->isChecked() ? EStyle::Primary : EStyle::Default);
-            button->setBg(button->isChecked());
         }
     }
     m_undo->setEnabled(enabled && canUndo());
@@ -341,6 +351,7 @@ void ETextEditor::refreshToolbar()
     m_redo->setToolTip(chinese ? QStringLiteral("重做") : QString("Redo"));
     m_undo->setAccessibleName(m_undo->toolTip());
     m_redo->setAccessibleName(m_redo->toolTip());
+    update();
 }
 bool ETextEditor::event(QEvent *event)
 {
@@ -358,6 +369,11 @@ void ETextEditor::paintEvent(QPaintEvent *)
     {
         EControlStyle::drawSurface(
             painter, QRectF(1, 1, width() - 2, m_toolbar->height() + 16), 5, tokens.surfaceHover);
+        auto accent = ETheme::instance()->primary();
+        accent.setAlphaF(ETheme::instance()->dark() ? .24 : .12);
+        for (auto *button : m_actions)
+            if (button->isChecked())
+                EControlStyle::drawSurface(painter, QRectF(button->mapTo(this, QPoint()), button->size()), 4, accent);
         painter.fillRect(QRect(1, m_toolbar->geometry().bottom() + 9, width() - 2, 1), tokens.border);
     }
 }

@@ -223,6 +223,7 @@ protected:
 };
 CarouselIndicator::CarouselIndicator(QWidget *parent) : EButton(parent)
 {
+    setProperty("euiCustomButtonPainting", true);
     auto labelFont = EControlStyle::font(int(ESize::Small));
     labelFont.setPixelSize(12);
     setFont(labelFont);
@@ -243,6 +244,9 @@ ECarousel::ECarousel(QWidget *parent) : EContainer(parent)
     m_view = new CarouselViewport(this);
     m_blur = new CarouselBlurEffect(this);
     m_blur->setEnabled(false);
+    // An idle effect can re-enter the backing-store painter when a child effect scrolls into view.
+    connect(m_blur, &QGraphicsBlurEffect::blurRadiusChanged, this,
+            [this](qreal radius) { m_blur->setEnabled(m_motionBlur && radius > .001); });
     m_view->setGraphicsEffect(m_blur);
     m_empty = new EEmpty(m_view);
     m_empty->setImageSize(48);
@@ -386,7 +390,6 @@ void ECarousel::setInteractive(bool interactive)
 void ECarousel::setMotionBlur(bool blur)
 {
     m_motionBlur = blur;
-    m_blur->setEnabled(blur);
     if (!blur)
     {
         m_blurPulse->stop();
@@ -839,7 +842,7 @@ bool ECarousel::eventFilter(QObject *watched, QEvent *event)
         if (previous != m_index)
         {
             refreshIndicators(false);
-            if (m_motionBlur)
+            if (m_motionBlur && m_blur)
             {
                 m_blurPulse->stop();
                 m_blurPulse->setStartValue(m_blur->blurRadius());

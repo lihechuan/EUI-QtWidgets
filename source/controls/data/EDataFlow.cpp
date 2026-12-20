@@ -97,9 +97,14 @@ QSize EStatusView::sizeHint() const
 }
 void EStatusView::setContent(QWidget *content)
 {
-    if (m_content == content || content && (content == this || content->isAncestorOf(this) ||
-                                            isAncestorOf(content) && (!m_content || !m_content->isAncestorOf(content))))
+    if (m_content == content || (content && (content == this || content->isAncestorOf(this))))
         return;
+    if (content && isAncestorOf(content) && (!m_content || !m_content->isAncestorOf(content)))
+    {
+        if (content->parentWidget() != this || content == m_normalView || content == m_loadingView ||
+            content == m_empty || content == m_error)
+            return;
+    }
     QPointer<EStatusView> safe(this);
     QPointer<QWidget> previous = m_content, replacement = content;
     m_content = content;
@@ -1430,7 +1435,7 @@ void EDeferred::positionContent()
 }
 void EDeferred::drawOverflow(QPainter &painter, QWidget *host) const
 {
-    if (!isVisibleTo(host) || !m_item)
+    if (!isVisibleTo(host) || !m_item || rect().contains(m_item->geometry()))
         return;
     auto *child = static_cast<const QWidget *>(this);
     while (child->parentWidget() != host)

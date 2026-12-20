@@ -6,6 +6,7 @@
 #include <atomic>
 #include <memory>
 #include <QPixmap>
+#include <QPainter>
 #include <QFileInfo>
 #include <QMimeData>
 #include <exception>
@@ -20,6 +21,7 @@
 #include <QDragEnterEvent>
 #include <QNetworkAccessManager>
 
+#include "../../EIcons.h"
 #include "EFormControls.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
@@ -1041,10 +1043,13 @@ void EUpload::refreshFiles()
 {
     m_list->clear();
     const bool card = m_listType == "picture-card";
-    m_list->setViewMode(card ? QListView::IconMode : QListView::ListMode);
-    m_list->setSpacing(card ? 8 : 0);
+    m_list->setFlow(card ? QListView::LeftToRight : QListView::TopToBottom);
+    m_list->setWrapping(card);
+    m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_list->setSpacing(0);
     m_list->setGridSize(card ? QSize(m_pictureCardSize + 8, m_pictureCardSize + 8) : QSize());
-    m_list->setStyleSheet(QString("QListWidget{background:transparent;border:0;color:%1;}")
+    m_list->setStyleSheet(QString("QListWidget{background:transparent;border:0;color:%1;}"
+                                  "QListWidget::item{margin:0;padding:0;border:0;}")
                               .arg(EControlStyle::tokens().textRegular.name()));
     for (int index = 0; m_showFileList && index < m_files.size(); ++index)
     {
@@ -1074,38 +1079,57 @@ void EUpload::refreshFiles()
                                           .arg(tokens.border.name(), tokens.surface.name()));
             }
             auto *outer = new QVBoxLayout(widget);
-            outer->setContentsMargins(card ? 6 : 0, card ? 6 : 2, card ? 6 : 0, card ? 6 : 2);
-            outer->setSpacing(4);
+            outer->setContentsMargins(0, card ? 7 : 2, 0, card ? 3 : 2);
+            outer->setSpacing(card ? 0 : 4);
             auto *row = new QHBoxLayout;
-            row->setSpacing(6);
+            row->setSpacing(card ? 4 : 6);
+            if (card)
+                row->setAlignment(Qt::AlignCenter);
             if (m_listType != "text")
             {
                 auto *picture = new QLabel(widget);
                 picture->setAlignment(Qt::AlignCenter);
-                picture->setFixedSize(card ? QSize(m_pictureCardSize - 12, m_pictureCardSize - 64) : QSize(40, 40));
+                picture->setFixedSize(card ? QSize(m_pictureCardSize - 16, m_pictureCardSize - 56) : QSize(40, 40));
                 const auto url = QUrl(file.value("url").toString());
                 const QPixmap pixmap(url.isLocalFile()       ? url.toLocalFile()
                                      : url.scheme() == "qrc" ? ":" + url.path()
                                                              : QString());
                 if (!pixmap.isNull())
-                    picture->setPixmap(pixmap.scaled(picture->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+                {
+                    const auto size = QSizeF(pixmap.size()).scaled(picture->size(), Qt::KeepAspectRatio);
+                    QPixmap scaled(picture->size() * picture->devicePixelRatioF());
+                    scaled.setDevicePixelRatio(picture->devicePixelRatioF());
+                    scaled.fill(Qt::transparent);
+                    QPainter painter(&scaled);
+                    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                    const QPoint top(int((picture->width() - size.width()) / 2.),
+                                     int((picture->height() - size.height()) / 2.));
+                    painter.drawPixmap(QRectF(top, size), pixmap, pixmap.rect());
+                    painter.end();
+                    picture->setPixmap(scaled);
+                }
                 else
                     picture->setText(QStringLiteral("▧"));
                 picture->setProperty("uploadUid", QVariant::fromValue(uid));
                 picture->installEventFilter(this);
                 picture->setCursor(Qt::PointingHandCursor);
                 if (card)
-                    outer->addWidget(picture);
+                {
+                    outer->addWidget(picture, 0, Qt::AlignHCenter);
+                    outer->addSpacing(2);
+                }
                 else
                     row->addWidget(picture);
             }
-            auto *name = new QLabel(file.value("name").toString(), widget);
+            auto *name = new EText(file.value("name").toString(), widget);
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             name->setToolTip(file.value("error").toString().isEmpty() ? file.value("name").toString()
                                                                       : file.value("error").toString());
             if (card)
             {
-                name->setAlignment(Qt::AlignCenter);
+                name->setContentsMargins(7, 0, 7, 0);
+                name->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+                name->setTruncated(true);
                 name->setFixedHeight(18);
                 outer->addWidget(name);
             }
@@ -1137,21 +1161,26 @@ void EUpload::refreshFiles()
     {
         auto *item = new QListWidgetItem(m_list);
         item->setSizeHint(QSize(m_pictureCardSize, m_pictureCardSize));
-        auto *add = new EButton(QStringLiteral("+"), m_list);
+        auto *add = new EButton(m_list);
+        add->setIconSource(int(EIcons::IconType::PLUS));
         add->setAccessibleName(m_choose->text());
         add->setObjectName("uploadPictureTrigger");
         m_list->setItemWidget(item, add);
         connect(add, &EButton::clicked, this, &EUpload::open);
     }
-    const int count   = m_list->count();
-    const int columns = qMax(1, width() / (m_pictureCardSize + 8));
-    m_list->setMinimumHeight(card ? qMin(360, qMax(1, (count + columns - 1) / columns) * (m_pictureCardSize + 8))
-                                  : qMin(260, qMax(1, count) * (m_listType == "picture" ? 48 : 40)));
+    if (card)
+        updateCardHeight();
+    else
+    {
+        m_list->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        m_list->setMaximumHeight(QWIDGETSIZE_MAX);
+        m_list->setMinimumHeight(qMin(260, qMax(1, m_list->count()) * (m_listType == "picture" ? 48 : 40)));
+    }
     m_list->setVisible(m_showFileList && !m_files.isEmpty() || card && canAdd && !m_trigger);
     m_choose->setEnabled(m_limit <= 0 || m_files.size() < m_limit);
     m_choose->setVisible(!m_trigger && !card);
-    m_send->setVisible(!busy() && !m_files.isEmpty());
-    m_cancel->setVisible(busy());
+    m_send->setVisible(!m_content && !busy() && !m_files.isEmpty() && (!card || m_httpRequest || !m_action.isEmpty()));
+    m_cancel->setVisible(!m_content && busy());
     m_actions->setVisible(!m_choose->isHidden() || !m_send->isHidden() || !m_cancel->isHidden());
     updateGeometry();
 }
@@ -1162,24 +1191,27 @@ void EUpload::refreshAppearance()
                                   : (chinese ? QStringLiteral("选择文件") : QString("Select files")));
     m_send->setText(chinese ? QStringLiteral("上传") : QString("Upload"));
     m_cancel->setText(chinese ? QStringLiteral("中止") : QString("Abort"));
-    m_tip->setText(m_drag ? (chinese ? QStringLiteral("将文件拖到此处或点击选择")
-                                     : QString("Drop files here or click Select files"))
-                          : EConfigProvider::textFor(this, "SelectFilesAndSetTheActionUpload"));
-    m_tip->setVisible(!m_tipWidget && (m_drag || m_action.isEmpty() && !m_httpRequest));
+    m_tip->setText(EConfigProvider::textFor(this, "SelectFilesAndSetTheActionUpload"));
+    m_tip->setVisible(!m_tipWidget && m_action.isEmpty() && !m_httpRequest);
     m_tip->setColor(EControlStyle::tokens().textSecondary);
     m_error->setStyleSheet("color:" + EControlStyle::seed(5).name());
     m_error->setVisible(!m_lastError.isEmpty());
     refreshFiles();
 }
+void EUpload::updateCardHeight()
+{
+    const int cell    = m_pictureCardSize + 8;
+    const int columns = qMax(1, width() / cell);
+    const int rows    = qMax(1, (m_list->count() + columns - 1) / columns);
+    const int height  = rows * cell - 8;
+    m_list->setVerticalScrollBarPolicy(height <= 360 ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
+    m_list->setFixedHeight(qMin(360, height));
+}
 bool EUpload::event(QEvent *event)
 {
     const bool result = QWidget::event(event);
     if (event->type() == QEvent::Resize && m_listType == "picture-card")
-    {
-        const int columns = qMax(1, width() / (m_pictureCardSize + 8));
-        const int rows    = qMax(1, (m_list->count() + columns - 1) / columns);
-        m_list->setMinimumHeight(qMin(360, rows * (m_pictureCardSize + 8)));
-    }
+        updateCardHeight();
     if (event->type() == QEvent::LocaleChange || event->type() == QEvent::LanguageChange)
         refreshAppearance();
     if (event->type() == QEvent::EnabledChange && !isEnabled() && m_dialog)

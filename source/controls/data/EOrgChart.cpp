@@ -720,9 +720,6 @@ EOrgChart::EOrgChart(QWidget *parent) : ETree(parent)
     setFocusPolicy(Qt::StrongFocus);
     setStyleSheet("QTreeWidget{border:0;background:transparent;}");
     viewport()->setAutoFillBackground(false);
-    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    EControlStyle::installScrollHandles(this);
     new OrgChartScroll(this,
                        [this]
                        {

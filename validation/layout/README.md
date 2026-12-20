@@ -1,5 +1,11 @@
 # 布局成对验证
 
+## Gallery 属性表
+
+`gallery_api_resize` 在中文和英文导览属性页上分别将窗口宽度依次调到 997、540、760、1280、540、997 像素。每次调整后，检查表格和视口的宽高一致，内部滚动条没有多余的滚动范围。窗口缩小时曾经会裁掉末行，放大时则可能留下大块空白。现在在滚动区完成宽度调整后，按最新的视口宽度重新计算行高。
+
+Windows 的 Qt 5.15.2、Qt 6.8.3 和 Debian 12 虚拟机的 Qt 5.15.8 均通过上述检查。另在 Windows 分别检查 152 个属性页，每页覆盖中文浅色和英文深色两种显示方式及六次宽度调整。每版共 1,824 次布局检查、27,708 行内容检查，未发现内容截断。
+
 ## ESpace
 
 `space_parity original-import-directory output-directory [case-filter]` 对照原版 ESpace 的子项几何、显示状态、自然尺寸和原始填充比例。两套 Qt 各 78 项通过：74 项成对场景与 4 项保留原生 QBoxLayout 扩展的对照。覆盖默认/横纵/换行与取消换行、纵向限制高度、起点/中间/末端/stretch、单独横纵间隔、填充/0/超范围比例、空/单个/隐藏/零宽子项、宽度/间隔/子项尺寸/显示/删除/填充/stretch/方向动态切换，以及显式拉伸因子和固定 spacer 项。
@@ -199,7 +205,7 @@
 
 ## EDivider
 
-`divider_images imports output` 在两套 Qt 的 100%、125%、150%、200% 下各运行 126 项：两种主题下的 63 个变体。每档 124 项匹配，剩余 2 项是零文字可用宽度时的原版溢出行为，等待边界策略确认；报告保留失败状态，不能将整份报告视为通过。
+`divider_images imports output` 在 Qt 5 和 Qt 6 的 100%、125%、150%、200% 缩放下每档通过 126/126 项，覆盖两种主题下的 63 个变体。文字可用宽度小于等于零时隐藏标签，扩大宽度后恢复。
 
 覆盖实线、虚线、点线、双线、四种阴影线、none/hidden/未知样式，整数及分数线宽，横竖方向，文字三种位置、长文字、省略、多行、行内富文本、粗体、自定义颜色、负间距归零、自定义内容、透明度、动态文本/字体/宽度/方向/内容尺寸及内容移除。原生宿主使用 EContainer，保留项目已有的跨边界绘制能力。截图宿主的物理尺寸保持整数，避免 grabToImage 的非整数画布高度缩放干扰控件本身的取样。
 
@@ -209,13 +215,13 @@
 
 证据（N 为 5/6，S 为 1/1.25/1.5/2）：
 
-- `build/divider-images-accepted-dprS-qtN/report.json`：126 项中 124 匹配、2 项零宽度策略待定。
+- 旧版 `build/divider-images-accepted-dprS-qtN/report.json` 记录了修复前的两项零宽度溢出。
 - `build/divider-safety-MODE-qtN/report.json`：10 个独立模式均通过。
 - `build/text-fallback-divider-final-qtN/report.json`：8 项复杂富文本兼容检查通过。
 - `build/appearance-divider-final-qtN/report.json`：完整 2408 项既有外观回归通过。
 - 修改前的细双线差异见 `build/divider-images-before-qt6/light-double-*`；内容外部销毁及内置线层误用的失败记录见 `build/divider-safety-before-qt5/report.json` 和 `build/divider-lines-before-qt6/report.json`。
 
-零宽度策略尚未更改；任意 QWidget 宿主上的越界绘制、更多自定义内容类型、旋转及硬件渲染后端仍待验收。组件及总目标均未标为全部完成。
+本组未覆盖任意 QWidget 宿主上的越界绘制、全部自定义内容、旋转或硬件渲染后端。
 
 ## EToolBar
 

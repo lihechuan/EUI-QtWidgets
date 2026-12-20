@@ -32,10 +32,12 @@ void layoutProgressText(QWidget *widget, const QSize &size, bool inside, bool sh
     auto font = EControlStyle::font(1);
     font.setPixelSize(13);
     const auto hint = progressTextSize(widget);
-    const int track =
-        qMax(0, size.width() - (inside || !showText ? 0 : EControlStyle::textSize(label, font).width() + 12));
-    widget->setGeometry(
-        inside ? 0 : track + 12, qRound(size.height() / 2.) - qRound(hint.height() / 2.), hint.width(), hint.height());
+    const qreal track =
+        qMax(qreal(0), size.width() - (inside || !showText ? 0 : EControlStyle::textSizeF(label, font).width() + 12));
+    widget->setGeometry(inside ? 0 : qRound(track) + 12,
+                        qRound(size.height() / 2.) - qRound(hint.height() / 2.),
+                        hint.width(),
+                        hint.height());
 }
 QColor progressColor(const QColor &color,
                      const QVariantList &stops,
@@ -307,8 +309,8 @@ void EProgress::drawOverflow(QPainter &painter, QWidget *host) const
     auto labelFont = EControlStyle::font(1);
     labelFont.setPixelSize(13);
     const auto label  = displayText();
-    const auto size   = EControlStyle::textSize(label, labelFont);
-    const int track   = qMax(0, width() - (m_textInside || !isTextVisible() ? 0 : size.width() + 12));
+    const auto size   = EControlStyle::textSizeF(label, labelFont);
+    const qreal track = qMax(qreal(0), width() - (m_textInside || !isTextVisible() ? 0 : size.width() + 12));
     const auto origin = mapTo(host, QPoint());
     if (m_textWidget)
     {
@@ -316,7 +318,8 @@ void EProgress::drawOverflow(QPainter &painter, QWidget *host) const
             return;
         const auto hint = progressTextSize(m_textWidget);
         const QRect customRect(
-            origin + QPoint(m_textInside ? 0 : track + 12, qRound(height() / 2.) - qRound(hint.height() / 2.)), hint);
+            origin + QPoint(m_textInside ? 0 : qRound(track) + 12, qRound(height() / 2.) - qRound(hint.height() / 2.)),
+            hint);
         painter.save();
         painter.setClipRegion(
             QRegion(customRect).subtracted(QRegion(QRect(child->mapTo(host, QPoint()), child->size()))),
@@ -330,9 +333,9 @@ void EProgress::drawOverflow(QPainter &painter, QWidget *host) const
         return;
     }
     const QRectF labelRect(origin.x() + (m_textInside ? 0 : track + 12),
-                           origin.y() + qRound(height() / 2.) - qRound(qMax(height(), size.height()) / 2.),
+                           origin.y() + qRound(height() / 2.) - qRound(qMax(qreal(height()), size.height()) / 2.),
                            m_textInside ? track : size.width(),
-                           qMax(height(), size.height()));
+                           qMax(qreal(height()), size.height()));
     painter.save();
     painter.setClipRegion(
         QRegion(labelRect.toAlignedRect()).subtracted(QRegion(QRect(child->mapTo(host, QPoint()), child->size()))),
@@ -379,10 +382,10 @@ void EProgress::paintEvent(QPaintEvent *)
     painter.setFont(labelFont);
     const auto tokens      = EControlStyle::tokens();
     const QString label    = displayText();
-    const auto labelSize   = EControlStyle::textSize(label, labelFont);
-    const int labelWidth   = labelSize.width();
+    const auto labelSize   = EControlStyle::textSizeF(label, labelFont);
+    const qreal labelWidth = labelSize.width();
     const bool show        = isTextVisible();
-    const int trackWidth   = qMax(0, width() - (show && !m_textInside ? labelWidth + 12 : 0));
+    const qreal trackWidth = qMax(qreal(0), width() - (show && !m_textInside ? labelWidth + 12 : 0));
     const QColor inverse   = ETheme::instance()->dark() ? Qt::white : QColor("#141414");
     const QColor track     = EControlStyle::mix(inverse, ETheme::instance()->background(), .9);
     const qreal radius     = m_round ? height() / 2. : 0;
@@ -412,6 +415,8 @@ void EProgress::paintEvent(QPaintEvent *)
         painter.drawImage(box.topLeft() - offset, surface);
         painter.restore();
     };
+    painter.save();
+    painter.setClipRect(QRect(0, 0, qRound(trackWidth), height()), Qt::IntersectClip);
     drawSurface(QRectF(0, 0, trackWidth, height()), track);
     const auto fill = EControlStyle::colors(int(progressStyle(m_style, m_status)),
                                             false,
@@ -421,9 +426,6 @@ void EProgress::paintEvent(QPaintEvent *)
                                             isEnabled(),
                                             progressColor(m_color, m_colorStops, m_colorFunction, percentage()))
                           .background;
-    painter.save();
-    if (m_indeterminate)
-        painter.setClipRect(QRect(0, 0, trackWidth, height()));
     const qreal stripePhase = m_flow ? m_phase : 0;
     const QSizeF stripeSize(trackWidth * (m_indeterminate ? .25 : m_visualValue), height());
     const bool stripesDirty = m_stripeSize != stripeSize || m_stripePhase != stripePhase;
@@ -486,9 +488,9 @@ void EProgress::paintEvent(QPaintEvent *)
         painter.setPen(m_textInside ? tokens.textPrimary : tokens.textRegular);
         EControlStyle::drawText(painter,
                                 QRectF(m_textInside ? 0 : trackWidth + 12,
-                                       qRound(height() / 2.) - qRound(qMax(height(), labelSize.height()) / 2.),
+                                       qRound(height() / 2.) - qRound(qMax(qreal(height()), labelSize.height()) / 2.),
                                        m_textInside ? trackWidth : labelWidth,
-                                       qMax(height(), labelSize.height())),
+                                       qMax(qreal(height()), labelSize.height())),
                                 Qt::AlignVCenter | (m_textInside ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::TextDontClip,
                                 label);
     }

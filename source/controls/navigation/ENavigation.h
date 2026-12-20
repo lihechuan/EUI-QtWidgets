@@ -561,6 +561,7 @@ public:
     void setItemSize(int size);
     qreal magnification() const;
     QSize sizeHint() const override;
+    bool hasHeightForWidth() const override;
     void setItems(const QStringList &items);
     void setModel(const QVariantList &model);
     void setMagnification(qreal magnification);
@@ -640,6 +641,7 @@ class EAnchor : public EContainer
     Q_PROPERTY(int duration READ duration WRITE setDuration)
     Q_PROPERTY(int currentIndex READ currentIndex NOTIFY currentIndexChanged)
 public:
+    ~EAnchor() override;
     explicit EAnchor(QWidget *parent = nullptr);
 
     qreal bound() const;
@@ -704,6 +706,7 @@ class EBacktop : public EButton
     Q_PROPERTY(qreal visibilityHeight READ visibilityHeight WRITE setVisibilityHeight)
 
 public:
+    ~EBacktop() override;
     explicit EBacktop(QWidget *parent = nullptr);
 
     bool scrollToTop();
@@ -755,6 +758,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void watchAppendTo();
     void updatePosition();
 
     qreal m_offset    = 0;
@@ -765,6 +769,8 @@ private:
     QPointer<QWidget> m_appendTo;
     QPointer<QScrollArea> m_target;
     Qt::Edge m_position = Qt::TopEdge;
+    QMetaObject::Connection m_targetDestroyed;
+    QMetaObject::Connection m_appendToDestroyed;
 };
 class EWizard : public EContainer
 {

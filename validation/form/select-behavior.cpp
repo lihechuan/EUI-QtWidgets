@@ -27,6 +27,7 @@
 #include "ETreeSelect.h"
 #include "ERangeSlider.h"
 #include "style/ETheme.h"
+#include "EAutocomplete.h"
 #include "EConfigProvider.h"
 #include "EDateTimePicker.h"
 #include "EColorPickerPanel.h"
@@ -660,6 +661,12 @@ int main(int argc, char **argv)
         check("time-options", QJsonArray::fromStringList(time.timeOptions()), QJsonArray{"08:00", "08:30", "09:00"});
         time.setValue("08:30");
         time.setEditable(true);
+        for (bool dark : {false, true, false})
+        {
+            EUI::ETheme::instance()->setDark(dark);
+            check("time-editor-placeholder", time.lineEdit()->palette().color(QPalette::PlaceholderText).name(),
+                  dark ? "#a8abb2" : "#909399");
+        }
         check("time-commit", time.commitInput("09:00"), true);
         check("time-value", time.value().toString(), "09:00");
         check("time-invalid", time.commitInput("25:00"), false);
@@ -701,9 +708,56 @@ int main(int argc, char **argv)
                                          {"children", QVariantList{QVariantMap{{"label", "Child"}, {"value", "c"}}}}}});
         check("cascader-path", cascader.commitPath({"p", "c"}), true);
         check("cascader-value", QJsonValue::fromVariant(cascader.value()), QJsonArray{"p", "c"});
+        cascader.resize(cascader.sizeHint());
+        cascader.show();
+        QSignalSpy cleared(&cascader, &EUI::ESelect::cleared);
+        const QPoint clearPoint(cascader.width() - 22, cascader.height() / 2);
+        QTest::mouseClick(&cascader, Qt::LeftButton, Qt::NoModifier, clearPoint);
+        check("cascader-default-clear", QJsonValue::fromVariant(cascader.value()), QJsonArray{});
+        check("cascader-cleared-once", cleared.size(), 1);
+        cascader.close();
+        cascader.setClearable(false);
+        cascader.commitPath({"p", "c"});
+        QTest::mouseClick(&cascader, Qt::LeftButton, Qt::NoModifier, clearPoint);
+        check("cascader-clear-disabled", QJsonValue::fromVariant(cascader.value()), QJsonArray{"p", "c"});
+        check("cascader-no-extra-clear", cleared.size(), 1);
+        cascader.close();
         cascader.open();
         check("cascader-popup", bool(cascader.findChild<QFrame *>("selectPopup")), true);
         cascader.close();
+    }
+    else if (filter == "autocomplete")
+    {
+        EUI::EAutocomplete field;
+        field.setAttribute(Qt::WA_DontShowOnScreen);
+        field.setTriggerOnFocus(false);
+        field.setSuggestions({"London", "Paris"});
+        field.setGeometry(100, 220, 220, 32);
+        field.show();
+        auto *popup = field.findChild<QFrame *>("autocompletePopup");
+        if (!popup)
+            qFatal("Missing autocomplete popup");
+        const auto plain = field.grab().toImage();
+        field.setShowArrow(true);
+        check("arrow-is-not-an-input-icon", field.grab().toImage() == plain, true);
+        QTest::mouseClick(&field, Qt::LeftButton, Qt::NoModifier, QPoint(field.width() - 20, 16));
+        check("no-dropdown-button", popup->isVisible(), false);
+        field.open();
+        check("suggestions-visible", popup->isVisible(), true);
+        for (bool above : {true, false})
+        {
+            field.setPlacement(above ? "top-start" : "bottom-start");
+            const auto image = popup->grab().toImage();
+            const int y      = above ? image.height() - 2 : 1;
+            check(above ? "arrow-below-popup" : "arrow-above-popup",
+                  image.pixelColor(image.width() / 2, y).alpha() > 0 && image.pixelColor(16, y).alpha() == 0,
+                  true);
+        }
+        field.setShowArrow(false);
+        const auto image = popup->grab().toImage();
+        check("arrow-removed", image.pixelColor(16, 1).alpha() > 0, true);
+        field.close();
+        check("suggestions-hidden", popup->isVisible(), false);
     }
     else if (filter == "navigation")
     {

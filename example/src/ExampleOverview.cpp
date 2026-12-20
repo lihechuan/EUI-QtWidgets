@@ -192,6 +192,11 @@ public:
                 {
                     for (auto *viewport : {table->viewport(), table->horizontalHeader()->viewport()})
                         viewport->setMask(QRegion(0, 0, qRound(viewport->width() - fraction), viewport->height()));
+                    const int rowsHeight = table->verticalHeader()->length();
+                    table->setMask(QRegion(1,
+                                           1,
+                                           qRound(table->viewport()->width() - fraction),
+                                           table->horizontalHeader()->height() + rowsHeight));
                     const float columnX =
                         overviewRasterX(table->viewport()) + float((table->viewport()->width() - fraction) / 2.);
                     const int actualX = table->viewport()->mapTo(window(), QPoint()).x() + table->columnWidth(0);
@@ -223,8 +228,16 @@ public:
                     const int rowX = qRound(naturalX);
 #endif
                     row->move(rowX - mapTo(window(), QPoint()).x(), row->y());
-                    for (auto *label : row->findChildren<EText *>())
-                        label->setProperty("euiTextOffsetX", qFloor(naturalX) - rowX);
+                    for (auto *label : row->findChildren<EText *>(QString(), Qt::FindDirectChildrenOnly))
+                    {
+                        const qreal y = EControlStyle::anchorCenter(row->height()) -
+                                        EControlStyle::anchorCenter(label->height());
+                        const qreal x = qobject_cast<EIcon *>(label)
+                                            ? EControlStyle::anchorCenter(label->width()) - label->width() / 2.
+                                            : 0;
+                        label->setProperty("euiTextOffsetX", naturalX - rowX + x);
+                        label->setProperty("euiTextOffsetY", y - label->y());
+                    }
                     for (auto *control : row->findChildren<EThemeSwitch *>())
                         control->setProperty("euiTextOffsetX", qFloor(naturalX) - rowX);
                 }
@@ -622,11 +635,13 @@ void ExampleWindow::showOverview()
     heading->contentLayout()->setContentsMargins(0, 0, 0, 0);
     heading->addWidget(
         overviewText(galleryText("EUIComponentPlayground", m_chinese), heading, 30, false, QFont::DemiBold));
-    heading->addWidget(overviewText(QString::number(exampleCatalog().size()) +
-                                        galleryText("ComponentsInteractiveQtWidgetsExamples", m_chinese),
-                                    heading,
-                                    13,
-                                    true));
+    const auto componentCount = exampleCatalog().size();
+    const auto total =
+        galleryText(componentCount == 1 ? "ComponentCount" : "ComponentsCount", m_chinese).arg(componentCount);
+    auto *summary = overviewText(total + QStringLiteral(" · ") + galleryText("InteractiveExamples", m_chinese),
+                                 heading, 13, true);
+    summary->setObjectName("galleryOverviewSummary");
+    heading->addWidget(summary);
     page->addWidget(heading);
     auto *hero     = new OverviewHero(m_chinese, page);
     auto *featured = new QWidget(hero);
@@ -721,11 +736,12 @@ void ExampleWindow::showOverview()
             auto tableFont = table->font();
             tableFont.setPixelSize(13);
             table->setFont(tableFont);
-            table->setColumns({"name", "status"},
-                              {galleryText("Project", m_chinese), galleryText("Status", m_chinese)});
+            table->setColumnDefinitions({QVariantMap{{"prop", "name"}, {"label", galleryText("Project", m_chinese)}},
+                                         QVariantMap{{"prop", "status"}, {"label", galleryText("Status", m_chinese)}}});
             table->setRows({QVariantMap{{"name", "Aurora"}, {"status", galleryText("Ready", m_chinese)}},
                             QVariantMap{{"name", "Atlas"}, {"status", galleryText("Review", m_chinese)}}});
             table->verticalHeader()->hide();
+            table->horizontalHeader()->setStretchLastSection(false);
             table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
             table->setStyleSheet(
                 QString(
@@ -777,13 +793,12 @@ void ExampleWindow::showOverview()
         {
             auto *row = new ESpace(preview);
             row->setObjectName("galleryThemePreviewRow");
-            row->setSpacing(8);
+            row->setSpacing(10);
             row->setWrap(false);
             row->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
             row->addWidget(new EThemeSwitch(row));
             auto *stateIcon = new EIcon(row);
             stateIcon->setIconSize(18);
-            stateIcon->setFixedWidth(stateIcon->sizeHint().width() + 4);
             const auto refreshIcon = [stateIcon]
             {
                 stateIcon->setColor(overviewColor("#686a70", "#aaaaaf"));
@@ -799,6 +814,7 @@ void ExampleWindow::showOverview()
             connect(ETheme::instance(), &ETheme::changed, status, refreshStatus);
             refreshStatus();
             status->setFixedHeight(status->sizeHint().height());
+            row->contentLayout()->setContentsMargins(0, 0, 0, 0);
             row->addWidget(status, 0);
             status->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
             preview->contentLayout()->setAlignment(Qt::AlignCenter);

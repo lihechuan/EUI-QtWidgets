@@ -13,6 +13,22 @@ using namespace EUI;
 
 namespace
 {
+class ResponsiveRow : public ERow
+{
+public:
+    using ERow::ERow;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+};
+
+void ResponsiveRow::resizeEvent(QResizeEvent *event)
+{
+    ERow::resizeEvent(event);
+    if (viewportWidth() != width())
+        setViewportWidth(width());
+}
+
 class MasonryPreview : public QWidget
 {
 public:
@@ -46,26 +62,26 @@ public:
     using EText::EText;
 
 protected:
-    void paintEvent(QPaintEvent *event) override;
+    void paintEvent(QPaintEvent *) override;
 };
 
-void GridLabel::paintEvent(QPaintEvent *event)
+void GridLabel::paintEvent(QPaintEvent *)
 {
     const auto geometry = property("euiLayoutRect").isValid() ? property("euiLayoutRect")
                                                             : parentWidget()->property("euiLayoutRect");
+    QPainter painter(this);
+    if (property("galleryGridBorder").toBool())
+        EControlStyle::drawSurface(painter, rect(), 4, Qt::transparent, ETheme::instance()->border());
+    painter.setFont(font());
+    painter.setPen(color());
+    QRectF bounds(rect());
     if (geometry.isValid())
     {
         const auto area = geometry.toRectF();
-        const int padding = width() - contentsRect().width();
-        setProperty("euiTextOffsetX", qFloor(area.x()) - qRound(area.x())
-                        + qRound((area.width() - padding) / 2) - qRound(contentsRect().width() / 2.));
+        bounds.setX(area.x() - qRound(area.x()));
+        bounds.setWidth(area.width());
     }
-    if (property("galleryGridBorder").toBool())
-    {
-        QPainter painter(this);
-        EControlStyle::drawSurface(painter, rect(), 4, Qt::transparent, ETheme::instance()->border());
-    }
-    EText::paintEvent(event);
+    EControlStyle::drawCenteredText(painter, bounds, text());
 }
 
 EText *gridLabel(const QString &text, const QString &color, QWidget *parent, int height, int radius = 8)
@@ -104,11 +120,19 @@ QList<ExampleCase> rowExamples(bool chinese, QWidget *parent)
     const QStringList colors{"#409eff", "#67c23a", "#909399"};
     for (int group = 0; group < 5; ++group)
     {
-        auto *row = new ERow(parent);
+        const bool responsive = group == 0 || group == 4;
+        auto *row             = responsive ? new ResponsiveRow(parent) : new ERow(parent);
         row->setObjectName("galleryRowSpecimen");
-        row->setGutter(group == 0 || group == 4 ? 12 : 16);
-        QString code = "#include <EUI.h>\n\nauto *row = new EUI::ERow(parent);\n";
-        code += QString("row->setGutter(%1);\n").arg(group == 0 || group == 4 ? 12 : 16);
+        row->setGutter(responsive ? 12 : 16);
+        QString code = "#include <EUI.h>\n\n";
+        if (responsive)
+            code += "struct ResponsiveRow : EUI::ERow\n{\n    using ERow::ERow;\n"
+                    "    void resizeEvent(QResizeEvent *event) override\n    {\n        ERow::resizeEvent(event);\n"
+                    "        if (viewportWidth() != width())\n            setViewportWidth(width());\n    }\n};\n\n"
+                    "auto *row = new ResponsiveRow(parent);\n";
+        else
+            code += "auto *row = new EUI::ERow(parent);\n";
+        code += QString("row->setGutter(%1);\n").arg(row->horizontalGutter());
         if (group == 3)
         {
             row->setAlign(Qt::AlignVCenter);
@@ -133,7 +157,6 @@ QList<ExampleCase> rowExamples(bool chinese, QWidget *parent)
         }
         else
         {
-            const bool responsive = group == 0 || group == 4;
             for (int i = 0; i < (responsive ? 3 : 2); ++i)
             {
                 auto *col      = new ECol(row);
@@ -649,6 +672,8 @@ QList<ExampleCase> splitterExamples(const QString &name, bool chinese, QWidget *
     QList<ExampleCase> cases;
     for (int group = 0; group < 5; ++group)
     {
+        if (name == "ESplitterPanel" && group == 1)
+            continue;
         auto *content  = layoutColumn(parent);
         auto *splitter = new ESplitter(content);
         splitter->setFixedHeight(group < 2 ? group == 0 ? 180 : 160 : 200);
@@ -753,7 +778,6 @@ QList<ExampleCase> splitterExamples(const QString &name, bool chinese, QWidget *
     }
     if (name == "ESplitterPanel")
     {
-        cases.removeAt(1);
         auto *splitter = new ESplitter(parent);
         splitter->setFixedHeight(180);
         auto *fixed = new ESplitterPanel(splitter);

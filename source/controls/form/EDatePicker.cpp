@@ -31,6 +31,7 @@ EDatePicker::EDatePicker(bool dateTime, QWidget *parent)
     setPrefixIcon(int(EIcons::IconType::CALENDAR));
     setPlaceholderText(EConfigProvider::textFor(this, dateTime ? "SelectADateAndTime" : "SelectADate"));
     m_popup->setObjectName(dateTime ? "dateTimePickerPopup" : "datePickerPopup");
+    m_popup->setLocale(locale());
     m_popup->installEventFilter(this);
     auto *box = new QVBoxLayout(m_popup);
     box->setContentsMargins(0, 0, 0, 0);
@@ -759,8 +760,7 @@ bool EDatePicker::event(QEvent *event)
     if (event->type() == QEvent::LocaleChange)
     {
         syncText();
-        m_panel->setLocale(locale());
-        m_endPanel->setLocale(locale());
+        m_popup->setLocale(locale());
         refreshPopup();
     }
     if (event->type() == QEvent::FocusIn && m_automaticDropdown)

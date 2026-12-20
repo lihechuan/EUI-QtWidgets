@@ -34,12 +34,15 @@
 
 namespace EUI
 {
+const QColor textAreaPlaceholder("#a8abb2");
+
 ETextArea::ETextArea(QWidget *parent) : QTextEdit(parent)
 {
     setAcceptRichText(false);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     setFrameShape(QFrame::NoFrame);
     setMouseTracking(true);
+    setAttribute(Qt::WA_Hover);
     setWordWrapMode(QTextOption::WrapAnywhere);
     document()->setDocumentMargin(0);
     document()->setUseDesignMetrics(true);
@@ -285,7 +288,7 @@ void ETextArea::refreshStyle()
     document()->setDefaultFont(font());
     viewport()->setAutoFillBackground(false);
     QPalette colors = palette();
-    colors.setColor(QPalette::PlaceholderText, QColor("#a8abb2"));
+    colors.setColor(QPalette::PlaceholderText, textAreaPlaceholder);
     setPalette(colors);
     m_updating = false;
     updateHeight();
@@ -309,7 +312,9 @@ QSize ETextArea::sizeHint() const
 {
     if (!m_adaptive && m_userSize.isValid())
         return m_userSize;
-    qreal width = EControlStyle::textSize(placeholderText(), font()).width();
+    qreal width = 0;
+    for (const auto &line : placeholderText().split('\n'))
+        width = qMax(width, EControlStyle::textSizeF(line, font()).width());
     document()->documentLayout()->documentSize();
     for (auto block = document()->begin(); block.isValid(); block = block.next())
         for (int index = 0; index < block.layout()->lineCount(); ++index)
@@ -342,9 +347,19 @@ void ETextArea::paintEvent(QPaintEvent *event)
     painter.translate(-horizontalScrollBar()->value(), -verticalScrollBar()->value());
     if (toPlainText().isEmpty() && !placeholderText().isEmpty())
     {
-        painter.setPen(palette().color(QPalette::PlaceholderText));
-        EControlStyle::drawText(painter, viewport()->rect(), Qt::AlignLeft | Qt::AlignTop,
-                                QFontMetrics(font()).elidedText(placeholderText(), Qt::ElideRight, viewport()->width()));
+        // Some styles copy the stylesheet text color into the placeholder role during polish.
+        const auto hint = palette().color(QPalette::PlaceholderText);
+        painter.setPen(hint == palette().color(QPalette::Text) ? textAreaPlaceholder : hint);
+        const QFontMetrics metrics(font());
+        auto area = viewport()->rect();
+        for (const auto &line : placeholderText().split('\n'))
+        {
+            EControlStyle::drawText(painter, area, Qt::AlignLeft | Qt::AlignTop,
+                                    metrics.elidedText(line, Qt::ElideRight, area.width()));
+            area.translate(0, metrics.height());
+            if (area.top() >= viewport()->height())
+                break;
+        }
     }
     document()->documentLayout()->documentSize();
     const auto cursor = textCursor();
@@ -506,8 +521,11 @@ bool ETextArea::event(QEvent *event)
             painter.setPen(tokens.textSecondary);
             const QString count = QString::number(wordCount()) +
                                   (m_maximumLength < 2147483647 ? "/" + QString::number(m_maximumLength) : QString());
-            EControlStyle::drawText(
-                painter, QRect(0, 0, width() - 12, height() - 6), Qt::AlignRight | Qt::AlignBottom, count);
+            const auto size = EControlStyle::textSizeF(count, font);
+            EControlStyle::drawText(painter,
+                                    QRectF(width() - 12 - size.width(), 0, size.width(), height() - 6),
+                                    Qt::AlignLeft | Qt::AlignBottom,
+                                    count);
         }
         if (m_resizeMode != "none")
         {
@@ -1384,7 +1402,8 @@ void ERate::paintRate(QPainter &painter) const
         {
             painter.save();
             painter.setClipRegion(
-                QRegion(QRect(0, 0, qRound(diameter * fraction), implicitHeight)).translated(qRound(box.x()), 0));
+                QRegion(QRect(0, 0, qRound(diameter * fraction), implicitHeight)).translated(qRound(box.x()), 0),
+                Qt::IntersectClip);
             painter.setOpacity(isEnabled() ? 1 : .5);
             EControlStyle::drawIcon(painter, box, fraction < 1 ? m_halfIcon : icon, active, diameter);
             painter.restore();

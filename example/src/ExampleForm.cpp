@@ -1,8 +1,10 @@
 #include <QTimer>
+#include <QApplication>
 #include <QStyledItemDelegate>
 
 #include "ExampleCatalog.h"
 #include "../../source/EUI.h"
+#include "../../source/style/EControlStyle.h"
 
 using namespace EUI;
 
@@ -12,71 +14,749 @@ QList<ExampleCase> formExamples(const QString &name, bool chinese, QWidget *pare
     if (name == "EForm" || name == "EFormItem")
     {
         QList<ExampleCase> cases;
+        if (name == "EFormItem")
         {
             auto *preview = new EContainer(parent);
-            auto *form    = new EForm(preview);
-            form->setModel({{"amount", 1.25}});
-            auto *field  = new EFormItem(form);
-            auto *amount = new ESpinBox(field);
-            amount->setEditable(true);
-            amount->setDecimals(2);
-            amount->setRange(0, 10);
-            amount->setSingleStep(0.25);
-            field->setField("amount", chinese ? QStringLiteral("金额") : QString("Amount"), amount);
-            field->setRequired(true);
-            field->setRules({QVariantMap{{"type", "number"}, {"min", 0.25}, {"max", 10}}});
-            auto *label = new EText(chinese ? QStringLiteral("金额（元）") : QString("Amount (USD)"), field);
-            auto font   = label->font();
-            font.setBold(true);
-            label->setFont(font);
-            field->setLabelWidget(label);
-            field->setMessageWidget(new EText(field));
-            form->addField(field);
-            preview->addWidget(form);
-            auto *submit =
-                new EButton(chinese ? QStringLiteral("校验并提交") : QString("Validate and submit"), preview);
-            auto *status = new EText(preview);
-            QObject::connect(submit, &EButton::clicked, form, &EForm::submit);
-            QObject::connect(
-                form,
-                &EForm::submitted,
-                status,
-                [status, chinese](bool valid, const QVariantMap &model)
-                {
-                    status->setText(
-                        valid ? (chinese ? QStringLiteral("提交金额：%1") : QString("Submitted amount: %1"))
-                                    .arg(model.value("amount").toDouble())
-                              : (chinese ? QStringLiteral("请检查金额范围") : QString("Check the amount range")));
-                });
-            preview->addWidget(submit);
-            preview->addWidget(status);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *email = new EFormItem(preview);
+            email->setObjectName("galleryFormItem");
+            email->setMaximumWidth(560);
+            email->setLabelWidth(90);
+            email->setLabelPosition("left");
+            email->setLabelSuffix(text("Symbol6"));
+            email->layout()->setSpacing(8);
+            auto *input = new EInput(email);
+            input->setClearable(true);
+            input->setText("demo@example.com");
+            email->setField("email", text("Email"), input);
+            email->setSize(ESize::Large);
+            email->setRequired(true);
+            email->setRequiredMessage(text("EnterYourEmail"));
+            email->setHelpText(text("UsedForAccountNotifications"));
+            email->setShowSuccessState(true);
+            email->setValidateOnChange(true);
+            EFormRule format;
+            format.validator = [text](const QVariant &value, std::function<void(const QVariant &)> done)
+            {
+                const bool valid = value.toString().indexOf('@') > 0;
+                done(QVariantMap{{"valid", valid}, {"message", text(valid ? "ValidFormat" : "EnterAValidEmailAddress")}});
+            };
+            email->setValidationRules({format});
+            preview->addWidget(email);
+            auto *external = new EFormItem(preview);
+            external->setMaximumWidth(560);
+            external->setLabelWidth(90);
+            external->setLabelPosition("left");
+            external->setLabelSuffix(text("Symbol6"));
+            external->layout()->setSpacing(8);
+            auto *invalid = new EInput(external);
+            invalid->setText(text("ResetValue"));
+            external->setField("error", text("ExternalError"), invalid);
+            external->setSize(ESize::Large);
+            external->setError(text("ErrorReturnedByTheServer"));
+            preview->addWidget(external);
+            auto *details = new EDescriptions(preview);
+            details->setObjectName("galleryFormFeedback");
+            details->setMaximumWidth(560);
+            details->setColumns(1);
+            preview->addWidget(details);
+            auto *actions = new ESpace(preview);
+            actions->setSpacing(10);
+            auto *validate = new EButton(text("Validate"), actions);
+            validate->setObjectName("galleryFormValidate");
+            validate->setStyleType(EStyle::Primary);
+            auto *reset = new EButton(text("StartOver"), actions);
+            reset->setObjectName("galleryFormReset");
+            auto *state = new ETag(actions);
+            state->setSize(ESize::Large);
+            auto *editing = new ETag(actions);
+            editing->setSize(ESize::Large);
+            editing->setText(text("Edit"));
+            editing->hide();
+            actions->addWidget(validate);
+            actions->addWidget(reset);
+            actions->addWidget(state);
+            actions->addWidget(editing);
+            preview->addWidget(actions);
+            const auto update = [email, details, state, text]
+            {
+                const int result = email->validationState();
+                const auto message = email->message().isEmpty() ? text("UsedForAccountNotifications") : email->message();
+                details->setModel({QVariantMap{{"label", text("Email")}, {"value", email->value()}},
+                                   QVariantMap{{"label", text("Messages")}, {"value", message}}});
+                state->setStyleType(result == 3 ? EStyle::Danger : result == 1 ? EStyle::Success : EStyle::Info);
+                state->setText(text(result == 3 ? "ValidationFailed" : result == 1 ? "ValidFormat" : "Input"));
+            };
+            QObject::connect(qApp, &QApplication::focusChanged, editing,
+                             [editing, input](QWidget *, QWidget *now) { editing->setVisible(now == input); });
+            QObject::connect(email, &EFormItem::validated, details, update);
+            QObject::connect(validate, &EButton::clicked, email, [email] { email->validate(); });
+            QObject::connect(reset, &EButton::clicked, email, [email, update]
+            {
+                email->reset();
+                update();
+            });
+            email->validate();
             cases.append(
-                {tr("TypedValuesAndCustomContent"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto "
-                     "*preview = new EContainer(parent);\nauto *form = new "
-                     "EForm(preview);\nform->setModel({{\"amount\", 1.25}});\nauto *field = new EFormItem(form);\nauto "
-                     "*amount = new "
-                     "ESpinBox(field);\namount->setEditable(true);\namount->setDecimals(2);\namount->setRange(0, "
-                     "10);\namount->setSingleStep(0.25);\nfield->setField(\"amount\", chinese ? "
-                     "QStringLiteral(\"金额\") : QString(\"Amount\"), "
-                     "amount);\nfield->setRequired(true);\nfield->setRules({QVariantMap{{\"type\", \"number\"}, "
-                     "{\"min\", 0.25}, {\"max\", 10}}});\nauto *label = new EText(chinese ? "
-                     "QStringLiteral(\"金额（元）\") : QString(\"Amount (USD)\"), field);\nauto font = "
-                     "label->font();\nfont.setBold(true);\nlabel->setFont(font);\nfield->setLabelWidget(label);\nfield-"
-                     ">setMessageWidget(new EText(field));\nform->addField(field);\npreview->addWidget(form);\nauto "
-                     "*submit = new EButton(chinese ? QStringLiteral(\"校验并提交\") : QString(\"Validate and "
-                     "submit\"), preview);\nauto *status = new EText(preview);\nQObject::connect(submit, "
-                     "&EButton::clicked, form, &EForm::submit);\nQObject::connect(form, &EForm::submitted, status, "
-                     "[status, chinese](bool valid, const QVariantMap &model) {\n    status->setText(valid ? (chinese "
-                     "? QStringLiteral(\"提交金额：%1\") : QString(\"Submitted amount: "
-                     "%1\")).arg(model.value(\"amount\").toDouble())\n                         : (chinese ? "
-                     "QStringLiteral(\"请检查金额范围\") : QString(\"Check the amount "
-                     "range\")));\n});\npreview->addWidget(submit);\npreview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QApplication>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *email = new EFormItem(preview);
+email->setObjectName("galleryFormItem");
+email->setMaximumWidth(560);
+email->setLabelWidth(90);
+email->setLabelPosition("left");
+email->setLabelSuffix(text("Symbol6"));
+email->layout()->setSpacing(8);
+auto *input = new EInput(email);
+input->setClearable(true);
+input->setText("demo@example.com");
+email->setField("email", text("Email"), input);
+email->setSize(ESize::Large);
+email->setRequired(true);
+email->setRequiredMessage(text("EnterYourEmail"));
+email->setHelpText(text("UsedForAccountNotifications"));
+email->setShowSuccessState(true);
+email->setValidateOnChange(true);
+EFormRule format;
+format.validator = [text](const QVariant &value, std::function<void(const QVariant &)> done)
+{
+    const bool valid = value.toString().indexOf('@') > 0;
+    done(QVariantMap{{"valid", valid}, {"message", text(valid ? "ValidFormat" : "EnterAValidEmailAddress")}});
+};
+email->setValidationRules({format});
+preview->addWidget(email);
+auto *external = new EFormItem(preview);
+external->setMaximumWidth(560);
+external->setLabelWidth(90);
+external->setLabelPosition("left");
+external->setLabelSuffix(text("Symbol6"));
+external->layout()->setSpacing(8);
+auto *invalid = new EInput(external);
+invalid->setText(text("ResetValue"));
+external->setField("error", text("ExternalError"), invalid);
+external->setSize(ESize::Large);
+external->setError(text("ErrorReturnedByTheServer"));
+preview->addWidget(external);
+auto *details = new EDescriptions(preview);
+details->setObjectName("galleryFormFeedback");
+details->setMaximumWidth(560);
+details->setColumns(1);
+preview->addWidget(details);
+auto *actions = new ESpace(preview);
+actions->setSpacing(10);
+auto *validate = new EButton(text("Validate"), actions);
+validate->setObjectName("galleryFormValidate");
+validate->setStyleType(EStyle::Primary);
+auto *reset = new EButton(text("StartOver"), actions);
+reset->setObjectName("galleryFormReset");
+auto *state = new ETag(actions);
+state->setSize(ESize::Large);
+auto *editing = new ETag(actions);
+editing->setSize(ESize::Large);
+editing->setText(text("Edit"));
+editing->hide();
+actions->addWidget(validate);
+actions->addWidget(reset);
+actions->addWidget(state);
+actions->addWidget(editing);
+preview->addWidget(actions);
+const auto update = [email, details, state, text]
+{
+    const int result = email->validationState();
+    const auto message = email->message().isEmpty() ? text("UsedForAccountNotifications") : email->message();
+    details->setModel({QVariantMap{{"label", text("Email")}, {"value", email->value()}},
+                       QVariantMap{{"label", text("Messages")}, {"value", message}}});
+    state->setStyleType(result == 3 ? EStyle::Danger : result == 1 ? EStyle::Success : EStyle::Info);
+    state->setText(text(result == 3 ? "ValidationFailed" : result == 1 ? "ValidFormat" : "Input"));
+};
+QObject::connect(qApp, &QApplication::focusChanged, editing,
+                 [editing, input](QWidget *, QWidget *now) { editing->setVisible(now == input); });
+QObject::connect(email, &EFormItem::validated, details, update);
+QObject::connect(validate, &EButton::clicked, email, [email] { email->validate(); });
+QObject::connect(reset, &EButton::clicked, email, [email, update]
+{
+    email->reset();
+    update();
+});
+email->validate();
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
+        else
+        {
+            {
+                auto *preview = new EContainer(parent);
+                preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                preview->contentLayout()->setAlignment(Qt::AlignTop);
+                preview->setSpacing(12);
+                preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+                const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+                auto *form = new EForm(preview);
+                form->setModel({{"amount", 1.25}});
+                auto *field  = new EFormItem(form);
+                auto *amount = new ESpinBox(field);
+                amount->setEditable(true);
+                amount->setDecimals(2);
+                amount->setRange(0, 10);
+                amount->setSingleStep(0.25);
+                field->setField("amount", text("Amount"), amount);
+                field->setRequired(true);
+                field->setRules({QVariantMap{{"type", "number"}, {"min", 0.25}, {"max", 10}}});
+                auto *label = new EText(text("Amount"), field);
+                auto font   = label->font();
+                font.setBold(true);
+                label->setFont(font);
+                field->setLabelWidget(label);
+                auto *error = new EText(field);
+                error->setColor(EControlStyle::seed(5));
+                field->setMessageWidget(error);
+                form->addField(field);
+                preview->addWidget(form);
+                auto *submit = new EButton(text("ValidateSubmission"), preview);
+                auto *status = new EText(preview);
+                status->setMinimumHeight(status->fontMetrics().height());
+                preview->contentLayout()->addWidget(submit, 0, Qt::AlignLeft);
+                preview->addWidget(status);
+                QObject::connect(submit, &EButton::clicked, form, &EForm::submit);
+                QObject::connect(form, &EForm::submitted, status, [status, text](bool valid, const QVariantMap &)
+                {
+                    status->setText(text(valid ? "ValidatedSubmittedSignalEmitted" : "CheckTheField"));
+                });
+                cases.append(
+                    {tr("TypedValuesAndCustomContent"),
+                     QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(12);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setModel({{"amount", 1.25}});
+auto *field  = new EFormItem(form);
+auto *amount = new ESpinBox(field);
+amount->setEditable(true);
+amount->setDecimals(2);
+amount->setRange(0, 10);
+amount->setSingleStep(0.25);
+field->setField("amount", text("Amount"), amount);
+field->setRequired(true);
+field->setRules({QVariantMap{{"type", "number"}, {"min", 0.25}, {"max", 10}}});
+auto *label = new EText(text("Amount"), field);
+auto font   = label->font();
+font.setBold(true);
+label->setFont(font);
+field->setLabelWidget(label);
+auto *error = new EText(field);
+error->setColor(EControlStyle::seed(5));
+field->setMessageWidget(error);
+form->addField(field);
+preview->addWidget(form);
+auto *submit = new EButton(text("ValidateSubmission"), preview);
+auto *status = new EText(preview);
+status->setMinimumHeight(status->fontMetrics().height());
+preview->contentLayout()->addWidget(submit, 0, Qt::AlignLeft);
+preview->addWidget(status);
+QObject::connect(submit, &EButton::clicked, form, &EForm::submit);
+QObject::connect(form, &EForm::submitted, status, [status, text](bool valid, const QVariantMap &)
+{
+    status->setText(text(valid ? "ValidatedSubmittedSignalEmitted" : "CheckTheField"));
+});
+)CPP")
+                         .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                     preview});
+            }
+            {
+                auto *preview = new EContainer(parent);
+                preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                preview->contentLayout()->setAlignment(Qt::AlignTop);
+                preview->setSpacing(20);
+                preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+                const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+                auto *form = new EForm(preview);
+                form->setSpacing(16);
+                form->setMaximumWidth(620);
+                form->setLabelWidth(90);
+                form->setSize(ESize::Large);
+                form->setLabelPosition("left");
+                form->setLabelSuffix(text("Symbol6"));
+                form->setValidateOnChange(true);
+                form->setFocusFirstError(true);
+                form->setModel({{"name", ""}, {"email", ""}});
+                auto *nameField = new EFormItem(form);
+                auto *nameInput = new EInput(nameField);
+                nameInput->setClearable(true);
+                nameInput->setPlaceholderText(text("NameIsRequired"));
+                nameField->setField("name", text("Name2"), nameInput);
+                nameField->setRequired(true);
+                nameField->setRequiredMessage(text("NameIsRequired"));
+                form->addField(nameField);
+                auto *emailField = new EFormItem(form);
+                auto *emailInput = new EInput(emailField);
+                emailInput->setClearable(true);
+                emailInput->setPlaceholderText(text("NameExampleCom"));
+                emailField->setField("email", text("Email"), emailInput);
+                emailField->setRules({QVariantMap{{"type", "email"}, {"message", text("EnterAValidEmailAddress")}}});
+                form->addField(emailField);
+                preview->addWidget(form);
+                auto *actions  = new ESpace(preview);
+                auto *validate = new EButton(text("Validate"), actions);
+                auto *clear    = new EButton(text("ClearValidation"), actions);
+                auto *focus    = new EButton(text("FocusFirstError"), actions);
+                actions->setSpacing(10);
+                validate->setStyleType(EStyle::Primary);
+                actions->addWidget(validate);
+                actions->addWidget(clear);
+                actions->addWidget(focus);
+                actions->setWrap(true);
+                auto *status = new EText(actions);
+                status->setObjectName("galleryFormStatus");
+                status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+                status->setColor(EControlStyle::tokens().textRegular);
+                actions->addWidget(status);
+                preview->addWidget(actions);
+                const auto update = [form, status, text]
+                {
+                    status->setText(text(form->validating() ? "Validating" : form->valid() ? "AllFieldsPassedValidation"
+                                                                                          : "CheckTheMessagesInTheForm"));
+                };
+                QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+                QObject::connect(clear, &EButton::clicked, form, [form, update]
+                {
+                    form->clearValidate();
+                    update();
+                });
+                QObject::connect(focus, &EButton::clicked, form, [form] { form->scrollToField("name"); });
+                QObject::connect(form, &EForm::fieldValidated, status, update);
+                QObject::connect(form, &EForm::validatingChanged, status, update);
+                form->validate();
+                update();
+                cases.append(
+                    {tr("BasicUsage"),
+                     QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setSpacing(16);
+form->setMaximumWidth(620);
+form->setLabelWidth(90);
+form->setSize(ESize::Large);
+form->setLabelPosition("left");
+form->setLabelSuffix(text("Symbol6"));
+form->setValidateOnChange(true);
+form->setFocusFirstError(true);
+form->setModel({{"name", ""}, {"email", ""}});
+auto *nameField = new EFormItem(form);
+auto *nameInput = new EInput(nameField);
+nameInput->setClearable(true);
+nameInput->setPlaceholderText(text("NameIsRequired"));
+nameField->setField("name", text("Name2"), nameInput);
+nameField->setRequired(true);
+nameField->setRequiredMessage(text("NameIsRequired"));
+form->addField(nameField);
+auto *emailField = new EFormItem(form);
+auto *emailInput = new EInput(emailField);
+emailInput->setClearable(true);
+emailInput->setPlaceholderText(text("NameExampleCom"));
+emailField->setField("email", text("Email"), emailInput);
+emailField->setRules({QVariantMap{{"type", "email"}, {"message", text("EnterAValidEmailAddress")}}});
+form->addField(emailField);
+preview->addWidget(form);
+auto *actions  = new ESpace(preview);
+auto *validate = new EButton(text("Validate"), actions);
+auto *clear    = new EButton(text("ClearValidation"), actions);
+auto *focus    = new EButton(text("FocusFirstError"), actions);
+actions->setSpacing(10);
+validate->setStyleType(EStyle::Primary);
+actions->addWidget(validate);
+actions->addWidget(clear);
+actions->addWidget(focus);
+actions->setWrap(true);
+auto *status = new EText(actions);
+status->setObjectName("galleryFormStatus");
+status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+status->setColor(EControlStyle::tokens().textRegular);
+actions->addWidget(status);
+preview->addWidget(actions);
+const auto update = [form, status, text]
+{
+    status->setText(text(form->validating() ? "Validating" : form->valid() ? "AllFieldsPassedValidation"
+                                                                          : "CheckTheMessagesInTheForm"));
+};
+QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+QObject::connect(clear, &EButton::clicked, form, [form, update]
+{
+    form->clearValidate();
+    update();
+});
+QObject::connect(focus, &EButton::clicked, form, [form] { form->scrollToField("name"); });
+QObject::connect(form, &EForm::fieldValidated, status, update);
+QObject::connect(form, &EForm::validatingChanged, status, update);
+form->validate();
+update();
+)CPP")
+                         .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                     preview});
+            }
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *form = new EForm(preview);
+            form->setMaximumWidth(480);
+            form->setModel({{"name", ""}});
+            form->setLabelPosition("top");
+            auto *field = new EFormItem(form);
+            auto *input = new EInput(field);
+            input->setPlaceholderText(text("ProjectName"));
+            field->setField("name", text("ProjectName"), input);
+            field->setRequired(true);
+            field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+            field->setHelpText(text("Use3To20Characters"));
+            form->addField(field);
+            field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+            preview->addWidget(form);
+            auto *actions  = new ESpace(preview);
+            auto *validate = new EButton(text("TableValidate"), actions);
+            auto *reset    = new EButton(text("Reset"), actions);
+            actions->setSpacing(16);
+            validate->setStyleType(EStyle::Primary);
+            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+            actions->addWidget(validate);
+            actions->addWidget(reset);
+            preview->addWidget(actions);
+            cases.append(
+                {tr("RequiredValidation"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setMaximumWidth(480);
+form->setModel({{"name", ""}});
+form->setLabelPosition("top");
+auto *field = new EFormItem(form);
+auto *input = new EInput(field);
+input->setPlaceholderText(text("ProjectName"));
+field->setField("name", text("ProjectName"), input);
+field->setRequired(true);
+field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+field->setHelpText(text("Use3To20Characters"));
+form->addField(field);
+field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+preview->addWidget(form);
+auto *actions  = new ESpace(preview);
+auto *validate = new EButton(text("TableValidate"), actions);
+auto *reset    = new EButton(text("Reset"), actions);
+actions->setSpacing(16);
+validate->setStyleType(EStyle::Primary);
+QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+actions->addWidget(validate);
+actions->addWidget(reset);
+preview->addWidget(actions);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *form = new EForm(preview);
+            form->setMaximumWidth(480);
+            form->setModel({{"name", ""}});
+            form->setLabelPosition("left");
+            form->setLabelWidth(100);
+            auto *field = new EFormItem(form);
+            auto *input = new EInput(field);
+            input->setPlaceholderText(text("ProjectName"));
+            field->setField("name", text("ProjectName"), input);
+            field->setRequired(true);
+            field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+            field->setHelpText(text("Use3To20Characters"));
+            form->addField(field);
+            field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+            preview->addWidget(form);
+            auto *actions  = new ESpace(preview);
+            auto *validate = new EButton(text("TableValidate"), actions);
+            auto *reset    = new EButton(text("Reset"), actions);
+            actions->setSpacing(16);
+            validate->setStyleType(EStyle::Primary);
+            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+            actions->addWidget(validate);
+            actions->addWidget(reset);
+            preview->addWidget(actions);
+            cases.append(
+                {tr("LabelAlignment"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setMaximumWidth(480);
+form->setModel({{"name", ""}});
+form->setLabelPosition("left");
+form->setLabelWidth(100);
+auto *field = new EFormItem(form);
+auto *input = new EInput(field);
+input->setPlaceholderText(text("ProjectName"));
+field->setField("name", text("ProjectName"), input);
+field->setRequired(true);
+field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+field->setHelpText(text("Use3To20Characters"));
+form->addField(field);
+field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+preview->addWidget(form);
+auto *actions  = new ESpace(preview);
+auto *validate = new EButton(text("TableValidate"), actions);
+auto *reset    = new EButton(text("Reset"), actions);
+actions->setSpacing(16);
+validate->setStyleType(EStyle::Primary);
+QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+actions->addWidget(validate);
+actions->addWidget(reset);
+preview->addWidget(actions);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *form = new EForm(preview);
+            form->setMaximumWidth(480);
+            form->setModel({{"name", ""}});
+            form->setValidateOnChange(true);
+            auto *field = new EFormItem(form);
+            field->setShowSuccessState(true);
+            auto *input = new EInput(field);
+            input->setPlaceholderText(text("ProjectName"));
+            field->setField("name", text("ProjectName"), input);
+            field->setRequired(true);
+            field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+            field->setHelpText(text("Use3To20Characters"));
+            form->addField(field);
+            field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+            preview->addWidget(form);
+            auto *actions  = new ESpace(preview);
+            auto *validate = new EButton(text("TableValidate"), actions);
+            auto *reset    = new EButton(text("Reset"), actions);
+            actions->setSpacing(16);
+            validate->setStyleType(EStyle::Primary);
+            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+            actions->addWidget(validate);
+            actions->addWidget(reset);
+            preview->addWidget(actions);
+            cases.append(
+                {tr("ValidationOnChange"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setMaximumWidth(480);
+form->setModel({{"name", ""}});
+form->setValidateOnChange(true);
+auto *field = new EFormItem(form);
+field->setShowSuccessState(true);
+auto *input = new EInput(field);
+input->setPlaceholderText(text("ProjectName"));
+field->setField("name", text("ProjectName"), input);
+field->setRequired(true);
+field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+field->setHelpText(text("Use3To20Characters"));
+form->addField(field);
+field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+preview->addWidget(form);
+auto *actions  = new ESpace(preview);
+auto *validate = new EButton(text("TableValidate"), actions);
+auto *reset    = new EButton(text("Reset"), actions);
+actions->setSpacing(16);
+validate->setStyleType(EStyle::Primary);
+QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+actions->addWidget(validate);
+actions->addWidget(reset);
+preview->addWidget(actions);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *form = new EForm(preview);
+            form->setMaximumWidth(480);
+            form->setModel({{"name", ""}});
+            form->setDisabled(true);
+            form->setHideRequiredAsterisk(true);
+            auto *field = new EFormItem(form);
+            auto *input = new EInput(field);
+            input->setPlaceholderText(text("ProjectName"));
+            field->setField("name", text("ProjectName"), input);
+            field->setRequired(true);
+            field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+            field->setHelpText(text("Use3To20Characters"));
+            form->addField(field);
+            field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+            preview->addWidget(form);
+            auto *actions  = new ESpace(preview);
+            auto *validate = new EButton(text("TableValidate"), actions);
+            auto *reset    = new EButton(text("Reset"), actions);
+            actions->setSpacing(16);
+            validate->setStyleType(EStyle::Primary);
+            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+            actions->addWidget(validate);
+            actions->addWidget(reset);
+            preview->addWidget(actions);
+            cases.append(
+                {tr("DisabledForm"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *form = new EForm(preview);
+form->setMaximumWidth(480);
+form->setModel({{"name", ""}});
+form->setDisabled(true);
+form->setHideRequiredAsterisk(true);
+auto *field = new EFormItem(form);
+auto *input = new EInput(field);
+input->setPlaceholderText(text("ProjectName"));
+field->setField("name", text("ProjectName"), input);
+field->setRequired(true);
+field->setRequiredMessage(text("Value1IsRequired").arg(text("ProjectName")));
+field->setHelpText(text("Use3To20Characters"));
+form->addField(field);
+field->setRules({QVariantMap{{"min", 3}, {"max", 20}, {"message", text("Enter3To20Characters")}}});
+preview->addWidget(form);
+auto *actions  = new ESpace(preview);
+auto *validate = new EButton(text("TableValidate"), actions);
+auto *reset    = new EButton(text("Reset"), actions);
+actions->setSpacing(16);
+validate->setStyleType(EStyle::Primary);
+QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
+QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
+actions->addWidget(validate);
+actions->addWidget(reset);
+preview->addWidget(actions);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        if (name == "EFormItem")
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            auto *item = new EFormItem(preview);
+            item->setMaximumWidth(420);
+            auto *field = new EInput(item);
+            field->setFixedWidth(280);
+            field->setPlaceholderText("Click Account to focus");
+            item->setField("account", "Account", field);
+            preview->addWidget(item);
+            cases.append(
+                {tr("AssociatedLabelAndFocus"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *item = new EFormItem(preview);
+item->setMaximumWidth(420);
+auto *field = new EInput(item);
+field->setFixedWidth(280);
+field->setPlaceholderText("Click Account to focus");
+item->setField("account", "Account", field);
+preview->addWidget(item);
+)CPP"),
+                 preview});
+        }
+        else
         {
             auto *preview = new EContainer(parent);
             auto *form    = new EForm(preview);
@@ -185,206 +865,6 @@ QList<ExampleCase> formExamples(const QString &name, bool chinese, QWidget *pare
                      "QString(\"Check the form "
                      "messages\")));\n});\nactions->addWidget(submit);\nactions->addWidget(clear);\nactions->addWidget("
                      "reset);\npreview->addWidget(actions);\npreview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *form    = new EForm(preview);
-            form->setModel({{"name", ""}});
-            form->setLabelPosition("top");
-            auto *field = new EFormItem(form);
-            auto *input = new EInput(field);
-            input->setPlaceholderText(chinese ? QStringLiteral("项目名称") : QString("Project name"));
-            field->setField("name", chinese ? QStringLiteral("项目名称") : QString("Project name"), input);
-            field->setRequired(true);
-            field->setHelpText(chinese ? QStringLiteral("请输入 3 到 20 个字符") : QString("Use 3 to 20 characters"));
-            field->setRules({QVariantMap{
-                {"min", 3},
-                {"max", 20},
-                {"message",
-                 chinese ? QStringLiteral("名称需为 3 到 20 个字符") : QString("Enter 3 to 20 characters")}}});
-            form->addField(field);
-            preview->addWidget(form);
-            auto *actions  = new ESpace(preview);
-            auto *validate = new EButton(chinese ? QStringLiteral("校验") : QString("Validate"), actions);
-            auto *reset    = new EButton(chinese ? QStringLiteral("重置") : QString("Reset"), actions);
-            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
-            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
-            actions->addWidget(validate);
-            actions->addWidget(reset);
-            preview->addWidget(actions);
-            cases.append(
-                {tr("RequiredValidation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto "
-                     "*preview = new EContainer(parent);\nauto *form = new EForm(preview);\nform->setModel({{\"name\", "
-                     "\"\"}});\nform->setLabelPosition(\"top\");\nauto *field = new EFormItem(form);\nauto *input = "
-                     "new EInput(field);\ninput->setPlaceholderText(chinese ? QStringLiteral(\"项目名称\") : "
-                     "QString(\"Project name\"));\nfield->setField(\"name\", chinese ? QStringLiteral(\"项目名称\") : "
-                     "QString(\"Project name\"), input);\nfield->setRequired(true);\nfield->setHelpText(chinese ? "
-                     "QStringLiteral(\"请输入 3 到 20 个字符\") : QString(\"Use 3 to 20 "
-                     "characters\"));\nfield->setRules({QVariantMap{{\"min\", 3}, {\"max\", 20}, {\"message\", chinese "
-                     "? QStringLiteral(\"名称需为 3 到 20 个字符\") : QString(\"Enter 3 to 20 "
-                     "characters\")}}});\nform->addField(field);\npreview->addWidget(form);\nauto *actions = new "
-                     "ESpace(preview);\nauto *validate = new EButton(chinese ? QStringLiteral(\"校验\") : "
-                     "QString(\"Validate\"), actions);\nauto *reset = new EButton(chinese ? QStringLiteral(\"重置\") : "
-                     "QString(\"Reset\"), actions);\nQObject::connect(validate, &EButton::clicked, form, [form] { "
-                     "form->validate(); });\nQObject::connect(reset, &EButton::clicked, form, [form] { "
-                     "form->resetFields(); "
-                     "});\nactions->addWidget(validate);\nactions->addWidget(reset);\npreview->addWidget(actions);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *form    = new EForm(preview);
-            form->setModel({{"name", ""}});
-            form->setLabelPosition("left");
-            form->setLabelWidth(100);
-            auto *field = new EFormItem(form);
-            auto *input = new EInput(field);
-            input->setPlaceholderText(chinese ? QStringLiteral("项目名称") : QString("Project name"));
-            field->setField("name", chinese ? QStringLiteral("项目名称") : QString("Project name"), input);
-            field->setRequired(true);
-            field->setHelpText(chinese ? QStringLiteral("请输入 3 到 20 个字符") : QString("Use 3 to 20 characters"));
-            field->setRules({QVariantMap{
-                {"min", 3},
-                {"max", 20},
-                {"message",
-                 chinese ? QStringLiteral("名称需为 3 到 20 个字符") : QString("Enter 3 to 20 characters")}}});
-            form->addField(field);
-            preview->addWidget(form);
-            auto *actions  = new ESpace(preview);
-            auto *validate = new EButton(chinese ? QStringLiteral("校验") : QString("Validate"), actions);
-            auto *reset    = new EButton(chinese ? QStringLiteral("重置") : QString("Reset"), actions);
-            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
-            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
-            actions->addWidget(validate);
-            actions->addWidget(reset);
-            preview->addWidget(actions);
-            cases.append(
-                {tr("LabelAlignment"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto "
-                     "*preview = new EContainer(parent);\nauto *form = new EForm(preview);\nform->setModel({{\"name\", "
-                     "\"\"}});\nform->setLabelPosition(\"left\");\nform->setLabelWidth(100);\nauto *field = new "
-                     "EFormItem(form);\nauto *input = new EInput(field);\ninput->setPlaceholderText(chinese ? "
-                     "QStringLiteral(\"项目名称\") : QString(\"Project name\"));\nfield->setField(\"name\", chinese ? "
-                     "QStringLiteral(\"项目名称\") : QString(\"Project name\"), "
-                     "input);\nfield->setRequired(true);\nfield->setHelpText(chinese ? QStringLiteral(\"请输入 3 到 20 "
-                     "个字符\") : QString(\"Use 3 to 20 characters\"));\nfield->setRules({QVariantMap{{\"min\", 3}, "
-                     "{\"max\", 20}, {\"message\", chinese ? QStringLiteral(\"名称需为 3 到 20 个字符\") : "
-                     "QString(\"Enter 3 to 20 "
-                     "characters\")}}});\nform->addField(field);\npreview->addWidget(form);\nauto *actions = new "
-                     "ESpace(preview);\nauto *validate = new EButton(chinese ? QStringLiteral(\"校验\") : "
-                     "QString(\"Validate\"), actions);\nauto *reset = new EButton(chinese ? QStringLiteral(\"重置\") : "
-                     "QString(\"Reset\"), actions);\nQObject::connect(validate, &EButton::clicked, form, [form] { "
-                     "form->validate(); });\nQObject::connect(reset, &EButton::clicked, form, [form] { "
-                     "form->resetFields(); "
-                     "});\nactions->addWidget(validate);\nactions->addWidget(reset);\npreview->addWidget(actions);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *form    = new EForm(preview);
-            form->setModel({{"name", ""}});
-            form->setValidateOnChange(true);
-            auto *field = new EFormItem(form);
-            auto *input = new EInput(field);
-            input->setPlaceholderText(chinese ? QStringLiteral("项目名称") : QString("Project name"));
-            field->setField("name", chinese ? QStringLiteral("项目名称") : QString("Project name"), input);
-            field->setRequired(true);
-            field->setHelpText(chinese ? QStringLiteral("请输入 3 到 20 个字符") : QString("Use 3 to 20 characters"));
-            field->setRules({QVariantMap{
-                {"min", 3},
-                {"max", 20},
-                {"message",
-                 chinese ? QStringLiteral("名称需为 3 到 20 个字符") : QString("Enter 3 to 20 characters")}}});
-            form->addField(field);
-            preview->addWidget(form);
-            auto *actions  = new ESpace(preview);
-            auto *validate = new EButton(chinese ? QStringLiteral("校验") : QString("Validate"), actions);
-            auto *reset    = new EButton(chinese ? QStringLiteral("重置") : QString("Reset"), actions);
-            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
-            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
-            actions->addWidget(validate);
-            actions->addWidget(reset);
-            preview->addWidget(actions);
-            cases.append(
-                {tr("ValidationOnChange"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto "
-                     "*preview = new EContainer(parent);\nauto *form = new EForm(preview);\nform->setModel({{\"name\", "
-                     "\"\"}});\nform->setValidateOnChange(true);\nauto *field = new EFormItem(form);\nauto *input = "
-                     "new EInput(field);\ninput->setPlaceholderText(chinese ? QStringLiteral(\"项目名称\") : "
-                     "QString(\"Project name\"));\nfield->setField(\"name\", chinese ? QStringLiteral(\"项目名称\") : "
-                     "QString(\"Project name\"), input);\nfield->setRequired(true);\nfield->setHelpText(chinese ? "
-                     "QStringLiteral(\"请输入 3 到 20 个字符\") : QString(\"Use 3 to 20 "
-                     "characters\"));\nfield->setRules({QVariantMap{{\"min\", 3}, {\"max\", 20}, {\"message\", chinese "
-                     "? QStringLiteral(\"名称需为 3 到 20 个字符\") : QString(\"Enter 3 to 20 "
-                     "characters\")}}});\nform->addField(field);\npreview->addWidget(form);\nauto *actions = new "
-                     "ESpace(preview);\nauto *validate = new EButton(chinese ? QStringLiteral(\"校验\") : "
-                     "QString(\"Validate\"), actions);\nauto *reset = new EButton(chinese ? QStringLiteral(\"重置\") : "
-                     "QString(\"Reset\"), actions);\nQObject::connect(validate, &EButton::clicked, form, [form] { "
-                     "form->validate(); });\nQObject::connect(reset, &EButton::clicked, form, [form] { "
-                     "form->resetFields(); "
-                     "});\nactions->addWidget(validate);\nactions->addWidget(reset);\npreview->addWidget(actions);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *form    = new EForm(preview);
-            form->setModel({{"name", ""}});
-            form->setDisabled(true);
-            form->setHideRequiredAsterisk(true);
-            auto *field = new EFormItem(form);
-            auto *input = new EInput(field);
-            input->setPlaceholderText(chinese ? QStringLiteral("项目名称") : QString("Project name"));
-            field->setField("name", chinese ? QStringLiteral("项目名称") : QString("Project name"), input);
-            field->setRequired(true);
-            field->setHelpText(chinese ? QStringLiteral("请输入 3 到 20 个字符") : QString("Use 3 to 20 characters"));
-            field->setRules({QVariantMap{
-                {"min", 3},
-                {"max", 20},
-                {"message",
-                 chinese ? QStringLiteral("名称需为 3 到 20 个字符") : QString("Enter 3 to 20 characters")}}});
-            form->addField(field);
-            preview->addWidget(form);
-            auto *actions  = new ESpace(preview);
-            auto *validate = new EButton(chinese ? QStringLiteral("校验") : QString("Validate"), actions);
-            auto *reset    = new EButton(chinese ? QStringLiteral("重置") : QString("Reset"), actions);
-            QObject::connect(validate, &EButton::clicked, form, [form] { form->validate(); });
-            QObject::connect(reset, &EButton::clicked, form, [form] { form->resetFields(); });
-            actions->addWidget(validate);
-            actions->addWidget(reset);
-            preview->addWidget(actions);
-            cases.append(
-                {tr("DisabledForm"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto "
-                     "*preview = new EContainer(parent);\nauto *form = new EForm(preview);\nform->setModel({{\"name\", "
-                     "\"\"}});\nform->setDisabled(true);\nform->setHideRequiredAsterisk(true);\nauto *field = new "
-                     "EFormItem(form);\nauto *input = new EInput(field);\ninput->setPlaceholderText(chinese ? "
-                     "QStringLiteral(\"项目名称\") : QString(\"Project name\"));\nfield->setField(\"name\", chinese ? "
-                     "QStringLiteral(\"项目名称\") : QString(\"Project name\"), "
-                     "input);\nfield->setRequired(true);\nfield->setHelpText(chinese ? QStringLiteral(\"请输入 3 到 20 "
-                     "个字符\") : QString(\"Use 3 to 20 characters\"));\nfield->setRules({QVariantMap{{\"min\", 3}, "
-                     "{\"max\", 20}, {\"message\", chinese ? QStringLiteral(\"名称需为 3 到 20 个字符\") : "
-                     "QString(\"Enter 3 to 20 "
-                     "characters\")}}});\nform->addField(field);\npreview->addWidget(form);\nauto *actions = new "
-                     "ESpace(preview);\nauto *validate = new EButton(chinese ? QStringLiteral(\"校验\") : "
-                     "QString(\"Validate\"), actions);\nauto *reset = new EButton(chinese ? QStringLiteral(\"重置\") : "
-                     "QString(\"Reset\"), actions);\nQObject::connect(validate, &EButton::clicked, form, [form] { "
-                     "form->validate(); });\nQObject::connect(reset, &EButton::clicked, form, [form] { "
-                     "form->resetFields(); "
-                     "});\nactions->addWidget(validate);\nactions->addWidget(reset);\npreview->addWidget(actions);")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -715,7 +1195,6 @@ preview->addWidget(loading);
             auto font    = suffix->font();
             font.setPixelSize(12);
             suffix->setFont(font);
-            suffix->setFixedWidth(28);
             limited->setSuffixWidget(suffix);
             limited->setPlaceholderText(QString::fromUtf8(chinese ? "最多 40 个字符" : "Up to 40 characters"));
             preview->addWidget(limited);
@@ -736,7 +1215,7 @@ preview->addWidget(loading);
                      "setShowWordLimit(true);\nlimited->setClearable(true);\nauto *prefix = new "
                      "EIcon(limited);\nprefix->setIconSize(14);\nprefix->setIconSource(int(EIcons::IconType::MAGNIFIER)"
                      ");\nlimited->setPrefixWidget(prefix);\nauto *suffix = new EText(\"QML\", limited);\nauto font = "
-                     "suffix->font();\nfont.setPixelSize(12);\nsuffix->setFont(font);\nsuffix->setFixedWidth(28);"
+                     "suffix->font();\nfont.setPixelSize(12);\nsuffix->setFont(font);"
                      "\nlimited->setSuffixWidget(suffix)"
                      ";\nlimited->setPlaceholderText(QString::fromUtf8(chinese ? \"最多 40 个字符\" : \"Up to 40 "
                      "characters\"));\npreview->addWidget(limited);")
@@ -914,33 +1393,61 @@ preview->addWidget(loading);
     {
         QList<ExampleCase> cases;
         {
-            auto *preview = new EAutocomplete(parent);
-            preview->setMinimumWidth(360);
-            preview->setClearable(true);
-            preview->setSuggestions({"Qt", "QML", "Qt Widgets", "C++", "Python"});
-            preview->setPlaceholderText(QString::fromUtf8(chinese ? "输入 Qt 或 QML" : "Type Qt or QML"));
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(12);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(400);
+            field->setObjectName("webFormAutocomplete");
+            field->setDebounce(250);
+            field->setHighlightFirstItem(true);
+            field->setPlaceholderText(text("TypeQtQMLOrQuick"));
+            field->setSuggestions({"Qt", "QML", "Qt Quick", "Qt Creator"});
+            preview->addWidget(field);
             cases.append(
-                {tr("InputSuggestions"),
-                 QString::fromUtf8("#include <EUI.h>\n#include <QTimer>\n#include <QStyledItemDelegate>\n\nusing "
-                                   "namespace EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                                   "EAutocomplete(parent);\npreview->setMinimumWidth(360);\npreview->setClearable(true)"
-                                   ";\npreview->setSuggestions({\"Qt\", \"QML\", \"Qt Widgets\", \"C++\", "
-                                   "\"Python\"});\npreview->setPlaceholderText(QString::fromUtf8(chinese ? \"输入 Qt "
-                                   "或 QML\" : \"Type Qt or QML\"));")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(12);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(400);
+field->setObjectName("webFormAutocomplete");
+field->setDebounce(250);
+field->setHighlightFirstItem(true);
+field->setPlaceholderText(text("TypeQtQMLOrQuick"));
+field->setSuggestions({"Qt", "QML", "Qt Quick", "Qt Creator"});
+preview->addWidget(field);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
-            auto *preview = new EAutocomplete(parent);
-            preview->setMinimumWidth(420);
-            preview->setDebounce(120);
-            preview->setShowArrow(true);
-            preview->setHeaderWidget(new EText(QString::fromUtf8(chinese ? "城市建议" : "City suggestions"), preview));
-            preview->setFooterWidget(new EText(
-                QString::fromUtf8(chinese ? "方向键选择，回车确认" : "Arrow keys navigate; Enter selects"), preview));
-            preview->setLoadingWidget(
-                new EText(QString::fromUtf8(chinese ? "正在搜索城市…" : "Searching cities…"), preview));
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(12);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(420);
+            field->setObjectName("webUploadAutocomplete");
+            field->setDebounce(120);
+            field->setShowArrow(true);
+            field->setHeaderWidget(new EText(text("CitySuggestions"), field));
+            field->setFooterWidget(new EText(text("CyclesThroughSuggestionsEnterSelects"), field));
+            field->setLoadingWidget(new EText(text("SearchingCities"), field));
+            field->setPlaceholderText(text("SearchCitiesAndSelectWithArrowKeys"));
             class CityDelegate : public QStyledItemDelegate
             {
             public:
@@ -954,51 +1461,234 @@ preview->addWidget(loading);
                     option->text     = value.value("name").toString() + " · " + value.value("country").toString();
                 }
             };
-            preview->setOptionDelegate(new CityDelegate(preview));
-            preview->setTextRole("name");
-            preview->setHighlightFirstItem(true);
-            preview->setFetchSuggestions(
-                [preview](const QString &query, std::function<void(const QVariantList &)> done)
+            field->setOptionDelegate(new CityDelegate(field));
+            field->setTextRole("name");
+            field->setHighlightFirstItem(true);
+            field->setFetchSuggestions(
+                [field](const QString &query, std::function<void(const QVariantList &)> done)
                 {
-                    QTimer::singleShot(
-                        120,
-                        preview,
-                        [query, done]
+                    QTimer::singleShot(0, field, [query, done]
+                    {
+                        QVariantList items;
+                        const auto append = [&](const QString &name, const QString &country)
                         {
-                            QVariantList items;
-                            for (const auto &city : QStringList{"Shanghai", "Singapore", "Seattle"})
-                                if (city.contains(query, Qt::CaseInsensitive))
-                                    items.append(
-                                        QVariantMap{{"name", city}, {"country", city == "Seattle" ? "USA" : "Asia"}});
-                            done(items);
-                        });
+                            if (name.contains(query, Qt::CaseInsensitive))
+                                items.append(QVariantMap{{"name", name}, {"country", country}});
+                        };
+                        append("Shanghai", "China");
+                        append("Singapore", "Singapore");
+                        append("Seattle", "USA");
+                        done(items);
+                    });
                 });
+            preview->addWidget(field);
+            auto *current = new EText(text("CurrentText"), preview);
+            current->setObjectName("galleryCityQuery");
+            preview->addWidget(current);
+            QObject::connect(field, &EInput::textChanged, current, [current, text](const QString &value)
+            {
+                current->setText(text("CurrentText") + value);
+            });
             cases.append(
                 {tr("CustomSuggestionsLoadingAndKeyboardNavigation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n#include <QStyledItemDelegate>\n\nusing namespace "
-                     "EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                     "EAutocomplete(parent);\npreview->setMinimumWidth(420);\npreview->setDebounce(120);\npreview->"
-                     "setShowArrow(true);\npreview->setHeaderWidget(new EText(QString::fromUtf8(chinese ? \"城市建议\" "
-                     ": \"City suggestions\"), preview));\npreview->setFooterWidget(new "
-                     "EText(QString::fromUtf8(chinese ? \"方向键选择，回车确认\" : \"Arrow keys navigate; Enter "
-                     "selects\"), preview));\npreview->setLoadingWidget(new EText(QString::fromUtf8(chinese ? "
-                     "\"正在搜索城市…\" : \"Searching cities…\"), preview));\nclass CityDelegate : public "
-                     "QStyledItemDelegate {\npublic:\n    using "
-                     "QStyledItemDelegate::QStyledItemDelegate;\nprotected:\n    void "
-                     "initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override {\n       "
-                     " QStyledItemDelegate::initStyleOption(option, index);\n        const auto value = "
-                     "index.data(Qt::UserRole).toMap();\n        option->text = value.value(\"name\").toString() + \" "
-                     "· \" + value.value(\"country\").toString();\n    }\n};\npreview->setOptionDelegate(new "
-                     "CityDelegate(preview));\npreview->setTextRole(\"name\");\npreview->setHighlightFirstItem(true);"
-                     "\npreview->setFetchSuggestions([preview](const QString &query, std::function<void(const "
-                     "QVariantList &)> done) {\n    QTimer::singleShot(120, preview, [query, done] {\n        "
-                     "QVariantList items;\n        for (const auto &city : QStringList{\"Shanghai\", \"Singapore\", "
-                     "\"Seattle\"})\n            if (city.contains(query, Qt::CaseInsensitive))\n                "
-                     "items.append(QVariantMap{{\"name\", city}, {\"country\", city == \"Seattle\" ? \"USA\" : "
-                     "\"Asia\"}});\n        done(items);\n    });\n});")
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+#include <QStyledItemDelegate>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(12);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(420);
+field->setObjectName("webUploadAutocomplete");
+field->setDebounce(120);
+field->setShowArrow(true);
+field->setHeaderWidget(new EText(text("CitySuggestions"), field));
+field->setFooterWidget(new EText(text("CyclesThroughSuggestionsEnterSelects"), field));
+field->setLoadingWidget(new EText(text("SearchingCities"), field));
+field->setPlaceholderText(text("SearchCitiesAndSelectWithArrowKeys"));
+class CityDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        const auto value = index.data(Qt::UserRole).toMap();
+        option->text     = value.value("name").toString() + " · " + value.value("country").toString();
+    }
+};
+field->setOptionDelegate(new CityDelegate(field));
+field->setTextRole("name");
+field->setHighlightFirstItem(true);
+field->setFetchSuggestions(
+    [field](const QString &query, std::function<void(const QVariantList &)> done)
+    {
+        QTimer::singleShot(0, field, [query, done]
+        {
+            QVariantList items;
+            const auto append = [&](const QString &name, const QString &country)
+            {
+                if (name.contains(query, Qt::CaseInsensitive))
+                    items.append(QVariantMap{{"name", name}, {"country", country}});
+            };
+            append("Shanghai", "China");
+            append("Singapore", "Singapore");
+            append("Seattle", "USA");
+            done(items);
+        });
+    });
+preview->addWidget(field);
+auto *current = new EText(text("CurrentText"), preview);
+current->setObjectName("galleryCityQuery");
+preview->addWidget(current);
+QObject::connect(field, &EInput::textChanged, current, [current, text](const QString &value)
+{
+    current->setText(text("CurrentText") + value);
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(280);
+            field->setClearable(true);
+            field->setPlaceholderText(EConfigProvider::textFor(preview, "TypeQtOrQml"));
+            field->setSuggestions({"QML", "Qt Quick", "Qt Widgets", "Qt Creator"});
+            preview->addWidget(field);
+            cases.append(
+                {tr("InputSuggestions"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(280);
+field->setClearable(true);
+field->setPlaceholderText(EConfigProvider::textFor(preview, "TypeQtOrQml"));
+field->setSuggestions({"QML", "Qt Quick", "Qt Widgets", "Qt Creator"});
+preview->addWidget(field);
+)CPP")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(480);
+            field->setTriggerOnFocus(true);
+            field->setHighlightFirstItem(true);
+            field->setSuggestions({"QML", "Qt Quick", "Qt Widgets", "C++"});
+            preview->addWidget(field);
+            cases.append(
+                {tr("ReadOnlyAndDisabled"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(480);
+field->setTriggerOnFocus(true);
+field->setHighlightFirstItem(true);
+field->setSuggestions({"QML", "Qt Quick", "Qt Widgets", "C++"});
+preview->addWidget(field);
+)CPP"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(480);
+            field->setTextRole("name");
+            field->setSelectWhenUnmatched(true);
+            field->setModel({QVariantMap{{"name", "Alpha"}, {"id", "a"}}, QVariantMap{{"name", "Beta"}, {"id", "b"}}});
+            preview->addWidget(field);
+            cases.append(
+                {tr("SelectionBinding"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(480);
+field->setTextRole("name");
+field->setSelectWhenUnmatched(true);
+field->setModel({QVariantMap{{"name", "Alpha"}, {"id", "a"}}, QVariantMap{{"name", "Beta"}, {"id", "b"}}});
+preview->addWidget(field);
+)CPP"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            auto *field = new EAutocomplete(preview);
+            field->setMaximumWidth(480);
+            field->setDebounce(300);
+            field->setPopupWidth(300);
+            field->setPopupMaxHeight(120);
+            field->setFitInputWidth(false);
+            field->setSuggestions({EConfigProvider::textFor(preview, "Design"), "Develop", "Deploy"});
+            preview->addWidget(field);
+            cases.append(
+                {tr("KeyboardNavigation"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+auto *field = new EAutocomplete(preview);
+field->setMaximumWidth(480);
+field->setDebounce(300);
+field->setPopupWidth(300);
+field->setPopupMaxHeight(120);
+field->setFitInputWidth(false);
+field->setSuggestions({EConfigProvider::textFor(preview, "Design"), "Develop", "Deploy"});
+preview->addWidget(field);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -1041,56 +1731,6 @@ preview->addWidget(loading);
                      "++i) {\n    auto *input = new EAutocomplete(preview);\n    input->setText(\"Qt Widgets\");\n    "
                      "input->setReadOnly(i == 0);\n    input->setEnabled(i == 0);\n    input->setMinimumWidth(220);\n  "
                      "  preview->addWidget(input);\n}")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            auto *input   = new EAutocomplete(preview);
-            input->setModel({QVariantMap{{"label", "Qt"}, {"id", 1}}, QVariantMap{{"label", "C++"}, {"id", 2}}});
-            auto *status = new EText(QString::fromUtf8(chinese ? "选择一项建议" : "Select a suggestion"), preview);
-            QObject::connect(input,
-                             &EAutocomplete::selected,
-                             status,
-                             [status](const QVariant &item)
-                             { status->setText(QString("ID: %1").arg(item.toMap().value("id").toInt())); });
-            preview->addWidget(input);
-            preview->addWidget(status);
-            cases.append({tr("SelectionBinding"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QTimer>\n#include <QStyledItemDelegate>\n\nusing namespace "
-                              "EUI;\nconst bool chinese = true;\n\nauto *preview = new EContainer(parent);\nauto "
-                              "*input = new EAutocomplete(preview);\ninput->setModel({QVariantMap{{\"label\", \"Qt\"}, "
-                              "{\"id\", 1}}, QVariantMap{{\"label\", \"C++\"}, {\"id\", 2}}});\nauto *status = new "
-                              "EText(QString::fromUtf8(chinese ? \"选择一项建议\" : \"Select a suggestion\"), "
-                              "preview);\nQObject::connect(input, &EAutocomplete::selected, status, [status](const "
-                              "QVariant &item) {\n    status->setText(QString(\"ID: "
-                              "%1\").arg(item.toMap().value(\"id\").toInt()));\n});\npreview->addWidget(input);"
-                              "\npreview->addWidget(status);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EAutocomplete(parent);
-            preview->setMinimumWidth(360);
-            preview->setTriggerOnFocus(false);
-            preview->setLoopNavigation(false);
-            preview->setSelectWhenUnmatched(true);
-            preview->setSuggestions({"Qt", "QML", "C++"});
-            preview->setPlaceholderText(QString::fromUtf8(chinese ? "方向键选择，回车确认自定义文本"
-                                                                  : "Arrow keys navigate; Enter accepts custom text"));
-            cases.append(
-                {tr("KeyboardNavigation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTimer>\n#include <QStyledItemDelegate>\n\nusing namespace "
-                     "EUI;\nconst bool chinese = true;\n\nauto *preview = new "
-                     "EAutocomplete(parent);\npreview->setMinimumWidth(360);\npreview->setTriggerOnFocus(false);"
-                     "\npreview->setLoopNavigation(false);\npreview->setSelectWhenUnmatched(true);\npreview->"
-                     "setSuggestions({\"Qt\", \"QML\", "
-                     "\"C++\"});\npreview->setPlaceholderText(QString::fromUtf8(chinese ? "
-                     "\"方向键选择，回车确认自定义文本\" : \"Arrow keys navigate; Enter accepts custom text\"));")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});

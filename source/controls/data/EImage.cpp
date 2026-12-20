@@ -123,11 +123,7 @@ ImageCanvas::ImageCanvas(EImageViewer *viewer) : QWidget(viewer), m_error(new ET
 }
 void ImageCanvas::layoutError()
 {
-    const auto hint = m_error->sizeHint();
-    m_error->setGeometry(qRound(width() / 2.) - qRound(hint.width() / 2.),
-                         qRound(height() / 2.) - qRound(hint.height() / 2.),
-                         hint.width(),
-                         hint.height());
+    EControlStyle::centerLabel(m_error, m_error->sizeHint());
 }
 void ImageCanvas::refreshImage()
 {
@@ -150,6 +146,9 @@ void ImageCanvas::paintEvent(QPaintEvent *)
         EControlStyle::drawTextOverflow(painter, m_error, this);
         return;
     }
+    // Skipping opaque thumbnails also keeps the scaler's sampling aligned with the visible spans.
+    if (m_viewer->showThumbnails() && isVisible())
+        painter.setClipRegion(visibleRegion());
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const auto fitted = QSizeF(m_pixmap.size()).scaled(QSizeF(size()), Qt::KeepAspectRatio);
     const QRectF target(QPointF(int((width() - fitted.width()) / 2.), int((height() - fitted.height()) / 2.)), fitted);
@@ -280,6 +279,8 @@ void EImage::syncStatus()
 {
     const QPointer<EImage> guard(this);
     const bool thumbnail = property("previewThumbnail").toBool();
+    if (thumbnail)
+        setAttribute(Qt::WA_OpaquePaintEvent, ETheme::instance()->primary().alpha() == 255);
     if (m_label)
     {
         m_label->setFont(font());
@@ -746,6 +747,8 @@ EImageViewer::EImageViewer(QWidget *parent) : QDialog(parent, Qt::Dialog | Qt::F
     if (parent)
     {
         setParent(parent->window(), Qt::Widget);
+        // An embedded viewer must stay closed when its host is first shown.
+        hide();
         connect(parent,
                 &QObject::destroyed,
                 this,
@@ -764,9 +767,9 @@ EImageViewer::EImageViewer(QWidget *parent) : QDialog(parent, Qt::Dialog | Qt::F
     m_image->hide();
     m_canvas = new ImageCanvas(this);
     m_canvas->installEventFilter(this);
-    m_toolbar = new ESpace(this);
-    m_toolbar->setSize(8);
-    m_toolbar->setWrap(false);
+    m_toolbar     = new QFrame(this);
+    auto *buttons = EControlStyle::buttonRow(m_toolbar, 8);
+    buttons->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
     m_thumbnails = new ESpace(this);
     m_thumbnails->setSize(8);
     m_thumbnails->setWrap(false);
@@ -796,11 +799,11 @@ EImageViewer::EImageViewer(QWidget *parent) : QDialog(parent, Qt::Dialog | Qt::F
                                                       {QStringLiteral("↕"), [this] { flipPreview(true); }}})
     {
         auto *button = new EButton(entry.first, m_toolbar);
-        m_toolbar->addWidget(button);
+        buttons->addWidget(button);
         connect(button, &EButton::clicked, this, entry.second);
     }
-    m_toolbar->addWidget(m_download);
-    m_toolbar->addWidget(m_progress);
+    buttons->addWidget(m_download);
+    buttons->addWidget(m_progress);
     connect(m_download, &EButton::clicked, this, [this] { downloadPreview(); });
     connect(m_next, &EButton::clicked, this, [this] { setActiveItem(m_current + 1); });
     connect(m_previous, &EButton::clicked, this, [this] { setActiveItem(m_current - 1); });
@@ -1221,6 +1224,8 @@ void EImageViewer::refreshThumbnails()
         thumbnail->setFillMode(EImage::PreserveAspectCrop);
         thumbnail->setSource(m_sources[index]);
         m_thumbnails->addWidget(thumbnail);
+        // A newly added child would otherwise still be hidden when adjustSize() measures the open strip.
+        thumbnail->show();
         connect(thumbnail, &EImage::clicked, this, [this, index] { setActiveItem(index); });
     }
 }

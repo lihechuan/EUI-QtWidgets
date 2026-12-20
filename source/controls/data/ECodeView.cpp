@@ -80,13 +80,15 @@ void CodeDocumentLayout::refresh(qreal lineHeight, const QVariantMap &colors, bo
     metrics.setHtml(QString("<p style=\"margin:0;line-height:%1px;-qt-line-height-type:fixed\">%2</p>")
                         .arg(m_lineHeight)
                         .arg(text));
+    QTextCursor cursor(&metrics);
+    cursor.beginEditBlock();
     for (const auto &range : codeFormats(document()->toPlainText(), colors, highlight, language))
     {
-        QTextCursor cursor(&metrics);
         cursor.setPosition(range.start);
         cursor.setPosition(range.start + range.length, QTextCursor::KeepAnchor);
         cursor.mergeCharFormat(range.format);
     }
+    cursor.endEditBlock();
     m_contentHeight =
         metrics.isEmpty() ? qCeil(QFontMetricsF(document()->defaultFont()).height()) : metrics.size().height();
     m_linePositions.clear();

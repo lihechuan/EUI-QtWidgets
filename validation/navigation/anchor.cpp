@@ -275,6 +275,17 @@ int main(int argc, char **argv)
                     };
                     findButtons(reference);
                     const auto buttons = menu.findChildren<EUI::ETextButton *>();
+                    if (empty)
+                    {
+                        check("empty-model",
+                              referenceButtons.isEmpty() && buttons.isEmpty() &&
+                                  reference->property("currentIndex").toInt() == -1 && menu.currentIndex() == -1);
+                        check("empty-scroll",
+                              !invoke(0) && !menu.scrollTo(0) && !invoke("#first") &&
+                                  !menu.scrollTo(QStringLiteral("#first")) && referenceClicked.isEmpty() &&
+                                  widgetsClicked.isEmpty());
+                        continue;
+                    }
                     if (referenceButtons.size() != 3 || buttons.size() != 3)
                         qFatal("Anchor buttons missing");
                     const auto click = [&](int index)

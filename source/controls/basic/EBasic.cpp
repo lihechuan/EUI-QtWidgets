@@ -406,6 +406,20 @@ void RectangleOverflow::draw(QPainter *painter)
     painter->restore();
 }
 
+int buttonTextCut(const QTextLayout &layout, const QTextLine &line, qreal width)
+{
+    int cut           = line.textStart();
+    const int end     = cut + line.textLength();
+    const qreal limit = line.cursorToX(cut) + width;
+    while (cut < end)
+    {
+        const int next = layout.nextCursorPosition(cut);
+        if (next <= cut || next > end || line.cursorToX(next) >= limit)
+            break;
+        cut = next;
+    }
+    return cut;
+}
 QSizeF buttonRichText(QPainter *painter,
                       const QString &text,
                       const QFont &font,
@@ -439,18 +453,8 @@ QSizeF buttonRichText(QPainter *painter,
                 if (bounds.width() > 0 && line.naturalTextWidth() > bounds.width())
                 {
                     const qreal ellipsis = QFontMetricsF(font).horizontalAdvance(QChar(0x2026));
-                    cut                  = line.textStart();
-                    for (int next = layout->nextCursorPosition(cut); next <= line.textStart() + line.textLength();
-                         next     = layout->nextCursorPosition(next))
-                    {
-                        if (line.cursorToX(next) - line.cursorToX(line.textStart()) + ellipsis >= bounds.width())
-                            break;
-                        cut = next;
-                        if (next == line.textStart() + line.textLength())
-                            break;
-                    }
-                    cut += block.position();
-                    elided = ellipsis <= bounds.width();
+                    cut                  = block.position() + buttonTextCut(*layout, line, bounds.width() - ellipsis);
+                    elided               = ellipsis <= bounds.width();
                     break;
                 }
             }
@@ -1454,19 +1458,19 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
     const int right   = circle()                                ? 0
                         : property("euiRightPadding").isValid() ? property("euiRightPadding").toInt()
                                                                 : padding;
-    const bool rich   = Qt::mightBeRichText(displayText());
+    const int available = qMax(0, width() - padding - right);
+    if (link && !available)
+        return;
+    const bool rich = Qt::mightBeRichText(displayText());
     // Both supported Qt Quick button styles provide six pixels of vertical content padding.
-    const QSizeF richBounds = link ? QSizeF(qMax(0, width() - padding - right), qMax(0, height() - 12)) : QSizeF();
+    const QSizeF richBounds = link ? QSizeF(available, qMax(0, height() - 12)) : QSizeF();
     const auto richSize     = rich ? buttonRichText(nullptr, displayText(), labelFont, {}, richBounds) : QSizeF();
     EText label(displayText());
     label.setFont(labelFont);
-    const auto labelHint = label.layoutText(nullptr, 1000000);
-    const qreal textWidth =
-        link ? rich ? qCeil(richSize.width()) : EControlStyle::textSize(displayText(), labelFont).width()
-             : labelHint.width();
+    const auto labelHint     = link ? QSizeF() : label.layoutText(nullptr, 1000000);
+    const qreal textWidth    = labelHint.width();
     const qreal contentWidth = textWidth + (glyph ? iconWidth : 0) + gap;
-    const int available      = qMax(0, width() - padding - right);
-    const qreal left = link ? padding : padding + qRound(available / 2.) - EControlStyle::anchorCenter(contentWidth);
+    const qreal left         = link ? padding : padding + qRound(available / 2.) - EControlStyle::anchorCenter(contentWidth);
     const QRectF iconRect(
         leftIcon() ? left : left + textWidth + gap, (height() - iconHeight) / 2., iconWidth, iconHeight);
     const auto paintIcon = [&]
@@ -1564,18 +1568,34 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
     painter.setRenderHint(QPainter::Antialiasing, false);
     if (link && !rich)
     {
-        const auto value = available > 0 ? QFontMetrics(labelFont).elidedText(displayText(), Qt::ElideRight, available)
-                                         : displayText();
+        const auto value = displayText();
         QTextLayout layout(value, labelFont);
         QTextOption option;
         option.setWrapMode(QTextOption::NoWrap);
         option.setUseDesignMetrics(true);
         layout.setTextOption(option);
-        layout.beginLayout();
-        auto line = layout.createLine();
-        if (line.isValid())
-            line.setLineWidth(available > 0 ? available : 1e9);
-        layout.endLayout();
+        const auto firstLine = [&layout, available]
+        {
+            layout.beginLayout();
+            auto line = layout.createLine();
+            if (line.isValid())
+                line.setLineWidth(available);
+            layout.endLayout();
+            return line;
+        };
+        auto line = firstLine();
+        if (line.isValid() && line.naturalTextWidth() > available)
+        {
+            // Qt Quick uses design metrics for the text and the hinted advance for the ellipsis.
+            const QChar ellipsis(0x2026);
+            const QFontMetricsF metrics(labelFont);
+            const qreal remaining = available - metrics.horizontalAdvance(ellipsis);
+            if (remaining < 0)
+                return;
+            layout.setText(value.isRightToLeft() ? metrics.elidedText(value, Qt::ElideRight, available)
+                                                 : value.left(buttonTextCut(layout, line, remaining)) + ellipsis);
+            line = firstLine();
+        }
         if (line.isValid())
         {
             const qreal top = (height() - qCeil(line.height())) / 2.;
@@ -1590,8 +1610,9 @@ void EButton::paintButton(QPainter &painter, const std::function<void()> &overla
                         thickness = run.rawFont().lineThickness();
                         offset    = run.rawFont().underlinePosition();
                     }
-                painter.fillRect(QRectF(left, qRound(top + line.ascent() + offset), line.naturalTextWidth(), thickness),
-                                 colors.text);
+                painter.fillRect(
+                    QRectF(left, qRound(top + line.ascent() + offset), qCeil(line.naturalTextWidth()), thickness),
+                    colors.text);
             }
         }
     }
@@ -1732,7 +1753,10 @@ void EText::refreshColor()
 }
 QSizeF EText::layoutText(QPainter *painter, int width, int maximumHeight) const
 {
-    const int available = qMax(0, width);
+    // A centered line needs the original advance even when the widget rectangle rounds up.
+    const qreal textWidth = painter && m_truncated && !wordWrap() ? property("euiTextWidth").toReal() : 0;
+    const int available   = qMax(0, width);
+    const qreal lineWidth = textWidth > 0 ? textWidth : available;
     if (textFormat() == Qt::RichText || textFormat() == Qt::AutoText && Qt::mightBeRichText(text()))
     {
         QTextDocument document;
@@ -1751,10 +1775,14 @@ QSizeF EText::layoutText(QPainter *painter, int width, int maximumHeight) const
             const auto *layout = document.firstBlock().layout();
             const qreal limit  = m_lineClamp == 1 && layout->lineCount() ? qCeil(layout->lineAt(0).height()) : 1000000;
             const QSizeF bounds(available, limit);
-            const auto size  = buttonRichText(nullptr, text(), font(), {}, bounds);
-            const qreal left = alignment().testFlag(Qt::AlignRight)     ? available - size.width()
-                               : alignment().testFlag(Qt::AlignHCenter) ? (available - size.width()) / 2
-                                                                        : 0;
+            const auto size     = buttonRichText(nullptr, text(), font(), {}, bounds);
+            const qreal advance = document.blockCount() == 1 && layout->lineCount() == 1 &&
+                                          layout->lineAt(0).naturalTextWidth() <= available
+                                      ? layout->lineAt(0).horizontalAdvance()
+                                      : size.width();
+            const qreal left    = alignment().testFlag(Qt::AlignRight)     ? available - size.width()
+                                  : alignment().testFlag(Qt::AlignHCenter) ? (lineWidth - advance) / 2
+                                                                           : 0;
             if (painter)
                 buttonRichText(painter, text(), font(), QPointF(left, 0), bounds);
             return QSizeF(width >= 1000000 ? document.idealWidth() : size.width(), size.height());
@@ -1809,7 +1837,7 @@ QSizeF EText::layoutText(QPainter *painter, int width, int maximumHeight) const
         if (!line.isValid())
             break;
         const bool last = maximumLines > 0 && ++count == maximumLines;
-        line.setLineWidth(available);
+        line.setLineWidth(lineWidth);
         const int wrappedLength = line.textLength();
         if (last && wordWrap())
         {
@@ -1829,14 +1857,6 @@ QSizeF EText::layoutText(QPainter *painter, int width, int maximumHeight) const
             {
                 const auto remainder = value.mid(line.textStart()).replace(QChar::LineSeparator, ' ');
                 auto elided          = QFontMetrics(font()).elidedText(remainder, Qt::ElideRight, available);
-                const int cut        = elided.size() - 1;
-                if (overflow && wordWrap() && cut > 0 && cut < remainder.size() && elided.endsWith(QChar(0x2026)) &&
-                    remainder[cut].isLetterOrNumber() && remainder[cut - 1].isLetterOrNumber())
-                {
-                    const int boundary = elided.left(cut).lastIndexOf(' ');
-                    if (boundary >= 0)
-                        elided = elided.left(boundary + 1) + QChar(0x2026);
-                }
                 const int ellipsis      = elided.size() - 1;
                 const bool continuation = line.textStart() > 0 && value[line.textStart() - 1].isLetterOrNumber() &&
                                           value[line.textStart()].isLetterOrNumber();
@@ -2081,7 +2101,7 @@ void ELink::setUnderline(const QVariant &underline)
 ECopyableText::ECopyableText(QWidget *parent) : QTextEdit(parent)
 {
     setReadOnly(true);
-    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     setFrameShape(QFrame::NoFrame);
     document()->setDocumentMargin(0);
     document()->setUseDesignMetrics(true);

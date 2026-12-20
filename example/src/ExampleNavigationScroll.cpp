@@ -1,7 +1,11 @@
+#include <QTimer>
 #include <QScrollBar>
+#include <QScrollArea>
+#include <QVBoxLayout>
 
 #include "ExampleCatalog.h"
 #include "../../source/EUI.h"
+#include "../../source/style/EControlStyle.h"
 
 using namespace EUI;
 
@@ -368,13 +372,13 @@ preview->addWidget(header);
                 QVariantMap{
                     {"label", "Search"}, {"iconSource", int(EIcons::IconType::MAGNIFIER)}, {"command", "search"}}});
             preview->addWidget(dock);
-            auto *status = new EText(preview);
-            preview->addWidget(status);
+            auto *feedback = new EMessage(dock);
+            feedback->setType(EStyle::Success);
             QObject::connect(dock,
                              &EDock::command,
-                             status,
-                             [status](const QVariant &command, const QVariant &)
-                             { status->setText(command.toString()); });
+                             feedback,
+                             [feedback](const QVariant &command, const QVariant &)
+                             { feedback->open(command.toString()); });
             cases.append(
                 {tr("PrimeDockCase5"),
                  QString::fromUtf8(
@@ -386,9 +390,10 @@ preview->addWidget(header);
                      "EIcons::IconType::HOUSE)},{\"command\",\"home\"}},QVariantMap{{\"label\",\"Files\"},{"
                      "\"iconSource\",int(EIcons::IconType::FOLDER)},{\"command\",\"files\"}},QVariantMap{{\"label\","
                      "\"Search\"},{\"iconSource\",int(EIcons::IconType::MAGNIFIER)},{\"command\",\"search\"}}});"
-                     "preview->addWidget(dock);auto *status=new "
-                     "EText(preview);preview->addWidget(status);QObject::connect(dock,&EDock::command,status,[status]("
-                     "const QVariant &command,const QVariant &){status->setText(command.toString());});")
+                     "preview->addWidget(dock);\nauto *feedback = new EMessage(dock);\n"
+                     "feedback->setType(EStyle::Success);\n"
+                     "QObject::connect(dock,&EDock::command,feedback,[feedback](const QVariant &command,"
+                     "const QVariant &){feedback->open(command.toString());});")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -400,210 +405,468 @@ preview->addWidget(header);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            preview->setSpacing(24);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            preview->setOrientation(Qt::Horizontal);
+            auto *anchor = new EAnchor(preview);
+            anchor->setFixedWidth(160);
+            preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(180);
             auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            content->setFixedHeight(660);
             content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const auto label = [content](const QString &value)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
+                auto *line = new EText(value, content);
+                line->setColor(EControlStyle::tokens().textRegular);
+                QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                                 [line] { line->setColor(EControlStyle::tokens().textRegular); });
+                content->addWidget(line);
+                return line;
+            };
+            const QStringList titles = chinese ? QStringList{QStringLiteral("概览"), QStringLiteral("配置"), QStringLiteral("资源")}
+                                               : QStringList{"Overview", "Configuration", "Resources"};
+            const QStringList sections = {text("OverviewProjectStatusAndDescription"), text("SettingsThemeAndBehavior"),
+                                          text("ResourcesFilesAndDependencies")};
+            QVariantList links;
+            for (int index = 0; index < sections.size(); ++index)
+            {
+                auto *section = label(sections[index]);
+                section->setFixedHeight(220);
+                links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
             }
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
-            auto *anchor = new EAnchor(preview);
-            anchor->setFixedWidth(240);
             anchor->setTarget(area);
-            QVariantList links;
-            for (int i = 0; i < sections.size(); ++i)
-                links.append(QVariantMap{{"text", QString("Section %1").arg(i + 1)},
-                                         {"href", QString("#section%1").arg(i + 1)},
-                                         {"target", QVariant::fromValue<QObject *>(sections[i])}});
             anchor->setModel(links);
-            preview->addWidget(anchor);
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *anchor=new "
-                     "EAnchor(preview);anchor->setFixedWidth(240);anchor->setTarget(area);QVariantList links;for(int "
-                     "i=0;i<sections.size();++i)links.append(QVariantMap{{\"text\",QString(\"Section "
-                     "%1\").arg(i+1)},{\"href\",QString(\"#section%1\").arg(i+1)},{\"target\",QVariant::fromValue<"
-                     "QObject *>(sections[i])}});anchor->setModel(links);preview->addWidget(anchor);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(24);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+preview->setOrientation(Qt::Horizontal);
+auto *anchor = new EAnchor(preview);
+anchor->setFixedWidth(160);
+preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(180);
+auto *content = new EContainer;
+content->setFixedHeight(660);
+content->setSpacing(0);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const auto label = [content](const QString &value)
+{
+    auto *line = new EText(value, content);
+    line->setColor(EControlStyle::tokens().textRegular);
+    QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                     [line] { line->setColor(EControlStyle::tokens().textRegular); });
+    content->addWidget(line);
+    return line;
+};
+const QStringList titles = chinese ? QStringList{QStringLiteral("概览"), QStringLiteral("配置"), QStringLiteral("资源")}
+                                   : QStringList{"Overview", "Configuration", "Resources"};
+const QStringList sections = {text("OverviewProjectStatusAndDescription"), text("SettingsThemeAndBehavior"),
+                              text("ResourcesFilesAndDependencies")};
+QVariantList links;
+for (int index = 0; index < sections.size(); ++index)
+{
+    auto *section = label(sections[index]);
+    section->setFixedHeight(220);
+    links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+anchor->setTarget(area);
+anchor->setModel(links);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *anchor = new EAnchor(preview);
+            anchor->setMaximumWidth(480);
+            anchor->setMarker(true);
+            preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(16);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+            const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+            QVariantList links;
+            for (int index = 0; index < sections.size(); ++index)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
+                auto *section = new EText(sections[index], content);
+                section->setFixedHeight(200);
                 content->addWidget(section);
-                sections.append(section);
+                links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
             }
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
-            auto *anchor = new EAnchor(preview);
-            anchor->setFixedWidth(240);
             anchor->setTarget(area);
-            QVariantList links;
-            for (int i = 0; i < sections.size(); ++i)
-                links.append(QVariantMap{{"text", QString("Section %1").arg(i + 1)},
-                                         {"href", QString("#section%1").arg(i + 1)},
-                                         {"target", QVariant::fromValue<QObject *>(sections[i])}});
             anchor->setModel(links);
-            preview->addWidget(anchor);
-            auto root = links[0].toMap();
-            root.insert("children", QVariantList{links[1], links[2]});
-            anchor->setModel({root, links[3]});
-            anchor->setSelectScrollTop(true);
             cases.append(
                 {tr("LinkedSections"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *anchor=new "
-                     "EAnchor(preview);anchor->setFixedWidth(240);anchor->setTarget(area);QVariantList links;for(int "
-                     "i=0;i<sections.size();++i)links.append(QVariantMap{{\"text\",QString(\"Section "
-                     "%1\").arg(i+1)},{\"href\",QString(\"#section%1\").arg(i+1)},{\"target\",QVariant::fromValue<"
-                     "QObject *>(sections[i])}});anchor->setModel(links);preview->addWidget(anchor);\nauto "
-                     "root=links[0].toMap();root.insert(\"children\",QVariantList{links[1],links[2]});anchor->setModel("
-                     "{root,links[3]});anchor->setSelectScrollTop(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *anchor = new EAnchor(preview);
+anchor->setMaximumWidth(480);
+anchor->setMarker(true);
+preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(16);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+QVariantList links;
+for (int index = 0; index < sections.size(); ++index)
+{
+    auto *section = new EText(sections[index], content);
+    section->setFixedHeight(200);
+    content->addWidget(section);
+    links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+anchor->setTarget(area);
+anchor->setModel(links);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *anchor = new EAnchor(preview);
+            anchor->setMaximumWidth(480);
+            anchor->setDirection(Qt::Horizontal);
+            preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(16);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+            const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+            QVariantList links;
+            for (int index = 0; index < sections.size(); ++index)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
+                auto *section = new EText(sections[index], content);
+                section->setFixedHeight(200);
                 content->addWidget(section);
-                sections.append(section);
+                links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
             }
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
-            auto *anchor = new EAnchor(preview);
-            anchor->setFixedWidth(240);
             anchor->setTarget(area);
-            QVariantList links;
-            for (int i = 0; i < sections.size(); ++i)
-                links.append(QVariantMap{{"text", QString("Section %1").arg(i + 1)},
-                                         {"href", QString("#section%1").arg(i + 1)},
-                                         {"target", QVariant::fromValue<QObject *>(sections[i])}});
             anchor->setModel(links);
-            preview->addWidget(anchor);
-            anchor->setFixedWidth(620);
-            anchor->setDirection(Qt::Horizontal);
-            anchor->setType("underline");
             cases.append(
                 {tr("HorizontalAnchor"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *anchor=new "
-                     "EAnchor(preview);anchor->setFixedWidth(240);anchor->setTarget(area);QVariantList links;for(int "
-                     "i=0;i<sections.size();++i)links.append(QVariantMap{{\"text\",QString(\"Section "
-                     "%1\").arg(i+1)},{\"href\",QString(\"#section%1\").arg(i+1)},{\"target\",QVariant::fromValue<"
-                     "QObject "
-                     "*>(sections[i])}});anchor->setModel(links);preview->addWidget(anchor);\nanchor->setFixedWidth("
-                     "620);anchor->setDirection(Qt::Horizontal);anchor->setType(\"underline\");")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *anchor = new EAnchor(preview);
+anchor->setMaximumWidth(480);
+anchor->setDirection(Qt::Horizontal);
+preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(16);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+QVariantList links;
+for (int index = 0; index < sections.size(); ++index)
+{
+    auto *section = new EText(sections[index], content);
+    section->setFixedHeight(200);
+    content->addWidget(section);
+    links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+anchor->setTarget(area);
+anchor->setModel(links);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *anchor = new EAnchor(preview);
+            anchor->setMaximumWidth(480);
+            anchor->setOffset(12);
+            anchor->setDuration(350);
+            preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(16);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+            const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+            QVariantList links;
+            for (int index = 0; index < sections.size(); ++index)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
+                auto *section = new EText(sections[index], content);
+                section->setFixedHeight(200);
                 content->addWidget(section);
-                sections.append(section);
+                links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
             }
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
-            auto *anchor = new EAnchor(preview);
-            anchor->setFixedWidth(240);
             anchor->setTarget(area);
-            QVariantList links;
-            for (int i = 0; i < sections.size(); ++i)
-                links.append(QVariantMap{{"text", QString("Section %1").arg(i + 1)},
-                                         {"href", QString("#section%1").arg(i + 1)},
-                                         {"target", QVariant::fromValue<QObject *>(sections[i])}});
             anchor->setModel(links);
-            preview->addWidget(anchor);
-            anchor->setDuration(300);
-            anchor->setOffset(12);
-            anchor->setBound(2);
             cases.append(
                 {tr("AnimatedAnchor"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *anchor=new "
-                     "EAnchor(preview);anchor->setFixedWidth(240);anchor->setTarget(area);QVariantList links;for(int "
-                     "i=0;i<sections.size();++i)links.append(QVariantMap{{\"text\",QString(\"Section "
-                     "%1\").arg(i+1)},{\"href\",QString(\"#section%1\").arg(i+1)},{\"target\",QVariant::fromValue<"
-                     "QObject "
-                     "*>(sections[i])}});anchor->setModel(links);preview->addWidget(anchor);\nanchor->setDuration(300);"
-                     "anchor->setOffset(12);anchor->setBound(2);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *anchor = new EAnchor(preview);
+anchor->setMaximumWidth(480);
+anchor->setOffset(12);
+anchor->setDuration(350);
+preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(16);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+QVariantList links;
+for (int index = 0; index < sections.size(); ++index)
+{
+    auto *section = new EText(sections[index], content);
+    section->setFixedHeight(200);
+    content->addWidget(section);
+    links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+anchor->setTarget(area);
+anchor->setModel(links);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *anchor = new EAnchor(preview);
+            anchor->setMaximumWidth(480);
+            anchor->setEnabled(false);
+            preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(16);
+            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+            const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+            QVariantList links;
+            for (int index = 0; index < sections.size(); ++index)
+            {
+                auto *section = new EText(sections[index], content);
+                section->setFixedHeight(200);
+                content->addWidget(section);
+                links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+            }
+            area->setWidget(content);
+            content->setAutoFillBackground(false);
+            preview->addWidget(area);
+            anchor->setTarget(area);
+            anchor->setModel(links);
+            cases.append(
+                {tr("DisabledAnchor"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *anchor = new EAnchor(preview);
+anchor->setMaximumWidth(480);
+anchor->setEnabled(false);
+preview->contentLayout()->addWidget(anchor, 0, Qt::AlignTop);
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(16);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const QStringList titles   = {text("Design"), text("Engineering"), text("Publish")};
+const QStringList sections = {text("DesignGuidelines"), text("DevelopmentGuidelines"), text("ReleaseGuidelines")};
+QVariantList links;
+for (int index = 0; index < sections.size(); ++index)
+{
+    auto *section = new EText(sections[index], content);
+    section->setFixedHeight(200);
+    content->addWidget(section);
+    links.append(QVariantMap{{"text", titles[index]}, {"target", QVariant::fromValue<QObject *>(section)}});
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+anchor->setTarget(area);
+anchor->setModel(links);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -660,60 +923,6 @@ preview->addWidget(header);
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
         }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
-            {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
-            area->setWidget(content);
-            preview->addWidget(area);
-            auto *anchor = new EAnchor(preview);
-            anchor->setFixedWidth(240);
-            anchor->setTarget(area);
-            QVariantList links;
-            for (int i = 0; i < sections.size(); ++i)
-                links.append(QVariantMap{{"text", QString("Section %1").arg(i + 1)},
-                                         {"href", QString("#section%1").arg(i + 1)},
-                                         {"target", QVariant::fromValue<QObject *>(sections[i])}});
-            anchor->setModel(links);
-            preview->addWidget(anchor);
-            auto disabled = links[1].toMap();
-            disabled.insert("disabled", true);
-            links[1] = disabled;
-            anchor->setModel(links);
-            cases.append(
-                {tr("DisabledAnchor"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *anchor=new "
-                     "EAnchor(preview);anchor->setFixedWidth(240);anchor->setTarget(area);QVariantList links;for(int "
-                     "i=0;i<sections.size();++i)links.append(QVariantMap{{\"text\",QString(\"Section "
-                     "%1\").arg(i+1)},{\"href\",QString(\"#section%1\").arg(i+1)},{\"target\",QVariant::fromValue<"
-                     "QObject *>(sections[i])}});anchor->setModel(links);preview->addWidget(anchor);\nauto "
-                     "disabled=links[1].toMap();disabled.insert(\"disabled\",true);links[1]=disabled;anchor->setModel("
-                     "links);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
         return cases;
     }
     if (name == "EBacktop")
@@ -721,87 +930,389 @@ preview->addWidget(header);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(180);
             auto *content = new EContainer;
+            content->setFixedHeight(620);
+            content->setSpacing(30);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const auto label = [content](const QString &value)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
+                auto *line = new EText(value, content);
+                line->setColor(EControlStyle::tokens().textRegular);
+                QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                                 [line] { line->setColor(EControlStyle::tokens().textRegular); });
+                content->addWidget(line);
+                return line;
+            };
+            for (int index = 1; index <= 12; ++index)
+                label(text("ScrollableContent") + QString::number(index));
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
-            auto *button = new EBacktop(preview);
+            auto *button = new EBacktop(area->viewport());
             button->setTarget(area);
             button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
+            auto *overlay = new QVBoxLayout(area->viewport());
+            overlay->setContentsMargins(16, 16, 16, 16);
+            overlay->addWidget(button, 0, Qt::AlignRight | Qt::AlignBottom);
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <style/EControlStyle.h>
+#include <QVBoxLayout>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(180);
+auto *content = new EContainer;
+content->setFixedHeight(620);
+content->setSpacing(30);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const auto label = [content](const QString &value)
+{
+    auto *line = new EText(value, content);
+    line->setColor(EControlStyle::tokens().textRegular);
+    QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                     [line] { line->setColor(EControlStyle::tokens().textRegular); });
+    content->addWidget(line);
+    return line;
+};
+for (int index = 1; index <= 12; ++index)
+    label(text("ScrollableContent") + QString::number(index));
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+auto *button = new EBacktop(area->viewport());
+button->setTarget(area);
+button->setVisibilityHeight(100);
+auto *overlay = new QVBoxLayout(area->viewport());
+overlay->setContentsMargins(16, 16, 16, 16);
+overlay->addWidget(button, 0, Qt::AlignRight | Qt::AlignBottom);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new QWidget;
+            content->setFixedHeight(600);
+            for (int index = 1; index <= 12; ++index)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
+                auto *line = new EText(text("ProjectNumber").arg(index), content);
+                line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
             }
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
             auto *button = new EBacktop(preview);
             button->setTarget(area);
-            button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
-            button->setDuration(0);
+            button->setVisibilityHeight(80);
+            preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+            cases.append(
+                {tr("VisibilityThreshold"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new QWidget;
+content->setFixedHeight(600);
+for (int index = 1; index <= 12; ++index)
+{
+    auto *line = new EText(text("ProjectNumber").arg(index), content);
+    line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+auto *button = new EBacktop(preview);
+button->setTarget(area);
+button->setVisibilityHeight(80);
+preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new QWidget;
+            content->setFixedHeight(600);
+            for (int index = 1; index <= 12; ++index)
+            {
+                auto *line = new EText(text("ProjectNumber").arg(index), content);
+                line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+            }
+            area->setWidget(content);
+            content->setAutoFillBackground(false);
+            preview->addWidget(area);
+            auto *button = new EBacktop(preview);
+            button->setTarget(area);
             button->setVisibilityHeight(0);
+            preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
             cases.append(
                 {tr("AlwaysVisibleBacktop"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nbutton->"
-                     "setDuration(0);button->setVisibilityHeight(0);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new QWidget;
+content->setFixedHeight(600);
+for (int index = 1; index <= 12; ++index)
+{
+    auto *line = new EText(text("ProjectNumber").arg(index), content);
+    line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+auto *button = new EBacktop(preview);
+button->setTarget(area);
+button->setVisibilityHeight(0);
+preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new QWidget;
+            content->setFixedHeight(600);
+            for (int index = 1; index <= 12; ++index)
+            {
+                auto *line = new EText(text("ProjectNumber").arg(index), content);
+                line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+            }
+            area->setWidget(content);
+            content->setAutoFillBackground(false);
+            preview->addWidget(area);
+            auto *button = new EBacktop(preview);
+            button->setTarget(area);
+            button->setVisibilityHeight(0);
+            button->setIconSource(int(EIcons::IconType::ARROW_UP_FROM_LINE));
+            preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+            cases.append(
+                {tr("BacktopIcon"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new QWidget;
+content->setFixedHeight(600);
+for (int index = 1; index <= 12; ++index)
+{
+    auto *line = new EText(text("ProjectNumber").arg(index), content);
+    line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+auto *button = new EBacktop(preview);
+button->setTarget(area);
+button->setVisibilityHeight(0);
+button->setIconSource(int(EIcons::IconType::ARROW_UP_FROM_LINE));
+preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new QWidget;
+            content->setFixedHeight(600);
+            for (int index = 1; index <= 12; ++index)
+            {
+                auto *line = new EText(text("ProjectNumber").arg(index), content);
+                line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+            }
+            area->setWidget(content);
+            content->setAutoFillBackground(false);
+            preview->addWidget(area);
+            auto *button = new EBacktop(preview);
+            button->setTarget(area);
+            button->setVisibilityHeight(0);
+            button->setEnabled(false);
+            preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+            cases.append(
+                {tr("DisabledBacktop"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new QWidget;
+content->setFixedHeight(600);
+for (int index = 1; index <= 12; ++index)
+{
+    auto *line = new EText(text("ProjectNumber").arg(index), content);
+    line->setGeometry(0, (index - 1) * 64, line->sizeHint().width(), 48);
+}
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+auto *button = new EBacktop(preview);
+button->setTarget(area);
+button->setVisibilityHeight(0);
+button->setEnabled(false);
+preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -871,50 +1382,6 @@ preview->addWidget(header);
             button->setVisibilityHeight(100);
             preview->addWidget(button);
             QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
-            button->setStyleType(EStyle::Success);
-            button->setIconSource(int(EIcons::IconType::ARROW_UP));
-            cases.append(
-                {tr("BacktopIcon"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nbutton->"
-                     "setStyleType(EStyle::Success);button->setIconSource(int(EIcons::IconType::ARROW_UP));")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
-            {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
-            area->setWidget(content);
-            preview->addWidget(area);
-            auto *button = new EBacktop(preview);
-            button->setTarget(area);
-            button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
             auto *second = new EScrollbar(preview);
             auto *text   = new EText("Alternate scroll target");
             text->setMinimumHeight(700);
@@ -954,104 +1421,6 @@ preview->addWidget(header);
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
         }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
-            {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
-            area->setWidget(content);
-            preview->addWidget(area);
-            auto *button = new EBacktop(preview);
-            button->setTarget(area);
-            button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
-            auto *threshold = new ESpinBox(preview);
-            threshold->setEditable(true);
-            threshold->setRange(0, 500);
-            threshold->setValue(100);
-            preview->addWidget(threshold);
-            QObject::connect(threshold,
-                             QOverload<double>::of(&QDoubleSpinBox::valueChanged),
-                             button,
-                             [button](double value) { button->setVisibilityHeight(value); });
-            cases.append(
-                {tr("VisibilityThreshold"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nauto "
-                     "*threshold=new "
-                     "ESpinBox(preview);threshold->setEditable(true);threshold->setRange(0,500);threshold->setValue("
-                     "100);preview->addWidget("
-                     "threshold);QObject::connect(threshold,QOverload<double>::of(&QDoubleSpinBox::valueChanged),"
-                     "button,[button](double value){button->setVisibilityHeight(value);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
-            {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
-            area->setWidget(content);
-            preview->addWidget(area);
-            auto *button = new EBacktop(preview);
-            button->setTarget(area);
-            button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
-            button->setEnabled(false);
-            cases.append(
-                {tr("DisabledBacktop"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nbutton->"
-                     "setEnabled(false);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
         return cases;
     }
     if (name == "EAffix")
@@ -1059,215 +1428,416 @@ preview->addWidget(header);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(540, 200);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(180);
             auto *content = new EContainer;
+            content->setFixedHeight(420);
+            content->setSpacing(24);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            auto *intro = new EText("Scroll to keep the action visible", content);
-            intro->setFixedHeight(60);
-            content->addWidget(intro);
-            auto *affix = new EAffix(content);
-            affix->addWidget(new EButton(chinese ? QStringLiteral("固定操作") : QString("Sticky action"), affix));
-            content->addWidget(affix);
-            auto *body = new EText("Scrollable content", content);
-            body->setMinimumHeight(600);
-            content->addWidget(body);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            const auto label = [content](const QString &value)
+            {
+                auto *line = new EText(value, content);
+                line->setColor(EControlStyle::tokens().textRegular);
+                QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                                 [line] { line->setColor(EControlStyle::tokens().textRegular); });
+                content->addWidget(line);
+                return line;
+            };
+            label(text("ScrollDownToSeeTheStickyBehavior"));
+            auto *affix  = new EAffix(content);
+            auto *action = new EButton(text("StickyActionBar"), affix);
+            action->setStyleType(EStyle::Primary);
+            affix->addWidget(action);
+            content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+            for (int i = 1; i <= 6; ++i)
+                label(text("PageContent") + QString::number(i));
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
             affix->setTarget(area);
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(540,200);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);auto *intro=new EText(\"Scroll "
-                     "to keep the action visible\",content);intro->setFixedHeight(60);content->addWidget(intro);auto "
-                     "*affix=new EAffix(content);affix->addWidget(new EButton(chinese ? QStringLiteral(\"固定操作\") : "
-                     "QString(\"Sticky action\"),affix));content->addWidget(affix);auto *body=new EText(\"Scrollable "
-                     "content\",content);body->setMinimumHeight(600);content->addWidget(body);area->setWidget(content);"
-                     "preview->addWidget(area);affix->setTarget(area);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(180);
+auto *content = new EContainer;
+content->setFixedHeight(420);
+content->setSpacing(24);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+const auto label = [content](const QString &value)
+{
+    auto *line = new EText(value, content);
+    line->setColor(EControlStyle::tokens().textRegular);
+    QObject::connect(ETheme::instance(), &ETheme::changed, line,
+                     [line] { line->setColor(EControlStyle::tokens().textRegular); });
+    content->addWidget(line);
+    return line;
+};
+label(text("ScrollDownToSeeTheStickyBehavior"));
+auto *affix  = new EAffix(content);
+auto *action = new EButton(text("StickyActionBar"), affix);
+action->setStyleType(EStyle::Primary);
+affix->addWidget(action);
+content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+for (int i = 1; i <= 6; ++i)
+    label(text("PageContent") + QString::number(i));
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+affix->setTarget(area);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(540, 200);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(20);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            auto *intro = new EText("Scroll to keep the action visible", content);
-            intro->setFixedHeight(60);
-            content->addWidget(intro);
-            auto *affix = new EAffix(content);
-            affix->addWidget(new EButton(chinese ? QStringLiteral("固定操作") : QString("Sticky action"), affix));
-            content->addWidget(affix);
-            auto *body = new EText("Scrollable content", content);
-            body->setMinimumHeight(600);
-            content->addWidget(body);
-            area->setWidget(content);
-            preview->addWidget(area);
-            affix->setTarget(area);
-            affix->setPosition(Qt::BottomEdge);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            content->contentLayout()->addSpacing(80);
+            auto *affix  = new EAffix(content);
+            auto *action = new EButton(text("AffixedAction"), affix);
+            action->setStyleType(EStyle::Primary);
+            affix->addWidget(action);
+            content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
             affix->setOffset(12);
-            cases.append(
-                {tr("BottomAffix"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(540,200);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);auto *intro=new EText(\"Scroll "
-                     "to keep the action visible\",content);intro->setFixedHeight(60);content->addWidget(intro);auto "
-                     "*affix=new EAffix(content);affix->addWidget(new EButton(chinese ? QStringLiteral(\"固定操作\") : "
-                     "QString(\"Sticky action\"),affix));content->addWidget(affix);auto *body=new EText(\"Scrollable "
-                     "content\",content);body->setMinimumHeight(600);content->addWidget(body);area->setWidget(content);"
-                     "preview->addWidget(area);affix->setTarget(area);\naffix->setPosition(Qt::BottomEdge);affix->"
-                     "setOffset(12);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(540, 200);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            auto *intro = new EText("Scroll to keep the action visible", content);
-            intro->setFixedHeight(60);
-            content->addWidget(intro);
-            auto *affix = new EAffix(content);
-            affix->addWidget(new EButton(chinese ? QStringLiteral("固定操作") : QString("Sticky action"), affix));
-            content->addWidget(affix);
-            auto *body = new EText("Scrollable content", content);
-            body->setMinimumHeight(600);
+            auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+            body->setFixedHeight(400);
             content->addWidget(body);
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
             affix->setTarget(area);
-            affix->setOffset(16);
-            auto *status = new EText("Scroll to change state", preview);
-            preview->addWidget(status);
-            QObject::connect(affix,
-                             &EAffix::changed,
-                             status,
-                             [status](bool fixed) { status->setText(fixed ? "Fixed" : "In flow"); });
             cases.append(
                 {tr("TopAffixOffset"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(540,200);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);auto *intro=new EText(\"Scroll "
-                     "to keep the action visible\",content);intro->setFixedHeight(60);content->addWidget(intro);auto "
-                     "*affix=new EAffix(content);affix->addWidget(new EButton(chinese ? QStringLiteral(\"固定操作\") : "
-                     "QString(\"Sticky action\"),affix));content->addWidget(affix);auto *body=new EText(\"Scrollable "
-                     "content\",content);body->setMinimumHeight(600);content->addWidget(body);area->setWidget(content);"
-                     "preview->addWidget(area);affix->setTarget(area);\naffix->setOffset(16);auto *status=new "
-                     "EText(\"Scroll to change "
-                     "state\",preview);preview->addWidget(status);QObject::connect(affix,&EAffix::changed,status,["
-                     "status](bool fixed){status->setText(fixed ? \"Fixed\" : \"In flow\");});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(20);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+content->contentLayout()->addSpacing(80);
+auto *affix  = new EAffix(content);
+auto *action = new EButton(text("AffixedAction"), affix);
+action->setStyleType(EStyle::Primary);
+affix->addWidget(action);
+content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+affix->setOffset(12);
+auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+body->setFixedHeight(400);
+content->addWidget(body);
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+affix->setTarget(area);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(540, 200);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(20);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            auto *intro = new EText("Scroll to keep the action visible", content);
-            intro->setFixedHeight(60);
-            content->addWidget(intro);
-            auto *affix = new EAffix(content);
-            affix->addWidget(new EButton(chinese ? QStringLiteral("固定操作") : QString("Sticky action"), affix));
-            content->addWidget(affix);
-            auto *body = new EText("Scrollable content", content);
-            body->setMinimumHeight(600);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            content->contentLayout()->addSpacing(80);
+            auto *affix  = new EAffix(content);
+            auto *action = new EButton(text("AffixedAction"), affix);
+            action->setStyleType(EStyle::Primary);
+            affix->addWidget(action);
+            content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+            affix->setOffset(12);
+            affix->setPosition(Qt::BottomEdge);
+            auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+            body->setFixedHeight(400);
             content->addWidget(body);
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
             affix->setTarget(area);
-            affix->setAppendTo(preview);
-            affix->setTeleported(true);
+            cases.append(
+                {tr("BottomAffix"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(20);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+content->contentLayout()->addSpacing(80);
+auto *affix  = new EAffix(content);
+auto *action = new EButton(text("AffixedAction"), affix);
+action->setStyleType(EStyle::Primary);
+affix->addWidget(action);
+content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+affix->setOffset(12);
+affix->setPosition(Qt::BottomEdge);
+auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+body->setFixedHeight(400);
+content->addWidget(body);
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+affix->setTarget(area);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
+            auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(20);
+            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            content->contentLayout()->addSpacing(80);
+            auto *affix  = new EAffix(content);
+            auto *action = new EButton(text("AffixedAction"), affix);
+            action->setStyleType(EStyle::Primary);
+            affix->addWidget(action);
+            content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+            auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+            body->setFixedHeight(400);
+            content->addWidget(body);
+            area->setWidget(content);
+            content->setAutoFillBackground(false);
+            preview->addWidget(area);
+            affix->setTarget(area);
             cases.append(
                 {tr("AffixedContent"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(540,200);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);auto *intro=new EText(\"Scroll "
-                     "to keep the action visible\",content);intro->setFixedHeight(60);content->addWidget(intro);auto "
-                     "*affix=new EAffix(content);affix->addWidget(new EButton(chinese ? QStringLiteral(\"固定操作\") : "
-                     "QString(\"Sticky action\"),affix));content->addWidget(affix);auto *body=new EText(\"Scrollable "
-                     "content\",content);body->setMinimumHeight(600);content->addWidget(body);area->setWidget(content);"
-                     "preview->addWidget(area);affix->setTarget(area);\naffix->setAppendTo(preview);affix->"
-                     "setTeleported(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(20);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+content->contentLayout()->addSpacing(80);
+auto *affix  = new EAffix(content);
+auto *action = new EButton(text("AffixedAction"), affix);
+action->setStyleType(EStyle::Primary);
+affix->addWidget(action);
+content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+body->setFixedHeight(400);
+content->addWidget(body);
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+affix->setTarget(area);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(540, 200);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *area = new QScrollArea(preview);
+            area->setWidgetResizable(true);
+            area->setFrameShape(QFrame::NoFrame);
+            area->viewport()->setAutoFillBackground(false);
+            area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            area->setFixedHeight(200);
+            area->setMaximumWidth(480);
             auto *content = new EContainer;
+            content->setFixedHeight(600);
+            content->setSpacing(20);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            auto *intro = new EText("Scroll to keep the action visible", content);
-            intro->setFixedHeight(60);
-            content->addWidget(intro);
-            auto *affix = new EAffix(content);
-            affix->addWidget(new EButton(chinese ? QStringLiteral("固定操作") : QString("Sticky action"), affix));
-            content->addWidget(affix);
-            auto *body = new EText("Scrollable content", content);
-            body->setMinimumHeight(600);
+            content->contentLayout()->setAlignment(Qt::AlignTop);
+            content->contentLayout()->addSpacing(80);
+            auto *affix  = new EAffix(content);
+            auto *action = new EButton(text("AffixedAction"), affix);
+            action->setStyleType(EStyle::Primary);
+            affix->addWidget(action);
+            content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+            auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+            body->setFixedHeight(400);
             content->addWidget(body);
             area->setWidget(content);
+            content->setAutoFillBackground(false);
             preview->addWidget(area);
             affix->setTarget(area);
-            auto *toggle = new EButton("Toggle offset", preview);
-            preview->addWidget(toggle);
-            QObject::connect(toggle,
-                             &EButton::clicked,
-                             affix,
-                             [affix]
-                             {
-                                 affix->setOffset(affix->offset() == 0 ? 24 : 0);
-                                 affix->updateRoot();
-                             });
+            auto *result = new EText(text("FollowingContent"), preview);
+            preview->addWidget(result);
+            QObject::connect(affix, &EAffix::changed, result,
+                             [result, text](bool fixed) { result->setText(text(fixed ? "Affixed" : "FollowingContent")); });
             cases.append(
                 {tr("AffixStatus"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(540,200);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);auto *intro=new EText(\"Scroll "
-                     "to keep the action visible\",content);intro->setFixedHeight(60);content->addWidget(intro);auto "
-                     "*affix=new EAffix(content);affix->addWidget(new EButton(chinese ? QStringLiteral(\"固定操作\") : "
-                     "QString(\"Sticky action\"),affix));content->addWidget(affix);auto *body=new EText(\"Scrollable "
-                     "content\",content);body->setMinimumHeight(600);content->addWidget(body);area->setWidget(content);"
-                     "preview->addWidget(area);affix->setTarget(area);\nauto *toggle=new EButton(\"Toggle "
-                     "offset\",preview);preview->addWidget(toggle);QObject::connect(toggle,&EButton::clicked,affix,["
-                     "affix]{affix->setOffset(affix->offset()==0 ? 24 : 0);affix->updateRoot();});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QScrollArea>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *area = new QScrollArea(preview);
+area->setWidgetResizable(true);
+area->setFrameShape(QFrame::NoFrame);
+area->viewport()->setAutoFillBackground(false);
+area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+area->setFixedHeight(200);
+area->setMaximumWidth(480);
+auto *content = new EContainer;
+content->setFixedHeight(600);
+content->setSpacing(20);
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->contentLayout()->setAlignment(Qt::AlignTop);
+content->contentLayout()->addSpacing(80);
+auto *affix  = new EAffix(content);
+auto *action = new EButton(text("AffixedAction"), affix);
+action->setStyleType(EStyle::Primary);
+affix->addWidget(action);
+content->contentLayout()->addWidget(affix, 0, Qt::AlignLeft);
+auto *body = new EText(text("ScrollTheContainerToSeeTheAffixBehavior"), content);
+body->setFixedHeight(400);
+content->addWidget(body);
+area->setWidget(content);
+content->setAutoFillBackground(false);
+preview->addWidget(area);
+affix->setTarget(area);
+auto *result = new EText(text("FollowingContent"), preview);
+preview->addWidget(result);
+QObject::connect(affix, &EAffix::changed, result,
+                 [result, text](bool fixed) { result->setText(text(fixed ? "Affixed" : "FollowingContent")); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -1277,129 +1847,282 @@ preview->addWidget(header);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *steps = new ESteps(preview);
-            steps->setFixedWidth(600);
-            steps->setModel({QVariantMap{{"title", "Create"}, {"description", "Create a project"}},
-                             QVariantMap{{"title", "Configure"}, {"description", "Choose settings"}},
-                             QVariantMap{{"title", "Complete"}, {"description", "Ready to start"}}});
+            steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            const auto step = [](const QString &title, const QString &description)
+            {
+                return QVariantMap{{"title", title}, {"description", description}};
+            };
+            steps->setModel(chinese ? QVariantList{step(QStringLiteral("创建项目"), QStringLiteral("命名与描述")),
+                                                    step(QStringLiteral("配置资源"), QStringLiteral("添加组件")),
+                                                    step(QStringLiteral("完成"), QStringLiteral("确认并发布"))}
+                                    : QVariantList{step("Project created", "Name and description"),
+                                                   step("Configure resources", "Add components"),
+                                                   step("Done", "Confirm and publish")});
+            steps->setClickable(true);
             steps->setActive(1);
             preview->addWidget(steps);
+            auto *next = new EButton(text("Next"), preview);
+            next->setObjectName("galleryNextStep");
+            preview->contentLayout()->addWidget(next, 0, Qt::AlignLeft);
+            QObject::connect(steps, &ESteps::changed, next, [next, text](int current)
+            {
+                next->setText(text(current >= 3 ? "StartOver" : "Next"));
+            });
+            QObject::connect(next, &EButton::clicked, steps, [steps]
+            {
+                if (steps->current() >= 3)
+                    steps->setActive(0);
+                else
+                    steps->advance();
+            });
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *steps = new ESteps(preview);
+steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+const auto step = [](const QString &title, const QString &description)
+{
+    return QVariantMap{{"title", title}, {"description", description}};
+};
+steps->setModel(chinese ? QVariantList{step(QStringLiteral("创建项目"), QStringLiteral("命名与描述")),
+                                        step(QStringLiteral("配置资源"), QStringLiteral("添加组件")),
+                                        step(QStringLiteral("完成"), QStringLiteral("确认并发布"))}
+                        : QVariantList{step("Project created", "Name and description"),
+                                       step("Configure resources", "Add components"),
+                                       step("Done", "Confirm and publish")});
+steps->setClickable(true);
+steps->setActive(1);
+preview->addWidget(steps);
+auto *next = new EButton(text("Next"), preview);
+next->setObjectName("galleryNextStep");
+preview->contentLayout()->addWidget(next, 0, Qt::AlignLeft);
+QObject::connect(steps, &ESteps::changed, next, [next, text](int current)
+{
+    next->setText(text(current >= 3 ? "StartOver" : "Next"));
+});
+QObject::connect(next, &EButton::clicked, steps, [steps]
+{
+    if (steps->current() >= 3)
+        steps->setActive(0);
+    else
+        steps->advance();
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *steps = new ESteps(preview);
+            steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                             QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                             QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+            steps->setMaximumWidth(480);
             steps->setClickable(true);
-            auto *next = new EButton("Next", preview);
-            preview->addWidget(next);
-            QObject::connect(next,
-                             &EButton::clicked,
-                             steps,
-                             [steps] { steps->setActive(steps->current() >= 3 ? 0 : steps->current() + 1); });
+            steps->setAlignCenter(true);
+            steps->setActive(1);
+            preview->addWidget(steps);
             cases.append(
                 {tr("ClickableSteps"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*steps=new "
-                     "ESteps(preview);steps->setFixedWidth(600);steps->setModel({QVariantMap{{\"title\",\"Create\"},{"
-                     "\"description\",\"Create a "
-                     "project\"}},QVariantMap{{\"title\",\"Configure\"},{\"description\",\"Choose "
-                     "settings\"}},QVariantMap{{\"title\",\"Complete\"},{\"description\",\"Ready to "
-                     "start\"}}});steps->setActive(1);preview->addWidget(steps);\nsteps->setClickable(true);auto "
-                     "*next=new "
-                     "EButton(\"Next\",preview);preview->addWidget(next);QObject::connect(next,&EButton::clicked,steps,"
-                     "[steps]{steps->setActive(steps->current()>=3 ? 0 : steps->current()+1);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *steps = new ESteps(preview);
+steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                 QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                 QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+steps->setMaximumWidth(480);
+steps->setClickable(true);
+steps->setAlignCenter(true);
+steps->setActive(1);
+preview->addWidget(steps);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *steps = new ESteps(preview);
-            steps->setFixedWidth(600);
-            steps->setModel({QVariantMap{{"title", "Create"}, {"description", "Create a project"}},
-                             QVariantMap{{"title", "Configure"}, {"description", "Choose settings"}},
-                             QVariantMap{{"title", "Complete"}, {"description", "Ready to start"}}});
+            steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                             QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                             QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+            steps->setMaximumWidth(320);
+            steps->setDirection(Qt::Vertical);
             steps->setActive(1);
             preview->addWidget(steps);
-            steps->setDirection(Qt::Vertical);
             cases.append(
                 {tr("VerticalSteps"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*steps=new "
-                     "ESteps(preview);steps->setFixedWidth(600);steps->setModel({QVariantMap{{\"title\",\"Create\"},{"
-                     "\"description\",\"Create a "
-                     "project\"}},QVariantMap{{\"title\",\"Configure\"},{\"description\",\"Choose "
-                     "settings\"}},QVariantMap{{\"title\",\"Complete\"},{\"description\",\"Ready to "
-                     "start\"}}});steps->setActive(1);preview->addWidget(steps);\nsteps->setDirection(Qt::Vertical);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *steps = new ESteps(preview);
+steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                 QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                 QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+steps->setMaximumWidth(320);
+steps->setDirection(Qt::Vertical);
+steps->setActive(1);
+preview->addWidget(steps);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *steps = new ESteps(preview);
-            steps->setFixedWidth(600);
-            steps->setModel({QVariantMap{{"title", "Create"}, {"description", "Create a project"}},
-                             QVariantMap{{"title", "Configure"}, {"description", "Choose settings"}},
-                             QVariantMap{{"title", "Complete"}, {"description", "Ready to start"}}});
+            steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                             QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                             QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+            steps->setMaximumWidth(480);
+            steps->setSimple(true);
             steps->setActive(1);
             preview->addWidget(steps);
-            steps->setSimple(true);
             cases.append(
                 {tr("SimpleSteps"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*steps=new "
-                     "ESteps(preview);steps->setFixedWidth(600);steps->setModel({QVariantMap{{\"title\",\"Create\"},{"
-                     "\"description\",\"Create a "
-                     "project\"}},QVariantMap{{\"title\",\"Configure\"},{\"description\",\"Choose "
-                     "settings\"}},QVariantMap{{\"title\",\"Complete\"},{\"description\",\"Ready to "
-                     "start\"}}});steps->setActive(1);preview->addWidget(steps);\nsteps->setSimple(true);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *steps = new ESteps(preview);
+steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                 QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                 QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+steps->setMaximumWidth(480);
+steps->setSimple(true);
+steps->setActive(1);
+preview->addWidget(steps);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *steps = new ESteps(preview);
-            steps->setFixedWidth(600);
-            steps->setModel({QVariantMap{{"title", "Create"}, {"description", "Create a project"}},
-                             QVariantMap{{"title", "Configure"}, {"description", "Choose settings"}},
-                             QVariantMap{{"title", "Complete"}, {"description", "Ready to start"}}});
-            steps->setActive(1);
+            steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                             QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                             QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+            steps->setMaximumWidth(480);
+            steps->setProcessStatus("error");
+            steps->setFinishStatus("success");
             preview->addWidget(steps);
-            steps->setModel(
-                {QVariantMap{{"title", "Success"}, {"status", "success"}, {"iconSource", int(EIcons::IconType::CHECK)}},
-                 QVariantMap{{"title", "Failed"}, {"status", "error"}},
-                 QVariantMap{{"title", "Waiting"}}});
+            auto *next = new EButton(text("Next"), preview);
+            next->setObjectName("galleryNextStep");
+            preview->contentLayout()->addWidget(next, 0, Qt::AlignLeft);
+            QObject::connect(steps, &ESteps::changed, next, [next, text](int current)
+            {
+                next->setText(text(current >= 3 ? "StartOver" : "Next"));
+            });
+            QObject::connect(next, &EButton::clicked, steps, [steps]
+            {
+                if (steps->current() >= 3)
+                    steps->setActive(0);
+                else
+                    steps->advance();
+            });
             cases.append(
                 {tr("StepStatus"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*steps=new "
-                     "ESteps(preview);steps->setFixedWidth(600);steps->setModel({QVariantMap{{\"title\",\"Create\"},{"
-                     "\"description\",\"Create a "
-                     "project\"}},QVariantMap{{\"title\",\"Configure\"},{\"description\",\"Choose "
-                     "settings\"}},QVariantMap{{\"title\",\"Complete\"},{\"description\",\"Ready to "
-                     "start\"}}});steps->setActive(1);preview->addWidget(steps);\nsteps->setModel({QVariantMap{{"
-                     "\"title\",\"Success\"},{\"status\",\"success\"},{\"iconSource\",int(EIcons::IconType::CHECK)}},"
-                     "QVariantMap{{\"title\",\"Failed\"},{\"status\",\"error\"}},QVariantMap{{\"title\",\"Waiting\"}}})"
-                     ";")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *steps = new ESteps(preview);
+steps->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+steps->setModel({QVariantMap{{"title", text("Selection")}, {"description", text("ChooseAWorkspace")}},
+                 QVariantMap{{"title", text("Configuration")}, {"description", text("ConfigureProject")}},
+                 QVariantMap{{"title", text("Done")}, {"description", text("Ready2")}}});
+steps->setMaximumWidth(480);
+steps->setProcessStatus("error");
+steps->setFinishStatus("success");
+preview->addWidget(steps);
+auto *next = new EButton(text("Next"), preview);
+next->setObjectName("galleryNextStep");
+preview->contentLayout()->addWidget(next, 0, Qt::AlignLeft);
+QObject::connect(steps, &ESteps::changed, next, [next, text](int current)
+{
+    next->setText(text(current >= 3 ? "StartOver" : "Next"));
+});
+QObject::connect(next, &EButton::clicked, steps, [steps]
+{
+    if (steps->current() >= 3)
+        steps->setActive(0);
+    else
+        steps->advance();
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -1438,33 +2161,6 @@ preview->addWidget(header);
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
         }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *steps = new ESteps(preview);
-            steps->setFixedWidth(600);
-            steps->setModel({QVariantMap{{"title", "Create"}, {"description", "Create a project"}},
-                             QVariantMap{{"title", "Configure"}, {"description", "Choose settings"}},
-                             QVariantMap{{"title", "Complete"}, {"description", "Ready to start"}}});
-            steps->setActive(1);
-            preview->addWidget(steps);
-            cases.append(
-                {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*steps=new "
-                     "ESteps(preview);steps->setFixedWidth(600);steps->setModel({QVariantMap{{\"title\",\"Create\"},{"
-                     "\"description\",\"Create a "
-                     "project\"}},QVariantMap{{\"title\",\"Configure\"},{\"description\",\"Choose "
-                     "settings\"}},QVariantMap{{\"title\",\"Complete\"},{\"description\",\"Ready to "
-                     "start\"}}});steps->setActive(1);preview->addWidget(steps);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
         return cases;
     }
     if (name == "EBreadcrumb")
@@ -1472,103 +2168,183 @@ preview->addWidget(header);
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *crumb = new EBreadcrumb(preview);
-            crumb->setItems({"Home", "Components", "Navigation"});
+            const QStringList path = chinese ? QStringList{QStringLiteral("首页"), QStringLiteral("组件"), QStringLiteral("导航")}
+                                             : QStringList{"Home", "Components", "Navigation"};
+            crumb->setItems(path);
             preview->addWidget(crumb);
+            auto *status = new EText(text("CurrentLocationNavigation"), preview);
+            status->setColor(EControlStyle::tokens().textRegular);
+            preview->addWidget(status);
+            QObject::connect(crumb, &EBreadcrumb::clicked, status, [status, path, text](int index)
+            {
+                status->setText(text("NavigateTo") + path.value(index));
+            });
+            QObject::connect(ETheme::instance(), &ETheme::changed, status,
+                             [status] { status->setColor(EControlStyle::tokens().textRegular); });
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*crumb=new "
-                     "EBreadcrumb(preview);crumb->setItems({\"Home\",\"Components\",\"Navigation\"});preview->"
-                     "addWidget(crumb);\n")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *crumb = new EBreadcrumb(preview);
+const QStringList path = chinese ? QStringList{QStringLiteral("首页"), QStringLiteral("组件"), QStringLiteral("导航")}
+                                 : QStringList{"Home", "Components", "Navigation"};
+crumb->setItems(path);
+preview->addWidget(crumb);
+auto *status = new EText(text("CurrentLocationNavigation"), preview);
+status->setColor(EControlStyle::tokens().textRegular);
+preview->addWidget(status);
+QObject::connect(crumb, &EBreadcrumb::clicked, status, [status, path, text](int index)
+{
+    status->setText(text("NavigateTo") + path.value(index));
+});
+QObject::connect(ETheme::instance(), &ETheme::changed, status,
+                 [status] { status->setColor(EControlStyle::tokens().textRegular); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *crumb = new EBreadcrumb(preview);
-            crumb->setItems({"Home", "Components", "Navigation"});
-            preview->addWidget(crumb);
+            crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
             crumb->setSeparatorIcon(int(EIcons::IconType::CHEVRON_RIGHT));
-            auto *second = new EBreadcrumb(preview);
-            second->setItems({"Home", "Project", "Details"});
-            second->setSeparator(":");
-            preview->addWidget(second);
+            preview->addWidget(crumb);
             cases.append(
                 {tr("IconSeparator"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*crumb=new "
-                     "EBreadcrumb(preview);crumb->setItems({\"Home\",\"Components\",\"Navigation\"});preview->"
-                     "addWidget(crumb);\ncrumb->setSeparatorIcon(int(EIcons::IconType::CHEVRON_RIGHT));auto "
-                     "*second=new "
-                     "EBreadcrumb(preview);second->setItems({\"Home\",\"Project\",\"Details\"});second->setSeparator("
-                     "\":\");preview->addWidget(second);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *crumb = new EBreadcrumb(preview);
+crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+crumb->setSeparatorIcon(int(EIcons::IconType::CHEVRON_RIGHT));
+preview->addWidget(crumb);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *crumb = new EBreadcrumb(preview);
-            crumb->setItems({"Home", "Components", "Navigation"});
+            crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+            crumb->setSeparator(QStringLiteral("→"));
             preview->addWidget(crumb);
+            cases.append(
+                {tr("TextSeparator"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *crumb = new EBreadcrumb(preview);
+crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+crumb->setSeparator(QStringLiteral("→"));
+preview->addWidget(crumb);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *crumb = new EBreadcrumb(preview);
+            crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
             crumb->setClickableLast(true);
-            auto *status = new EText(preview);
-            preview->addWidget(status);
-            QObject::connect(crumb,
-                             &EBreadcrumb::selected,
-                             status,
-                             [status](int index) { status->setText(QString::number(index)); });
+            preview->addWidget(crumb);
             cases.append(
                 {tr("ClickableCurrentItem"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*crumb=new "
-                     "EBreadcrumb(preview);crumb->setItems({\"Home\",\"Components\",\"Navigation\"});preview->"
-                     "addWidget(crumb);\ncrumb->setClickableLast(true);auto *status=new "
-                     "EText(preview);preview->addWidget(status);QObject::connect(crumb,&EBreadcrumb::selected,status,["
-                     "status](int index){status->setText(QString::number(index));});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *crumb = new EBreadcrumb(preview);
+crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+crumb->setClickableLast(true);
+preview->addWidget(crumb);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *crumb = new EBreadcrumb(preview);
-            crumb->setItems({"Home", "Components", "Navigation"});
+            crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+            crumb->setEnabled(false);
             preview->addWidget(crumb);
-            crumb->setModel({QVariantMap{{"text", "Home"}},
-                             QVariantMap{{"text", "Disabled"}, {"disabled", true}},
-                             QVariantMap{{"text", "Current"}}});
             cases.append(
                 {tr("DisabledBreadcrumb"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*crumb=new "
-                     "EBreadcrumb(preview);crumb->setItems({\"Home\",\"Components\",\"Navigation\"});preview->"
-                     "addWidget(crumb);\ncrumb->setModel({QVariantMap{{\"text\",\"Home\"}},QVariantMap{{\"text\","
-                     "\"Disabled\"},{\"disabled\",true}},QVariantMap{{\"text\",\"Current\"}}});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *crumb = new EBreadcrumb(preview);
+crumb->setItems({text("Workspace2"), text("Project"), text("Details")});
+crumb->setEnabled(false);
+preview->addWidget(crumb);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
@@ -1593,27 +2369,6 @@ preview->addWidget(header);
                      "addWidget(crumb);\nauto *tag=new "
                      "ETag(crumb);tag->setText(\"Project\");tag->setStyleType(EStyle::Primary);crumb->setItemWidget(1,"
                      "tag);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                 preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
-            preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *crumb = new EBreadcrumb(preview);
-            crumb->setItems({"Home", "Components", "Navigation"});
-            preview->addWidget(crumb);
-            crumb->setSeparator(":");
-            cases.append(
-                {tr("TextSeparator"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*crumb=new "
-                     "EBreadcrumb(preview);crumb->setItems({\"Home\",\"Components\",\"Navigation\"});preview->"
-                     "addWidget(crumb);\ncrumb->setSeparator(\":\");")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});

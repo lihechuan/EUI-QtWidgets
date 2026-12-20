@@ -61,9 +61,12 @@ public:
     void setGeometry(const QRect &rect) override
     {
         QLayout::setGeometry(rect);
-        const auto area = contentsRect();
-        const bool rtl  = parentWidget() && parentWidget()->isRightToLeft();
-        qreal x         = 0;
+        const auto area   = contentsRect();
+        const auto origin = property("euiPaintOffsetX").toReal();
+        const bool rtl    = parentWidget() && parentWidget()->isRightToLeft();
+        qreal x           = alignment().testFlag(Qt::AlignHCenter)
+                                ? EControlStyle::anchorCenter(area.width()) - EControlStyle::anchorCenter(naturalWidth())
+                                : 0;
         for (int i = 0; i < count(); ++i)
         {
             auto *item = itemAt(i);
@@ -74,13 +77,18 @@ public:
             }
             if (item->isEmpty())
                 continue;
-            const int width   = item->sizeHint().width();
-            const qreal exact = buttonWidth(item);
-            const qreal left  = area.x() + (rtl ? area.width() - x - exact : x);
-            const qreal shift = EControlStyle::anchorCenter(exact) - EControlStyle::anchorCenter(width);
+            const auto hint    = item->sizeHint();
+            const int width    = hint.width();
+            const qreal exact  = itemWidth(item);
+            const qreal left   = area.x() + (rtl ? area.width() - x - exact : x);
+            const int position = qRound(left + origin) - qRound(origin);
+            const qreal shift  = EControlStyle::anchorCenter(exact) - EControlStyle::anchorCenter(width);
             if (auto *button = qobject_cast<EButton *>(item->widget()))
-                button->setProperty("euiTextOffsetX", left - qRound(left) + shift);
-            item->setGeometry(QRect(qRound(left), area.y(), width, area.height()));
+                button->setProperty("euiTextOffsetX", left - position + shift);
+            else if (auto *label = qobject_cast<EText *>(item->widget()))
+                label->setProperty("euiTextOffsetX", left - position);
+            const int height = alignment().testFlag(Qt::AlignTop) ? hint.height() : area.height();
+            item->setGeometry(QRect(position, area.y(), width, height));
             x += exact + spacing();
         }
     }
@@ -91,16 +99,22 @@ private:
         qreal width = 0;
         for (int i = 0; i < count(); ++i)
             if (!itemAt(i)->isEmpty())
-                width += buttonWidth(itemAt(i)) + (width > 0 ? spacing() : 0);
+                width += itemWidth(itemAt(i)) + (width > 0 ? spacing() : 0);
         return width;
     }
-    qreal buttonWidth(QLayoutItem *item) const
+    qreal itemWidth(QLayoutItem *item) const
     {
+        const int hint = item->sizeHint().width();
+        if (const auto *label = qobject_cast<const EText *>(item->widget()))
+        {
+            const auto width = EControlStyle::textSizeF(label->text(), label->font()).width();
+            return hint == qCeil(width) ? width : hint;
+        }
         const auto *button = qobject_cast<const EButton *>(item->widget());
         if (!button)
-            return item->sizeHint().width();
+            return hint;
         const auto width = EControlStyle::textSizeF(button->displayText(), button->font()).width();
-        return item->sizeHint().width() - (qCeil(width) - width);
+        return hint - (qCeil(width) - width);
     }
 };
 
@@ -643,7 +657,7 @@ private:
 };
 
 OverlayScrollHandle::OverlayScrollHandle(QAbstractScrollArea *owner, Qt::Orientation orientation)
-    : QScrollBar(orientation, qobject_cast<EScrollbar *>(owner) ? owner : owner->viewport()),
+    : QScrollBar(orientation, qobject_cast<EScrollbar *>(owner) || qobject_cast<ETable *>(owner) ? owner : owner->viewport()),
       m_source(orientation == Qt::Vertical ? owner->verticalScrollBar() : owner->horizontalScrollBar()),
       m_opacityAnimation(this), m_owner(owner)
 {
@@ -659,8 +673,8 @@ OverlayScrollHandle::OverlayScrollHandle(QAbstractScrollArea *owner, Qt::Orienta
             });
     installEventFilter(this);
     owner->installEventFilter(this);
-    if (parentWidget() != owner)
-        parentWidget()->installEventFilter(this);
+    if (parentWidget() != owner || qobject_cast<ETable *>(owner))
+        owner->viewport()->installEventFilter(this);
     connect(m_source, &QScrollBar::rangeChanged, this, [this] { refresh(); });
     connect(m_source, &QScrollBar::valueChanged, this, &QScrollBar::setValue);
     connect(this, &QScrollBar::valueChanged, m_source, &QScrollBar::setValue);
@@ -676,8 +690,9 @@ void OverlayScrollHandle::refresh()
     QPointer<OverlayScrollHandle> guard(this);
     m_refreshing        = true;
     const bool vertical = orientation() == Qt::Vertical;
-    setGeometry(vertical ? QRect(parentWidget()->width() - 16, 0, 16, parentWidget()->height())
-                         : QRect(0, parentWidget()->height() - 16, parentWidget()->width(), 16));
+    const auto area = qobject_cast<ETable *>(m_owner.data()) ? m_owner->viewport()->geometry() : parentWidget()->rect();
+    setGeometry(vertical ? QRect(area.right() - 15, area.top(), 16, area.height())
+                         : QRect(area.left(), area.bottom() - 15, area.width(), 16));
     if (!guard)
         return;
     {
@@ -1391,6 +1406,7 @@ protected:
 
 SplitterCollapseButton::SplitterCollapseButton(QWidget *parent) : ETextButton(parent)
 {
+    setProperty("euiCustomButtonPainting", true);
     setIconSize(10);
     setFocusPolicy(Qt::NoFocus);
 }

@@ -95,9 +95,11 @@ void ETimeSelect::setEditable(bool editable)
     if (isEditable() == editable)
         return;
     QComboBox::setEditable(editable);
-    if (lineEdit())
+    if (auto *editor = lineEdit())
     {
-        connect(lineEdit(),
+        editor->setPlaceholderText(placeholderText());
+        updateEditor();
+        connect(editor,
                 &QLineEdit::editingFinished,
                 this,
                 [this]

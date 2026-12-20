@@ -339,7 +339,7 @@ preview->addWidget(tags);)CPP"),
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *tags = new EInputTag(preview);
-            tags->setFixedWidth(520);
+            tags->setMaximumWidth(520);
             tags->setMaximum(5);
             tags->setValues({"Qt", "QML"});
             tags->setPlaceholderText(tr("PressEnterToAdd"));
@@ -354,7 +354,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *tags = new EInputTag(preview);
-tags->setFixedWidth(520);
+tags->setMaximumWidth(520);
 tags->setMaximum(5);
 tags->setValues({"Qt", "QML"});
 tags->setPlaceholderText(QStringLiteral("回车添加"));
@@ -368,7 +368,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *tags = new EInputTag(preview);
-tags->setFixedWidth(520);
+tags->setMaximumWidth(520);
 tags->setMaximum(5);
 tags->setValues({"Qt", "QML"});
 tags->setPlaceholderText(QStringLiteral("Press Enter to add"));
@@ -763,26 +763,37 @@ refresh();
         {
             auto *preview = new EContainer(parent);
             preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMaximumWidth(480);
             auto *group = new EInputGroup(preview);
-            group->setFixedWidth(480);
-            preview->addWidget(group);
             auto *first = new EInput(group);
             auto *last  = new EInput(group);
-            first->setPlaceholderText(chinese ? QStringLiteral("名") : QString("First"));
-            last->setPlaceholderText(chinese ? QStringLiteral("姓") : QString("Last"));
-            group->addWidget(first, 1);
-            group->addWidget(last, 1);
+            first->setPlaceholderText("First");
+            last->setPlaceholderText(EConfigProvider::textFor(preview, "DemoLast"));
+            group->addWidget(first, first->sizeHint().width());
+            group->addWidget(last, last->sizeHint().width());
+            preview->addWidget(group);
             cases.append(
                 {tr("PrimeInputGroupCase4"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*group=new EInputGroup(preview);group->setFixedWidth(480);preview->addWidget(group);\nauto "
-                     "*first=new EInput(group);auto *last=new EInput(group);first->setPlaceholderText(chinese ? "
-                     "QStringLiteral(\"名\") : QString(\"First\"));last->setPlaceholderText(chinese ? "
-                     "QStringLiteral(\"姓\") : QString(\"Last\"));group->addWidget(first,1);group->addWidget(last,1);")
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setMaximumWidth(480);
+auto *group = new EInputGroup(preview);
+auto *first = new EInput(group);
+auto *last  = new EInput(group);
+first->setPlaceholderText("First");
+last->setPlaceholderText(EConfigProvider::textFor(preview, "DemoLast"));
+group->addWidget(first, first->sizeHint().width());
+group->addWidget(last, last->sizeHint().width());
+preview->addWidget(group);)CPP")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -817,41 +828,91 @@ refresh();
         {
             auto *preview = new EContainer(parent);
             preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setMaximumWidth(480);
+            preview->setSpacing(16);
+            auto *row = new ESpace(preview);
+            row->setSpacing(12);
+            row->setWrap(false);
+            row->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            const auto addLabel = [row](const QString &text)
+            {
+                auto *label = new EText(text, row);
+                label->setContentsMargins(0, 0, 0, label->sizeHint().height() % 2);
+                row->addWidget(label);
+            };
+            addLabel(EConfigProvider::textFor(preview, "PrimeInputGroupSpacing"));
+            auto *gap = new ESpinBox(row);
+            gap->setObjectName("inputGroupSpacingControl");
+            gap->setEditable(true);
+            gap->setRange(0, 48);
+            gap->setSingleStep(4);
+            gap->setValue(16);
+            row->addWidget(gap);
+            addLabel("px");
+            preview->addWidget(row);
             auto *group = new EInputGroup(preview);
-            group->setFixedWidth(480);
-            preview->addWidget(group);
             auto *first = new EInput(group);
             auto *last  = new EInput(group);
             first->setPlaceholderText("First");
-            last->setPlaceholderText("Last");
-            group->addWidget(first, 1);
-            group->addWidget(last, 1);
-            auto *spacing = new ESpinBox(preview);
-            spacing->setEditable(true);
-            spacing->setRange(0, 48);
-            spacing->setSingleStep(4);
-            spacing->setValue(16);
-            group->setSpacing(16);
-            preview->addWidget(spacing);
-            QObject::connect(spacing,
+            last->setPlaceholderText(EConfigProvider::textFor(preview, "DemoLast"));
+            group->addWidget(first, first->sizeHint().width());
+            group->addWidget(last, last->sizeHint().width());
+            preview->addWidget(group);
+            group->setObjectName("customSpacingInputGroup");
+            group->setSpacing(int(gap->value()));
+            QObject::connect(gap,
                              QOverload<double>::of(&QDoubleSpinBox::valueChanged),
                              group,
                              [group](double value) { group->setSpacing(int(value)); });
             cases.append(
                 {tr("PrimeInputGroupCase6"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*group=new EInputGroup(preview);group->setFixedWidth(480);preview->addWidget(group);\nauto "
-                     "*first=new EInput(group);auto *last=new "
-                     "EInput(group);first->setPlaceholderText(\"First\");last->setPlaceholderText(\"Last\");group->"
-                     "addWidget(first,1);group->addWidget(last,1);auto *spacing=new "
-                     "ESpinBox(preview);spacing->setEditable(true);spacing->setRange(0,48);spacing->setSingleStep(4);"
-                     "spacing->setValue(16);group->"
-                     "setSpacing(16);preview->addWidget(spacing);QObject::connect(spacing,QOverload<double>::of(&"
-                     "QDoubleSpinBox::valueChanged),group,[group](double value){group->setSpacing(int(value));});")
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setMaximumWidth(480);
+preview->setSpacing(16);
+auto *row = new ESpace(preview);
+row->setSpacing(12);
+row->setWrap(false);
+row->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+const auto addLabel = [row](const QString &text)
+{
+    auto *label = new EText(text, row);
+    label->setContentsMargins(0, 0, 0, label->sizeHint().height() % 2);
+    row->addWidget(label);
+};
+addLabel(EConfigProvider::textFor(preview, "PrimeInputGroupSpacing"));
+auto *gap = new ESpinBox(row);
+gap->setObjectName("inputGroupSpacingControl");
+gap->setEditable(true);
+gap->setRange(0, 48);
+gap->setSingleStep(4);
+gap->setValue(16);
+row->addWidget(gap);
+addLabel("px");
+preview->addWidget(row);
+auto *group = new EInputGroup(preview);
+auto *first = new EInput(group);
+auto *last  = new EInput(group);
+first->setPlaceholderText("First");
+last->setPlaceholderText(EConfigProvider::textFor(preview, "DemoLast"));
+group->addWidget(first, first->sizeHint().width());
+group->addWidget(last, last->sizeHint().width());
+preview->addWidget(group);
+group->setObjectName("customSpacingInputGroup");
+group->setSpacing(int(gap->value()));
+QObject::connect(gap,
+                 QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+                 group,
+                 [group](double value) { group->setSpacing(int(value)); });)CPP")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -867,7 +928,7 @@ refresh();
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(16);
             auto *area = new ETextArea(preview);
-            area->setFixedWidth(560);
+            area->setMaximumWidth(560);
             area->setMaximumLength(120);
             area->setResizeMode("vertical");
             area->setShowWordLimit(true);
@@ -884,7 +945,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *area = new ETextArea(preview);
-area->setFixedWidth(560);
+area->setMaximumWidth(560);
 area->setMaximumLength(120);
 area->setResizeMode("vertical");
 area->setShowWordLimit(true);
@@ -900,7 +961,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(16);
 auto *area = new ETextArea(preview);
-area->setFixedWidth(560);
+area->setMaximumWidth(560);
 area->setMaximumLength(120);
 area->setResizeMode("vertical");
 area->setShowWordLimit(true);
@@ -915,11 +976,11 @@ preview->addWidget(area);)CPP"),
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(12);
             auto *area = new ETextArea(preview);
-            area->setFixedWidth(520);
+            area->setMaximumWidth(520);
             area->setPlaceholderText(tr("EnterMultipleLines"));
             preview->addWidget(area);
             auto *fixed = new ETextArea(preview);
-            fixed->setFixedWidth(520);
+            fixed->setMaximumWidth(520);
             fixed->setAdaptiveHeight(false);
             fixed->setSize(ESize::Small);
             fixed->setFixedHeight(72);
@@ -935,11 +996,11 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(12);
 auto *area = new ETextArea(preview);
-area->setFixedWidth(520);
+area->setMaximumWidth(520);
 area->setPlaceholderText(QStringLiteral("请输入多行内容"));
 preview->addWidget(area);
 auto *fixed = new ETextArea(preview);
-fixed->setFixedWidth(520);
+fixed->setMaximumWidth(520);
 fixed->setAdaptiveHeight(false);
 fixed->setSize(ESize::Small);
 fixed->setFixedHeight(72);
@@ -954,11 +1015,11 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(12);
 auto *area = new ETextArea(preview);
-area->setFixedWidth(520);
+area->setMaximumWidth(520);
 area->setPlaceholderText(QStringLiteral("Enter multiple lines"));
 preview->addWidget(area);
 auto *fixed = new ETextArea(preview);
-fixed->setFixedWidth(520);
+fixed->setMaximumWidth(520);
 fixed->setAdaptiveHeight(false);
 fixed->setSize(ESize::Small);
 fixed->setFixedHeight(72);

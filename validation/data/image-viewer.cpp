@@ -138,6 +138,8 @@ int main(int argc, char **argv)
                                            QString("wheel-up"),
                                            QString("wheel-down"),
                                            QString("thumbnails-many"),
+                                           QString("thumbnails-grow"),
+                                           QString("thumbnails-shrink"),
                                            QString("thumbnails-last"),
                                            QString("thumbnails-switch-last"),
                                            QString("thumbnails-return-first")})
@@ -160,6 +162,14 @@ int main(int argc, char **argv)
                 if (variant.startsWith("thumbnails-"))
                     for (int index = 3; index < 8; ++index)
                         sources.append(files[index % 3]);
+                QStringList replacement;
+                if (variant == "thumbnails-grow")
+                {
+                    replacement = sources;
+                    sources     = files;
+                }
+                if (variant == "thumbnails-shrink")
+                    replacement = files;
                 if (variant == "error")
                     sources = QStringList{files[0], files[1] + ".missing"};
                 QJsonArray urls;
@@ -254,6 +264,15 @@ int main(int argc, char **argv)
                     actions = invoke("rotatePreview", 90) && viewer.rotatePreview(90) && actions;
                 if (variant == "flip" || variant == "transform")
                     actions = invoke("flipPreview", false) && viewer.flipPreview(false) && actions;
+                if (!replacement.isEmpty())
+                {
+                    // In Qt 5 a QStringList does not pass the QML Array.isArray check.
+                    auto list = view.engine()->newArray();
+                    for (int index = 0; index < replacement.size(); ++index)
+                        list.setProperty(index, replacement[index]);
+                    actions = reference->setProperty("urlList", QVariant::fromValue(list));
+                    viewer.setUrlList(replacement);
+                }
                 if (variant == "thumbnails-switch-last")
                     actions = invoke("setActiveItem", 7) && viewer.setActiveItem(7);
                 if (variant == "thumbnails-return-first")

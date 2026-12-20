@@ -1,6 +1,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTest>
+#include <memory>
 #include <QJSValue>
 #include <QJsonArray>
 #include <QQmlEngine>
@@ -8,17 +9,24 @@
 #include <QQuickView>
 #include <QSignalSpy>
 #include <QJsonObject>
-#include <QMetaProperty>
+#include <QApplication>
 #include <QJsonDocument>
+#include <QMetaProperty>
 #include <QQmlComponent>
 #include <QQmlExpression>
-#include <QApplication>
 
+#include "ETour.h"
 #include "EButton.h"
+#ifdef EUI_TOUR_NOTIFY_CANDIDATE
 #include "TourNotify.h"
+#endif
 #include "style/ETheme.h"
 
-#include <memory>
+#ifdef EUI_TOUR_NOTIFY_CANDIDATE
+using Tour = EUI::ETourNotify;
+#else
+using Tour = EUI::ETour;
+#endif
 
 namespace
 {
@@ -120,7 +128,7 @@ int main(int argc, char **argv)
         target.setObjectName("target");
         target.setText("Action");
         target.setGeometry(320, 200, 120, 32);
-        EUI::ETourNotify native(&owner);
+        Tour native(&owner);
         const QVariantList steps{QVariantMap{{"target", QVariant::fromValue(static_cast<QObject *>(&target))},
             {"title", "First"}, {"description", "Description"}},
             QVariantMap{{"title", "Second"}, {"description", "Description"}}};
@@ -143,7 +151,8 @@ int main(int argc, char **argv)
             before.insert(name, jsonValue(tour->property(qPrintable(name))));
             const int nativeIndex = native.metaObject()->indexOfProperty(qPrintable(name));
             const auto nativeProperty = native.metaObject()->property(nativeIndex);
-            if (nativeIndex < 0 || !nativeProperty.hasNotifySignal())
+            if (nativeIndex < 0 || !nativeProperty.hasNotifySignal() ||
+                nativeProperty.notifySignal().name() != name.toLatin1() + "Changed")
                 qFatal("Missing native property notifier: %s", qPrintable(name));
             nativeSpies.append(std::make_shared<QSignalSpy>(&native, nativeProperty.notifySignal()));
             if (!nativeSpies.last()->isValid())
@@ -229,13 +238,37 @@ int main(int argc, char **argv)
         }
         const bool countsMatched = immediateCounts == nativeImmediateCounts && settledCounts == nativeSettledCounts;
         const bool valuesMatched = before == nativeBefore && immediate == nativeImmediate && after == nativeAfter;
-        const bool matched = countsMatched && valuesMatched;
+#ifdef EUI_TOUR_NOTIFY_CANDIDATE
+        const bool deliveryMatched = countsMatched;
+#else
+        auto expectedImmediate = immediateCounts;
+        if (mode == "target-move" || mode == "target-resize")
+        {
+            // A slot may delete the moving widget. Its position is readable immediately and notified after dispatch.
+            expectedImmediate["highlight"]      = 0;
+            expectedImmediate["cardPosition"]   = 0;
+            expectedImmediate["targetPosition"] = 0;
+        }
+        const bool deliveryMatched = expectedImmediate == nativeImmediateCounts && settledCounts == nativeSettledCounts;
+#endif
+        const bool matched = deliveryMatched && valuesMatched;
         failures += !matched;
-        samples.append(QJsonObject{{"case", mode}, {"matched", matched}, {"countsMatched", countsMatched},
-            {"valuesMatched", valuesMatched}, {"before", before}, {"nativeBefore", nativeBefore},
-            {"immediate", immediate}, {"nativeImmediate", nativeImmediate}, {"after", after}, {"nativeAfter", nativeAfter},
-            {"immediateNotify", immediateCounts}, {"nativeImmediateNotify", nativeImmediateCounts},
-            {"settledNotify", settledCounts}, {"nativeSettledNotify", nativeSettledCounts}, {"result", jsonValue(result)}});
+        samples.append(QJsonObject{{"case", mode},
+                                   {"matched", matched},
+                                   {"countsMatched", countsMatched},
+                                   {"valuesMatched", valuesMatched},
+                                   {"deliveryMatched", deliveryMatched},
+                                   {"before", before},
+                                   {"nativeBefore", nativeBefore},
+                                   {"immediate", immediate},
+                                   {"nativeImmediate", nativeImmediate},
+                                   {"after", after},
+                                   {"nativeAfter", nativeAfter},
+                                   {"immediateNotify", immediateCounts},
+                                   {"nativeImmediateNotify", nativeImmediateCounts},
+                                   {"settledNotify", settledCounts},
+                                   {"nativeSettledNotify", nativeSettledCounts},
+                                   {"result", jsonValue(result)}});
     }
     QFile report(QString::fromLocal8Bit(argv[2]));
     if (!report.open(QIODevice::WriteOnly))

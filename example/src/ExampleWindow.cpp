@@ -44,31 +44,26 @@ void alignPreview(QWidget *widget, const QJsonObject &node, bool chinese)
 {
     const auto width    = qRound(node.value(chinese && node.contains("widthZh") ? "widthZh" : "width").toDouble());
     const auto typeName = node.value("type").toString();
-    const bool text     = typeName == "EText" || typeName == "ETypography" || typeName == "EIcon";
+    const bool text     = typeName == "EText" || typeName == "ETypography" || typeName == "EIcon" ||
+                          typeName == "EStatistic";
     const auto mode     = node.value("widthMode").toString();
     if (!text && width > 0 && mode == "fixed")
     {
-        qreal naturalWidth = width;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        if (auto *button = qobject_cast<EButton *>(widget))
+        const auto nativeType = QString::fromLatin1(widget->metaObject()->className()).section("::", -1);
+        const auto children   = node.value("children").toArray();
+        if ((typeName == "QQuickColumn" || typeName == "QQuickRow") && children.size() == 1 &&
+            children.first().toObject().value("type").toString() == nativeType)
         {
-            if (button->parentWidget()->property("galleryButtonFlow").toBool() && button->sizeHint().width() >= width &&
-                button->sizeHint().width() <= width + 1)
-            {
-                QTextLayout layout(button->displayText(), button->font());
-                QTextOption option;
-                option.setUseDesignMetrics(true);
-                layout.setTextOption(option);
-                layout.beginLayout();
-                auto line = layout.createLine();
-                line.setLineWidth(1e9);
-                layout.endLayout();
-                naturalWidth += line.naturalTextWidth() - qFloor(line.naturalTextWidth());
-            }
+            alignPreview(widget, children.first().toObject(), chinese);
+            return;
         }
-#endif
-        widget->setProperty("galleryNaturalWidth", naturalWidth);
-        widget->setFixedWidth(qCeil(naturalWidth));
+        const bool intrinsic = nativeType == typeName &&
+                               (qobject_cast<EButton *>(widget) || qobject_cast<ETag *>(widget) ||
+                                qobject_cast<EBadge *>(widget) || qobject_cast<ERadio *>(widget) ||
+                                qobject_cast<ECheckBox *>(widget) || qobject_cast<ESwitch *>(widget) ||
+                                qobject_cast<ERate *>(widget));
+        if (!intrinsic)
+            widget->setFixedWidth(width);
     }
     else if (!text && width > 0 && mode == "bounded")
     {
@@ -104,7 +99,11 @@ void alignPreview(QWidget *widget, const QJsonObject &node, bool chinese)
     {
         alignPreview(children[index], reference[index].toObject(), chinese);
         if (type == "QQuickRow" || type == "QQuickFlow")
-            contentLayout->setAlignment(children[index], Qt::AlignTop);
+        {
+            auto *item = contentLayout->itemAt(contentLayout->indexOf(children[index]));
+            if (item && !(item->alignment() & Qt::AlignVertical_Mask))
+                item->setAlignment(item->alignment() | Qt::AlignTop);
+        }
     }
 }
 
@@ -137,6 +136,7 @@ void alignExamples(const QString &name, bool chinese, QList<ExampleCase> &cases)
         example.introduction = presentationText(row.value("introduction"), chinese);
         example.description  = presentationText(row.value("description"), chinese);
         example.fixedHeader  = row.value("fixedHeader").toBool();
+        example.spacingBefore = row.value("spacingBefore").toInt(24);
         auto content         = row.value("content").toObject();
         const auto children  = content.value("children").toArray();
         if (children.size() == 1)
@@ -300,6 +300,17 @@ void GalleryHeaderButton::paintEvent(QPaintEvent *)
         painter, QRectF(update ? 30 : 0, 0, update ? textWidth : width(), height()), text());
 }
 
+constexpr int navigationEntryHeight = 32;
+
+class GalleryNavigationTree : public QTreeWidget
+{
+public:
+    using QTreeWidget::QTreeWidget;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+};
+
 class GalleryNavigationDelegate : public QStyledItemDelegate
 {
 public:
@@ -364,6 +375,52 @@ void GalleryLogo::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.drawPixmap(QRect(2, 2, 30, 30), mark);
+}
+
+class GalleryApiLoader : public EContainer
+{
+public:
+    GalleryApiLoader(const ExampleEntry &entry, bool chinese, QWidget *parent);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    const bool m_chinese;
+    bool m_loaded = false;
+    const ExampleEntry m_entry;
+};
+
+GalleryApiLoader::GalleryApiLoader(const ExampleEntry &entry, bool chinese, QWidget *parent)
+    : EContainer(parent), m_chinese(chinese), m_entry(entry)
+{
+    setObjectName("galleryApiLoader");
+    setMinimumHeight(400);
+    contentLayout()->setContentsMargins(0, 0, 0, 0);
+}
+void GalleryApiLoader::paintEvent(QPaintEvent *event)
+{
+    EContainer::paintEvent(event);
+    if (m_loaded)
+        return;
+    m_loaded = true;
+    QTimer::singleShot(0,
+                       this,
+                       [this]
+                       {
+                           if (!isVisible())
+                           {
+                               m_loaded = false;
+                               return;
+                           }
+                           auto *section = createExampleApi(m_entry, m_chinese, this);
+                           addWidget(section);
+                           setMinimumHeight(0);
+                           section->show();
+                           auto *page = parentWidget();
+                           if (page && page->height() < page->sizeHint().height())
+                               page->resize(page->width(), page->sizeHint().height());
+                       });
 }
 
 class GalleryPage : public EContainer
@@ -598,7 +655,8 @@ void GalleryNavigationButton::paintEvent(QPaintEvent *)
     {
         painter.setFont(font());
         painter.setPen(QColor(dark ? "#f3f3f3" : "#202124"));
-        EControlStyle::drawText(painter, QRectF(40, 0, width() - 52, height()), Qt::AlignVCenter, text());
+        const auto top = EControlStyle::anchorCenter(height()) - EControlStyle::anchorCenter(fontMetrics().height());
+        EControlStyle::drawText(painter, QRectF(40, top, width() - 52, height()), Qt::AlignTop, text());
     }
 }
 
@@ -669,6 +727,23 @@ void GalleryOverlayScrollbar::paintEvent(QPaintEvent *)
     EControlStyle::drawSurface(painter, QRectF(4, 4 + position, 8, length), 4, color);
 }
 
+void positionNavigationItem(QTreeWidget *tree, int position)
+{
+    auto *item = tree->currentItem();
+    if (!item || !item->parent() || !item->parent()->isExpanded())
+        return;
+    auto *bar     = tree->verticalScrollBar();
+    const int top = bar->value() + tree->visualItemRect(item).top();
+    const int low = top + navigationEntryHeight - tree->viewport()->height();
+    bar->setValue(qBound(qMin(low, top), position, top));
+}
+
+void GalleryNavigationTree::resizeEvent(QResizeEvent *event)
+{
+    QTreeWidget::resizeEvent(event);
+    positionNavigationItem(this, verticalScrollBar()->value());
+}
+
 GalleryNavigationDelegate::GalleryNavigationDelegate(QObject *parent) : QStyledItemDelegate(parent)
 {
 }
@@ -689,7 +764,7 @@ void GalleryNavigationDelegate::paint(QPainter *painter,
 {
     const bool dark  = ETheme::instance()->dark();
     const bool child = index.parent().isValid();
-    const auto box   = QRect(option.rect.topLeft(), QSize(option.rect.width(), child ? 32 : 34));
+    const auto box   = QRect(option.rect.topLeft(), QSize(option.rect.width(), child ? navigationEntryHeight : 34));
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
@@ -723,32 +798,35 @@ void GalleryNavigationDelegate::paint(QPainter *painter,
                                 muted,
                                 16);
         painter->save();
-        QRectF chevron(box.right() - 21, box.center().y() - 4.5, 10, 10);
+        QFont iconFont("EIcons");
+        iconFont.setPixelSize(10);
+        const int height = QFontMetrics(iconFont).height();
+        QRectF chevron(box.right() - 21, box.y() + 17 - EControlStyle::anchorCenter(height), 10, height);
         if (option.state & QStyle::State_Open)
         {
-            painter->translate(chevron.x() + 5, box.y() + 17);
+            painter->translate(chevron.center());
             painter->rotate(180);
-            chevron = QRectF(-5, -5, 10, 10);
+            chevron.moveCenter(QPointF());
         }
         EControlStyle::drawIcon(*painter, chevron, int(EIcons::IconType::CHEVRON_DOWN), muted, 10);
         painter->restore();
     }
     painter->setPen(QColor(dark ? "#f3f3f3" : "#202124"));
     painter->setFont(option.font);
+    const auto top = EControlStyle::anchorCenter(box.height()) - EControlStyle::anchorCenter(option.fontMetrics.height());
     EControlStyle::drawText(*painter,
-                            box.adjusted(40, 0, -12, 0),
-                            Qt::AlignVCenter | Qt::AlignLeft,
+                            QRectF(box.adjusted(40, 0, -12, 0)).translated(0, top),
+                            Qt::AlignTop | Qt::AlignLeft,
                             option.fontMetrics.elidedText(index.data().toString(), Qt::ElideRight, box.width() - 52));
     painter->restore();
 }
 }
 
 ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
-    : QMainWindow(parent), m_tree(new QTreeWidget(this)), m_chinese(chinese), m_search(new GallerySearch(this)),
-      m_appBar(new EAppBar(this)), m_content(new EScrollbar(this)), m_language(new GalleryHeaderButton(m_appBar)),
-      m_breadcrumb(new EBreadcrumb(this))
+    : QMainWindow(parent, Qt::FramelessWindowHint), m_tree(new GalleryNavigationTree(this)), m_chinese(chinese),
+      m_search(new GallerySearch(this)), m_appBar(new EAppBar(this)), m_content(new EScrollbar(this)),
+      m_language(new GalleryHeaderButton(m_appBar)), m_breadcrumb(new EBreadcrumb(this))
 {
-    setWindowFlag(Qt::FramelessWindowHint);
     setMinimumSize(820, 600);
     resize(1280, 840);
     auto *root = new EContainer(this);
@@ -809,6 +887,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     auto *theme = new EThemeSwitch(m_appBar);
     theme->setObjectName("galleryThemeSwitch");
     m_appBar->addActionWidget(theme);
+    m_appBar->actionsLayout()->setAlignment(theme, Qt::AlignVCenter);
     root->addWidget(m_appBar);
     auto *splitter = new QSplitter(root);
     auto *sidebar  = new EContainer(splitter);
@@ -819,7 +898,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     brand->setObjectName("galleryBrand");
     brand->setFixedHeight(82);
     brand->setSpacing(10);
-    brand->contentLayout()->setContentsMargins(16, 22, 12, 16);
+    brand->contentLayout()->setContentsMargins(16, 22, 12, 0);
     brand->contentLayout()->setAlignment(Qt::AlignTop);
     auto *mark = new GalleryLogo(brand);
     brand->addWidget(mark);
@@ -833,7 +912,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     setTextFont(brandTitle, 18, QFont::DemiBold);
     brandTitle->setProperty("galleryText", true);
     brandText->addWidget(brandTitle);
-    auto *subtitle = new EText(QStringLiteral("Qt Widgets 组件库"), brandText);
+    auto *subtitle = new EText(brandText);
     subtitle->setObjectName("galleryBrandSubtitle");
     subtitle->setProperty("galleryMuted", true);
     setTextFont(subtitle, 13);
@@ -853,6 +932,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     overview->setStyleSheet("min-height:36px;max-height:36px;min-width:0;padding:0;border:0;");
     overview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     overview->setFixedHeight(36);
+    setTextFont(overview, 14);
     overview->setCheckable(true);
     overview->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     overview->setText(galleryText("ComponentOverview", chinese));
@@ -862,6 +942,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     navigation->addWidget(m_tree, 1);
     sidebar->addWidget(navigation, 1);
     sidebar->setFixedWidth(232);
+    setTextFont(m_tree, 14);
     m_tree->setHeaderHidden(true);
     m_tree->setObjectName("galleryNavigation");
     m_tree->setIndentation(0);
@@ -888,11 +969,13 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     auto *footerText = new QWidget(footer);
     footerText->setObjectName("galleryFooterText");
     footerText->setFixedHeight(36);
-    auto *technology = new EText(QStringLiteral("Qt Widgets · C++"), footerText);
+    auto *technology = new EText(QStringLiteral("Qt · Desktop"), footerText);
+    technology->setAccessibleDescription(QStringLiteral("Qt Widgets · C++"));
     technology->setProperty("galleryText", true);
     setTextFont(technology, 14);
-    technology->setGeometry(0, -3, 162, 20);
+    technology->setGeometry(0, -2, 162, 19);
     auto *version = new EText(QStringLiteral("EUI ") + EUI_VERSION, footerText);
+    version->setObjectName("galleryVersion");
     version->setProperty("galleryMuted", true);
     setTextFont(version, 13);
     version->setGeometry(0, 20, 162, 19);
@@ -904,6 +987,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
             {
                 m_navigationExpanded = !m_navigationExpanded;
                 updateNavigation();
+                rebuildTree();
             });
     sidebar->addWidget(footer);
     splitter->setHandleWidth(0);
@@ -913,6 +997,7 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
     workspace->setSpacing(0);
     workspace->contentLayout()->setContentsMargins(0, 0, 0, 0);
     m_breadcrumb->setObjectName("galleryBreadcrumb");
+    setTextFont(m_breadcrumb, 14);
     m_breadcrumb->setFixedHeight(44);
     m_breadcrumb->contentLayout()->setContentsMargins(28, 6, 0, 6);
     m_breadcrumb->contentLayout()->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -947,13 +1032,43 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
             this,
             [this](QTreeWidgetItem *item)
             {
-                if (item && !item->parent())
-                    item->setExpanded(!item->isExpanded());
+                if (!item)
+                    return;
+                if (item->parent())
+                {
+                    m_content->verticalScrollBar()->setValue(0);
+                    return;
+                }
+                if (!m_navigationExpanded)
+                {
+                    m_navigationExpanded = true;
+                    updateNavigation();
+                }
+                if (m_search->text().trimmed().isEmpty())
+                {
+                    const bool expand = !item->isExpanded();
+                    m_tree->collapseAll();
+                    item->setExpanded(expand);
+                }
+                else
+                    m_tree->expandAll();
             });
     auto *shortcut = new QShortcut(QKeySequence("Ctrl+K"), this);
-    connect(shortcut, &QShortcut::activated, m_search, QOverload<>::of(&QWidget::setFocus));
+    connect(shortcut,
+            &QShortcut::activated,
+            this,
+            [this]
+            {
+                if (!m_navigationExpanded)
+                {
+                    m_navigationExpanded = true;
+                    updateNavigation();
+                    rebuildTree();
+                }
+                m_search->setFocus();
+                m_search->selectAll();
+            });
     setChinese(chinese);
-    updateNavigation();
     applyGalleryColors(this);
     connect(ETheme::instance(),
             &ETheme::changed,
@@ -964,6 +1079,13 @@ ExampleWindow::ExampleWindow(bool chinese, QWidget *parent)
                 updateWindowControls();
             });
 }
+void ExampleWindow::showEvent(QShowEvent *event)
+{
+    if (!m_content->widget())
+        showOverview();
+    QMainWindow::showEvent(event);
+}
+
 void ExampleWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
@@ -1065,12 +1187,12 @@ void ExampleWindow::setChinese(bool chinese)
     if (auto *overview = findChild<QToolButton *>("galleryOverviewButton"))
         overview->setText(galleryText("ComponentOverview", chinese));
     if (auto *subtitle = findChild<EText *>("galleryBrandSubtitle"))
-        subtitle->setText(chinese ? QStringLiteral("Qt Widgets 组件库") : QStringLiteral("Qt Widgets components"));
+        subtitle->setText(galleryText("EUIComponentLibrary", chinese));
     rebuildTree();
     updateNavigation();
     if (!m_selected.isEmpty())
         showComponent(m_selected);
-    else
+    else if (m_content->widget())
         showOverview();
     emit languageChanged(chinese);
 }
@@ -1100,6 +1222,7 @@ void ExampleWindow::rebuildTree()
 {
     const QSignalBlocker blocker(m_tree);
     m_tree->clear();
+    const auto query = m_search->text().trimmed();
     QMap<QString, QTreeWidgetItem *> groups;
     const QMap<QString, QStringList> labels = {
         {"basic", {QStringLiteral("基础组件"), QStringLiteral("Basic components")}},
@@ -1122,7 +1245,6 @@ void ExampleWindow::rebuildTree()
                                       {"extensions", int(EIcons::IconType::CODE)}};
     for (const auto &entry : exampleCatalog())
     {
-        const auto query       = m_search->text().trimmed();
         const auto groupLabels = labels.value(entry.group);
         if (!(entry.name + entry.chinese + entry.english + groupLabels.join(' ')).contains(query, Qt::CaseInsensitive))
             continue;
@@ -1140,11 +1262,27 @@ void ExampleWindow::rebuildTree()
         if (entry.name == m_selected)
         {
             m_tree->setCurrentItem(item);
-            group->setExpanded(true);
+            group->setExpanded(m_navigationExpanded);
         }
     }
-    if (!m_search->text().isEmpty())
+    if (m_navigationExpanded && !query.isEmpty())
         m_tree->expandAll();
+    else if (m_navigationExpanded && m_selected.isEmpty() && groups.contains("basic"))
+        groups.value("basic")->setExpanded(true);
+    auto *empty = m_tree->viewport()->findChild<EText *>("galleryEmptySearch");
+    if (!empty)
+    {
+        empty = new EText(m_tree->viewport());
+        empty->setObjectName("galleryEmptySearch");
+        empty->setProperty("galleryMuted", true);
+        empty->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+        empty->setWordWrap(true);
+        setTextFont(empty, 14);
+    }
+    empty->setText(galleryText("NoMatchingResults", m_chinese));
+    const int width = m_navigationExpanded ? 208 : 40;
+    empty->setGeometry(0, 0, width, empty->heightForWidth(width));
+    empty->setVisible(groups.isEmpty());
     m_tree->doItemsLayout();
 }
 bool ExampleWindow::selectComponent(const QString &name)
@@ -1157,8 +1295,12 @@ bool ExampleWindow::selectComponent(const QString &name)
     for (const auto &entry : exampleCatalog())
         if (entry.name == name)
         {
-            showComponent(name);
+            if (m_selected == name)
+                m_content->verticalScrollBar()->setValue(0);
+            else
+                showComponent(name);
             const QSignalBlocker blocker(m_tree);
+            const int position = m_tree->verticalScrollBar()->value();
             for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
             {
                 auto *group   = m_tree->topLevelItem(i);
@@ -1169,16 +1311,17 @@ bool ExampleWindow::selectComponent(const QString &name)
                         m_tree->setCurrentItem(group->child(j));
                         selected = true;
                     }
-                group->setExpanded(selected);
+                group->setExpanded(m_navigationExpanded && (selected || !m_search->text().trimmed().isEmpty()));
             }
             m_tree->doItemsLayout();
             QTimer::singleShot(0,
                                m_tree,
-                               [this]
+                               [this, name, position]
                                {
-                                   m_tree->verticalScrollBar()->setValue(0);
-                                   if (m_tree->currentItem())
-                                       m_tree->scrollToItem(m_tree->currentItem());
+                                   auto *item = m_tree->currentItem();
+                                   if (!m_navigationExpanded || !item || item->data(0, Qt::UserRole) != name)
+                                       return;
+                                   positionNavigationItem(m_tree, position);
                                });
             return true;
         }
@@ -1193,11 +1336,11 @@ void ExampleWindow::showComponent(const QString &name)
         m_selected = name;
         if (auto *overview = findChild<QToolButton *>("galleryOverviewButton"))
             overview->setChecked(false);
-        EContainer *page = new GalleryPage;
+        auto *page = new GalleryPage;
         page->setLocale(locale());
         page->setObjectName("galleryPage");
         page->contentLayout()->setContentsMargins(28, 32, 28, 32);
-        page->setSpacing(name == "EButton" || name == "EIcon" || name == "EFlex" || name == "ESelect" ? 0 : 24);
+        page->setSpacing(0);
         const auto title = m_chinese ? entry.chinese : entry.english;
         QString groupTitle;
         for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
@@ -1326,16 +1469,9 @@ void ExampleWindow::showComponent(const QString &name)
         page->addWidget(headingRow);
         for (int i = 0; i < cases.size(); ++i)
         {
-            if (name == "EButton")
-                page->contentLayout()->addSpacing(i < 2 || i >= 8 ? 24 : 20);
-            if (name == "EIcon")
-                page->contentLayout()->addSpacing(i == 1 ? 20 : 24);
-            if (name == "EFlex")
-                page->contentLayout()->addSpacing(i == 0 ? 24 : 20);
-            if (name == "ESelect")
-                page->contentLayout()->addSpacing(i == 2 ? 20 : 24);
             const auto &example = cases[i];
-            auto *group         = page;
+            page->contentLayout()->addSpacing(example.spacingBefore);
+            EContainer *group = page;
             if (!example.introduction.isEmpty())
             {
                 group = new EContainer(page);
@@ -1371,9 +1507,9 @@ void ExampleWindow::showComponent(const QString &name)
             codeIcon->setIconSize(16);
             codeIcon->setProperty("galleryAccent", true);
             codeIcon->setFixedSize(16, 16);
-            codeIcon->setProperty("euiTextOffsetY", example.fixedHeader ? 0 : example.description.isEmpty() ? -1 : 1);
+            codeIcon->setProperty("euiTextOffsetY", example.fixedHeader ? 0 : 1);
             header->addWidget(codeIcon);
-            if (!example.fixedHeader && !example.description.isEmpty())
+            if (!example.fixedHeader)
                 header->contentLayout()->setAlignment(codeIcon, Qt::AlignTop);
             auto *label = new EText(example.title, header);
             label->setProperty("galleryText", true);
@@ -1404,9 +1540,10 @@ void ExampleWindow::showComponent(const QString &name)
             preview->setObjectName("galleryPreview");
             preview->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             preview->contentLayout()->setContentsMargins(24, 23, 24, 24);
-            if (name != "EText" && name != "ETypography" && name != "EButton" && name != "ELink")
-                preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setMinimumHeight(96);
+            if (name == "EIcon" && i == 0)
+                if (auto *description = example.preview->findChild<EText *>("galleryIconDescription"))
+                    description->setLineHeight(1.45);
             example.preview->setObjectName(i == 0 ? entry.name : entry.name + QString::number(i));
             if (example.preview->property("gallerySpecimen").toBool())
             {
@@ -1424,6 +1561,8 @@ void ExampleWindow::showComponent(const QString &name)
             }
             else
                 preview->addWidget(example.preview);
+            if (name != "EText" && name != "ETypography" && name != "EButton" && name != "ELink")
+                preview->contentLayout()->setAlignment(example.preview, Qt::AlignTop);
             panel->addWidget(preview);
             auto *toolbar = new ESpace(panel);
             toolbar->setObjectName("galleryCodeToolbar");
@@ -1455,34 +1594,38 @@ void ExampleWindow::showComponent(const QString &name)
             setTextFont(copy, 13);
             toolbar->addWidget(copy);
             panel->addWidget(toolbar);
-            auto *source = new ECodeView(panel);
-            source->setObjectName("galleryCode");
-            source->setCode(example.source);
-            if (example.bindSource)
-                example.bindSource(source);
-            const auto resizeSource = [source] { source->setFixedHeight(qMin(qreal(360), source->contentHeight())); };
-            connect(source, &QPlainTextEdit::textChanged, source, resizeSource);
-            resizeSource();
-            source->hide();
-            panel->addWidget(source);
-            connect(copy, &QPushButton::clicked, source, &ECodeView::copy);
+            const auto sourceView = [panel, code = example.source, bind = example.bindSource]
+            {
+                if (auto *view = panel->findChild<ECodeView *>("galleryCode", Qt::FindDirectChildrenOnly))
+                    return view;
+                auto *view = new ECodeView(panel);
+                view->setObjectName("galleryCode");
+                view->hide();
+                panel->addWidget(view);
+                const auto resize = [view] { view->setFixedHeight(qMin(qreal(360), view->contentHeight())); };
+                connect(view, &QPlainTextEdit::textChanged, view, resize);
+                view->setCode(code);
+                if (bind)
+                    bind(view);
+                return view;
+            };
+            connect(copy, &QPushButton::clicked, panel, [sourceView] { sourceView()->copy(); });
             connect(toggle,
                     &QPushButton::clicked,
-                    source,
-                    [this, source, toggle, language]
+                    panel,
+                    [this, sourceView, toggle, language]
                     {
+                        auto *source = sourceView();
                         source->setVisible(source->isHidden());
                         language->setVisible(source->isVisible());
                         toggle->setIconSource(
                             int(source->isHidden() ? EIcons::IconType::CODE : EIcons::IconType::CHEVRON_UP));
                         toggle->setText(galleryText(source->isHidden() ? "ShowSource" : "HideSource", m_chinese));
-                        applyGalleryColors(this);
                     });
             group->addWidget(panel);
         }
-        if (name == "EButton" || name == "EIcon" || name == "EFlex" || name == "ESelect")
-            page->contentLayout()->addSpacing(24);
-        page->addWidget(createExampleApi(entry, m_chinese, page));
+        page->contentLayout()->addSpacing(24);
+        page->addWidget(new GalleryApiLoader(entry, m_chinese, page));
         page->contentLayout()->addStretch();
         if (auto *old = m_content->takeWidget())
             old->deleteLater();

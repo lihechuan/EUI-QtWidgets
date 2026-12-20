@@ -278,6 +278,7 @@ private:
     friend class EContainer;
 
     bool refreshContent();
+    QSizeF labelSize() const;
     void paintDivider(QPainter &painter) const;
     void drawOverflow(QPainter &painter, QWidget *host) const;
 
@@ -287,6 +288,7 @@ private:
     QWidget *m_lines;
     QColor m_textColor;
     qreal m_lineWidth    = 1;
+    qreal m_labelWidth   = 0;
     bool m_vertical      = false;
     int m_contentSpacing = 20;
     int m_verticalHeight = 16;

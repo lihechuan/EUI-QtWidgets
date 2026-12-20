@@ -22,6 +22,24 @@ namespace EUI
 {
 namespace
 {
+class WizardStack : public QStackedWidget
+{
+public:
+    using QStackedWidget::QStackedWidget;
+
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+};
+QSize WizardStack::sizeHint() const
+{
+    const auto hint = currentWidget() ? currentWidget()->sizeHint() : QSize();
+    return QSize(0, qMax(160, hint.height()));
+}
+QSize WizardStack::minimumSizeHint() const
+{
+    return QSize(0, 0);
+}
+
 class TabBarStyle : public QProxyStyle
 {
 public:
@@ -867,7 +885,7 @@ void ETabs::changeEvent(QEvent *event)
 
 EWizard::EWizard(QWidget *parent)
     : EContainer(parent), m_next(new EButton(this)), m_steps(new ESteps(this)), m_cancel(new EButton(this)),
-      m_previous(new EButton(this)), m_stack(new QStackedWidget(this))
+      m_previous(new EButton(this)), m_stack(new WizardStack(this))
 {
     setSpacing(16);
     contentLayout()->setContentsMargins(16, 16, 16, 16);
@@ -876,7 +894,7 @@ EWizard::EWizard(QWidget *parent)
     m_previousText = EConfigProvider::textFor(this, "WizardPrevious");
     m_cancel->setText(EConfigProvider::textFor(this, "Cancel"));
     m_next->setStyleType(EStyle::Primary);
-    m_stack->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+    m_stack->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     addWidget(m_steps);
     addWidget(m_stack, 1);
     auto *row = EControlStyle::buttonRow(nullptr, 8);
@@ -897,9 +915,7 @@ bool EWizard::busy() const
 }
 QSize EWizard::sizeHint() const
 {
-    auto *page           = currentPage();
-    const int pageHeight = qMax(160, page ? page->sizeHint().height() : 0);
-    return QSize(560, m_steps->sizeHint().height() + pageHeight + m_next->sizeHint().height() + 64);
+    return QSize(560, m_steps->sizeHint().height() + m_stack->sizeHint().height() + m_next->sizeHint().height() + 64);
 }
 bool EWizard::complete() const
 {

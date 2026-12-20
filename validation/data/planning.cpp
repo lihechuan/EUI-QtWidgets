@@ -1,6 +1,7 @@
 #include <QTest>
 #include <QLocale>
 #include <QSignalSpy>
+#include <QListWidget>
 #include <QApplication>
 
 #include "EScheduler.h"
@@ -70,6 +71,37 @@ int main(int argc, char **argv)
         !calendar.findChild<EUI::ETextButton *>("schedulerEvent"))
         qFatal("Valid event data must restore the cards");
 
+    QApplication::processEvents();
+    auto *event = calendar.findChild<EUI::ETextButton *>("schedulerEvent");
+    if (!event || event->width() > event->parentWidget()->parentWidget()->width() ||
+        event->toolTip() != "08:00 Meeting")
+        qFatal("Narrow events must fit the viewport and retain their full title in the tooltip");
+    QTest::qWait(10);
+    const auto narrow = event->parentWidget()->grab().toImage();
+    if (narrow.pixelColor(1, event->height() / 2).rgb() != EUI::ETheme::instance()->primary().rgb())
+        qFatal("Long titles must not replace the event accent with a standard button");
+    calendar.resize(980, 500);
+    QApplication::processEvents();
+    if (!event || event->height() != 28 || event->width() != event->parentWidget()->width() ||
+        event->font().pixelSize() != 12 || event->font().bold())
+        qFatal("Events must fill the day column with 12 px regular text in a 28 px row");
+    QSignalSpy clicked(&calendar, &EUI::EScheduler::eventClicked);
+    QTest::mouseClick(event, Qt::LeftButton, Qt::NoModifier, QPoint(event->width() - 2, 14));
+    if (clicked.size() != 1 || clicked.first().first().toMap().value("key") != "meeting")
+        qFatal("The trailing edge must activate the same event as its title");
+
+    calendar.setEventFactory([](const QVariantMap &, QWidget *parent)
+                             {
+                                 auto *content = new QWidget(parent);
+                                 content->setMinimumHeight(42);
+                                 return content;
+                             });
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QApplication::processEvents();
+    event = calendar.findChild<EUI::ETextButton *>("schedulerEvent");
+    if (!event || event->height() < 42 || event->width() != event->parentWidget()->width())
+        qFatal("A custom event must respect its content height and fill the day column");
+
     EUI::ETaskBoard board;
     QSignalSpy moved(&board, &EUI::ETaskBoard::taskMoved);
     if (!board.setTasks({QVariantMap{{"key", "a"}, {"title", "Alpha"}, {"status", "todo"}}}) ||
@@ -82,6 +114,21 @@ int main(int argc, char **argv)
     board.setFilter("");
     if (board.tasksFor("done").size() != 1)
         qFatal("Clearing the filter must restore the moved task");
+    board.setAttribute(Qt::WA_DontShowOnScreen);
+    board.resize(840, 320);
+    board.show();
+    QApplication::processEvents();
+    QSignalSpy activated(&board, &EUI::ETaskBoard::taskClicked);
+    for (auto *column : board.findChildren<QListWidget *>("taskBoardColumn"))
+        if (column->property("columnKey") == "done" && column->count() == 1)
+        {
+            if (!column->wordWrap())
+                qFatal("Long task titles must wrap inside the card");
+            QTest::mouseClick(column->viewport(), Qt::LeftButton, Qt::NoModifier,
+                              column->visualItemRect(column->item(0)).center());
+        }
+    if (activated.size() != 1 || activated.first().first().toMap().value("key") != "a")
+        qFatal("Clicking a card after filtering must activate its task");
     qInfo("Scheduler day input and task board movement passed");
     return 0;
 }

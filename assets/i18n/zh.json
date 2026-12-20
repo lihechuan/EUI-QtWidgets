@@ -1840,6 +1840,7 @@
   "DemoDynamicDialog": "动态弹窗",
   "DemoReturnResult": "返回结果",
   "DemoScrollDown": "向下滚动 ↓",
+  "DemoScrollAnimation": "滚动动画",
   "DemoEditorDocument": "<h3>EUI 编辑器</h3><p>选择文字并设置<b>格式</b>。</p>",
   "DemoTerminalWelcome": "输入 help、echo hello 或 clear。使用上、下方向键查看历史记录。",
   "DemoDesignReview": "设计评审",

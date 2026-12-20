@@ -1,4 +1,3 @@
-#include <QtMath>
 #include <QLayout>
 
 #include "ExampleCatalog.h"
@@ -34,7 +33,6 @@ ButtonFlow::ButtonFlow(QWidget *parent) : QLayout(parent)
 {
     setSpacing(12);
     setContentsMargins(0, 0, 0, 0);
-    parent->setProperty("galleryButtonFlow", true);
 }
 ButtonFlow::~ButtonFlow()
 {
@@ -91,29 +89,21 @@ void ButtonFlow::setGeometry(const QRect &rect)
 }
 int ButtonFlow::arrange(const QRect &rect, bool apply) const
 {
-    qreal x       = 0;
+    int x         = 0;
     int y         = 0;
     int rowHeight = 0;
     for (auto *item : m_items)
     {
-        const auto hint          = item->sizeHint();
-        auto *widget             = item->widget();
-        const qreal naturalWidth = widget && widget->property("galleryNaturalWidth").isValid()
-                                       ? widget->property("galleryNaturalWidth").toDouble()
-                                       : hint.width();
-        if (x > 0 && x + naturalWidth > rect.width())
+        const auto hint = item->sizeHint();
+        if (x > 0 && x + hint.width() > rect.width())
         {
             x = 0;
             y += rowHeight + spacing();
             rowHeight = 0;
         }
         if (apply)
-        {
-            item->setGeometry(QRect(rect.x() + qRound(x), rect.y() + y, hint.width(), hint.height()));
-            if (widget && widget->property("galleryNaturalWidth").isValid())
-                widget->setProperty("euiTextOffsetX", qFloor(x) - qRound(x));
-        }
-        x += naturalWidth + spacing();
+            item->setGeometry(QRect(rect.x() + x, rect.y() + y, hint.width(), hint.height()));
+        x += hint.width() + spacing();
         rowHeight = qMax(rowHeight, hint.height());
     }
     return y + rowHeight;

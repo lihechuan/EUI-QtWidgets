@@ -273,10 +273,12 @@ private:
     friend class EIcon;
     friend class ELabel;
     friend class EButton;
-    void refreshColor();
+    friend class EDivider;
     friend class EListboxOptionDelegate;
-    QSizeF layoutText(QPainter *painter, int width, int maximumHeight = -1) const;
     friend void EControlStyle::drawTextOverflow(QPainter &painter, const EText *text, QWidget *host);
+
+    void refreshColor();
+    QSizeF layoutText(QPainter *painter, int width, int maximumHeight = -1) const;
 
     QColor m_color;
     QString m_type;

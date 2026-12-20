@@ -409,16 +409,16 @@ void EBadge::refreshIndicator()
     const int height = m_dot ? 10 : 20;
     QFont textFont   = EControlStyle::font(1);
     textFont.setPixelSize(12);
-    const int width     = m_dot ? 10 : qMax(20, EControlStyle::textSize(displayValue(), textFont).width() + 12);
+    const qreal width   = m_dot ? 10 : qMax(qreal(20), EControlStyle::textSizeF(displayValue(), textFont).width() + 12);
     const QPoint origin = m_indicator->parentWidget() == this ? QPoint() : pos();
     const qreal x       = this->width() - width / 2. + m_offset.x();
     const qreal y       = -height / 2. + m_offset.y();
-    m_indicatorSize     = QSize(width, height);
+    m_indicatorSize     = QSizeF(width, height);
     const QSize contentSize =
         m_badgeWidget ? m_badgeWidget->sizeHint().expandedTo(m_badgeWidget->minimumSize()) : QSize();
-    const QPoint contentOrigin(qRound(width / 2.) - qRound(contentSize.width() / 2.),
+    const QPoint contentOrigin(qRound(EControlStyle::anchorCenter(width) - qRound(contentSize.width() / 2.)),
                                qRound(height / 2.) - qRound(contentSize.height() / 2.));
-    QRect bounds(QPoint(), m_indicatorSize);
+    QRect bounds(QPoint(), QSize(qCeil(width), height));
     if (m_badgeWidget)
         bounds = bounds.united(QRect(contentOrigin, contentSize));
     m_indicatorOffset = QPointF(x - qFloor(x), y - qFloor(y)) - bounds.topLeft();
@@ -660,6 +660,7 @@ void ECard::refreshSections()
     const int available = qMax(0, width() - 40);
     m_title->setFixedHeight(m_title->heightForWidth(available));
     m_footer->setFixedHeight(m_footer->heightForWidth(available));
+    m_body->setMinimumHeight(qMax(0, m_body->heightForWidth(available)));
     m_title->setVisible(!m_headerWidget && !m_title->text().isEmpty());
     m_footer->setVisible(!m_footerWidget && !m_footer->text().isEmpty());
     // QML Column skips zero-height slots but retains their section separators.
@@ -851,23 +852,17 @@ void arrangeStatusColumn(QVBoxLayout *column, QWidget *centered)
     if (changed)
         column->invalidate();
     column->activate();
-    // Centered anchors round the two half widths independently.
     if (auto *actions = column->itemAt(column->count() - 1)->layout())
-    {
-        const auto hint = actions->sizeHint();
-        actions->setGeometry(QRect(qRound(column->parentWidget()->width() / 2.) - qRound(hint.width() / 2.),
-                                   actions->geometry().top(),
-                                   hint.width(),
-                                   hint.height()));
-    }
+        actions->setGeometry(
+            QRect(0, actions->geometry().top(), column->parentWidget()->width(), actions->sizeHint().height()));
     if (centered)
         centered->move(qRound(column->parentWidget()->width() / 2.) - qRound(centered->width() / 2.), centered->y());
     column->parentWidget()->updateGeometry();
 }
 }
 EEmpty::EEmpty(QWidget *parent)
-    : QWidget(parent), m_column(new QVBoxLayout(this)), m_actions(new QHBoxLayout), m_image(new EmptyImage(this)),
-      m_description(new EText(EConfigProvider::textFor(this, "NoData"), this))
+    : QWidget(parent), m_actions(EControlStyle::buttonRow(nullptr, 8)), m_column(new QVBoxLayout(this)),
+      m_image(new EmptyImage(this)), m_description(new EText(EConfigProvider::textFor(this, "NoData"), this))
 {
     m_image->setProperty("euiDefaultContent", true);
     m_description->setProperty("euiDefaultContent", true);
@@ -880,8 +875,6 @@ EEmpty::EEmpty(QWidget *parent)
     m_column->addWidget(m_description);
     m_column->addSpacing(16);
     m_column->addLayout(m_actions);
-    m_actions->setContentsMargins(0, 0, 0, 0);
-    m_actions->setSpacing(8);
     m_actions->setAlignment(Qt::AlignHCenter);
     auto *icon = qobject_cast<EIcon *>(m_image);
     icon->setIconSource(int(EIcons::IconType::FOLDER_OPEN));
@@ -1004,8 +997,8 @@ void EEmpty::refreshStyle()
     }
 }
 EResult::EResult(QWidget *parent)
-    : QWidget(parent), m_column(new QVBoxLayout(this)), m_actions(new QHBoxLayout), m_icon(new EIcon(this)),
-      m_title(new EText(this)), m_description(new EText(this))
+    : QWidget(parent), m_actions(EControlStyle::buttonRow(nullptr, 8)), m_column(new QVBoxLayout(this)),
+      m_icon(new EIcon(this)), m_title(new EText(this)), m_description(new EText(this))
 {
     for (auto *widget : {m_icon.data(), m_title.data(), m_description.data()})
         widget->setProperty("euiDefaultContent", true);
@@ -1019,8 +1012,6 @@ EResult::EResult(QWidget *parent)
     m_column->addWidget(m_description);
     m_column->addSpacing(16);
     m_column->addLayout(m_actions);
-    m_actions->setContentsMargins(0, 0, 0, 0);
-    m_actions->setSpacing(8);
     m_actions->setAlignment(Qt::AlignHCenter);
     auto *icon = qobject_cast<EIcon *>(m_icon);
     icon->setIconSize(64);
@@ -1820,10 +1811,11 @@ void ECountdown::setDeadline(const QDateTime &deadline)
 class ESegmentButton : public ETextButton
 {
 public:
-    ESegmentButton(EContainer *labels, QWidget *parent);
     ~ESegmentButton() override;
+    ESegmentButton(EContainer *labels, QWidget *parent);
 
     void hideLabel();
+    QSizeF naturalSize() const;
     QSize sizeHint() const override;
     void setSelected(bool selected);
     void setContent(QWidget *content);
@@ -1841,6 +1833,7 @@ private:
 };
 ESegmentButton::ESegmentButton(EContainer *labels, QWidget *parent) : ETextButton(parent), m_label(new EText(labels))
 {
+    setProperty("euiCustomButtonPainting", true);
     setFocusPolicy(Qt::NoFocus);
     m_label->setAlignment(Qt::AlignCenter);
     m_label->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1855,9 +1848,14 @@ void ESegmentButton::hideLabel()
 }
 QSize ESegmentButton::sizeHint() const
 {
+    const auto size = naturalSize();
+    return QSize(qCeil(size.width()), qRound(size.height()));
+}
+QSizeF ESegmentButton::naturalSize() const
+{
     const int padding = EControlStyle::padding(int(controlSize()));
     const auto font   = EControlStyle::font(int(controlSize()), true);
-    int width         = 0;
+    qreal width       = 0;
     if (Qt::mightBeRichText(text()))
     {
         QTextDocument document;
@@ -1865,14 +1863,14 @@ QSize ESegmentButton::sizeHint() const
         document.setDefaultFont(font);
         document.setUseDesignMetrics(true);
         document.setHtml(text());
-        width = qCeil(document.idealWidth());
+        width = document.idealWidth();
     }
     else
         for (const auto &line : text().split('\n'))
-            width = qMax(width, EControlStyle::textSize(line, font).width());
+            width = qMax(width, EControlStyle::textSizeF(line, font).width());
     if (m_content)
         width = m_content->sizeHint().expandedTo(m_content->minimumSize()).width();
-    return QSize(width + padding * 2, EControlStyle::height(int(controlSize())));
+    return QSizeF(width + padding * 2, EControlStyle::height(int(controlSize())));
 }
 void ESegmentButton::setSelected(bool selected)
 {
@@ -1926,12 +1924,16 @@ void ESegmentButton::syncLabel()
                                       : text());
     m_label->setColor(
         EControlStyle::colors(m_selected ? 1 : 0, true, false, !m_selected && underMouse(), false, isEnabled()).text);
-    m_label->setTruncated(available >= 0);
+    m_label->setTruncated(true);
     m_label->setLineClamp(0);
     m_label->setWordWrap(false);
-    m_label->setGeometry(x() + padding, y() + 6, qMax(0, qFloor(available)), qMax(0, height() - 12));
-    m_label->setProperty("euiTextOffsetX", area.isValid() && available >= 0 ? qFloor(area.x()) - qRound(area.x()) : 0);
-    m_label->setVisible(!m_content);
+    const auto *group  = qobject_cast<ESegmented *>(parentWidget());
+    const bool natural = group && !group->block();
+    const int extent   = qMax(0, natural ? qCeil(available) : qFloor(available));
+    m_label->setGeometry(x() + padding, y() + 6, extent, qMax(0, height() - 12));
+    m_label->setProperty("euiTextWidth", available);
+    m_label->setProperty("euiTextOffsetX", area.x() - qRound(area.x()));
+    m_label->setVisible(!m_content && available > 0);
 }
 ESegmented::ESegmented(QWidget *parent) : QWidget(parent), m_labels(new EContainer(this))
 {
@@ -2098,27 +2100,28 @@ bool ESegmented::moveSelection(int offset)
 }
 QSize ESegmented::sizeHint() const
 {
-    int width = 0, height = 0;
+    qreal width = 0, height = 0;
     for (const auto &option : m_options)
     {
         if (!option)
             continue;
+        const auto hint = static_cast<ESegmentButton *>(option.data())->naturalSize();
         if (m_direction == Qt::Vertical)
         {
-            width = qMax(width, option->sizeHint().width());
-            height += option->sizeHint().height();
+            width = qMax(width, hint.width());
+            height += hint.height();
         }
         else
         {
-            width += option->sizeHint().width();
-            height = qMax(height, option->sizeHint().height());
+            width += hint.width();
+            height = qMax(height, hint.height());
         }
     }
     const int gaps = qMax(0, int(m_options.size()) - 1) * 3;
     return QSize(m_block && !m_options.isEmpty() && testAttribute(Qt::WA_Resized)
                      ? this->width()
-                     : width + 6 + (m_direction == Qt::Horizontal ? gaps : 0),
-                 height + 6 + (m_direction == Qt::Vertical ? gaps : 0));
+                     : qCeil(width) + 6 + (m_direction == Qt::Horizontal ? gaps : 0),
+                 qRound(height) + 6 + (m_direction == Qt::Vertical ? gaps : 0));
 }
 void ESegmented::rebuild()
 {
@@ -2194,6 +2197,7 @@ void ESegmented::positionOptions()
 {
     const QPointer<ESegmented> guard(this);
     qreal main         = 3;
+    qreal contentWidth = 0;
     const int count    = m_options.size();
     const auto options = m_options;
     m_labels->setGeometry(rect());
@@ -2201,7 +2205,7 @@ void ESegmented::positionOptions()
     {
         if (!option)
             continue;
-        const QSize hint  = option->sizeHint();
+        const auto hint   = static_cast<ESegmentButton *>(option.data())->naturalSize();
         const qreal width = m_block ? m_direction == Qt::Vertical
                                           ? qMax(0, this->width() - 6)
                                           : qMax(qreal(0), (this->width() - 6. - 3 * (count - 1)) / qMax(1, count))
@@ -2211,11 +2215,13 @@ void ESegmented::positionOptions()
         option->setProperty("euiLayoutRect", QRectF(x, y, width, hint.height()));
         if (!guard || !option)
             return;
-        option->setGeometry(qRound(x), qRound(y), qCeil(width), hint.height());
+        option->setGeometry(qRound(x), qRound(y), qCeil(width), qRound(hint.height()));
         if (!guard)
             return;
+        contentWidth = qMax(contentWidth, x + width + 3);
         main += (m_direction == Qt::Horizontal ? width : hint.height()) + 3;
     }
+    m_contentWidth = contentWidth;
 }
 void ESegmented::resizeEvent(QResizeEvent *event)
 {
@@ -2238,7 +2244,9 @@ void ESegmented::keyPressEvent(QKeyEvent *event)
 void ESegmented::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    EControlStyle::drawSurface(painter, rect(), 4, EControlStyle::tokens().surfaceHover);
+    // The viewport rounds to pixels, while a naturally sized background retains its fractional width.
+    const qreal surface = qRound(m_contentWidth) == width() ? m_contentWidth : width();
+    EControlStyle::drawSurface(painter, QRectF(0, 0, surface, height()), 4, EControlStyle::tokens().surfaceHover);
     for (auto *text : findChildren<EText *>())
         EControlStyle::drawTextOverflow(painter, text, this);
 }

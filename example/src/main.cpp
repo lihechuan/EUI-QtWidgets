@@ -9,7 +9,18 @@
 
 int main(int argc, char **argv)
 {
+#if !defined(Q_OS_WIN) || (defined(EUI_WITH_WEBENGINE) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+#if defined(Q_OS_WIN) && defined(QT_OPENGL_DYNAMIC) && defined(QT_OPENGL_ES_2_ANGLE)
+    // Repeated WebEngine view creation can crash desktop OpenGL drivers during gallery scrolling.
+    if (qEnvironmentVariableIsEmpty("QT_OPENGL") && qEnvironmentVariable("QT_QPA_PLATFORM") != "offscreen")
+    {
+        QApplication::setAttribute(Qt::AA_UseOpenGLES);
+        if (qEnvironmentVariableIsEmpty("QTWEBENGINE_CHROMIUM_FLAGS"))
+            qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
+    }
+#endif
+#endif
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen")
     {
         QApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
@@ -35,8 +46,18 @@ int main(int argc, char **argv)
     parser.addOption({"update-failed", "Report an update rollback"});
     parser.process(app);
     EUI::ETheme::instance()->setDark(parser.isSet("dark"));
+    const auto applyFont = [&app]
+    {
+        auto font = app.font();
+        font.setPixelSize(14);
+        app.setFont(font);
+    };
+    QObject::connect(EUI::ETheme::instance(), &EUI::ETheme::changed, &app, applyFont);
+    applyFont();
     ExampleWindow window(parser.value("language") != "en");
-    if (!window.selectComponent(parser.value("component")))
+    const auto component = parser.value("component");
+    if (!component.isEmpty() && component.compare("overview", Qt::CaseInsensitive) != 0 &&
+        !window.selectComponent(component))
         return 2;
     if (parser.isSet("render-all"))
     {

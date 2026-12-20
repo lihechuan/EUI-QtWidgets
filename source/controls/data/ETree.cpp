@@ -1,26 +1,106 @@
-#include <memory>
+#include <QPainter>
 #include <QKeyEvent>
+#include <exception>
+#include <QMouseEvent>
 #include <QDragMoveEvent>
 #include <QDragEnterEvent>
 #include <QDragLeaveEvent>
+#include <QStyledItemDelegate>
 #include <QTreeWidgetItemIterator>
 
 #include "EData.h"
+#include "../../EIcons.h"
 #include "EItemViewEmpty_p.h"
+#include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
 #include "../form/EPickerFormats.h"
-#include "../form/EChoiceItemDelegate.h"
+#include "../../style/EControlStyle.h"
 
 namespace EUI
 {
+namespace
+{
+QRect treeButton(const ETree *tree, const QRect &cell, bool check)
+{
+    const int indent = tree->rootIsDecorated() ? tree->indentation() : 0;
+    const int start  = cell.x() - indent + (check ? 26 : 0);
+    return QStyle::visualRect(tree->layoutDirection(), cell, QRect(start, cell.y(), 24, cell.height()));
+}
+
+class TreeDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+};
+
+void TreeDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    const auto *tree    = static_cast<const ETree *>(parent());
+    const auto tokens   = EControlStyle::tokens();
+    const auto primary  = EControlStyle::seed(1);
+    const auto state    = index.data(Qt::CheckStateRole);
+    const bool enabled  = option.state & QStyle::State_Enabled;
+    const bool selected = option.state & QStyle::State_Selected;
+    const QRect cell    = option.rect;
+    const int indent    = tree->rootIsDecorated() ? tree->indentation() : 0;
+    const int offset    = (state.isValid() ? 56 : 28) - indent;
+    const auto label    = QStyle::visualRect(option.direction, cell, cell.adjusted(offset, 0, -12, 0));
+    painter->save();
+    if (!enabled)
+        painter->fillRect(cell, tokens.surfaceDisabled);
+    else if (selected)
+        painter->fillRect(cell, option.palette.highlight());
+    else if (option.state & QStyle::State_MouseOver)
+        painter->fillRect(cell, tokens.surfaceHover);
+    if (state.isValid())
+    {
+        const auto box  = treeButton(tree, cell, true);
+        const auto mark = QStyle::alignedRect(option.direction, Qt::AlignCenter, QSize(14, 14), box);
+        const bool on   = state.toInt() != Qt::Unchecked;
+        const auto edge = !enabled ? tokens.borderDisabled : on ? primary : tokens.border;
+        painter->setRenderHint(QPainter::Antialiasing);
+        EControlStyle::drawSurface(*painter, mark, 3, !enabled || on ? edge : tokens.surface, edge);
+        if (on)
+            EControlStyle::drawIcon(*painter,
+                                    mark,
+                                    int(state.toInt() == Qt::Checked ? EIcons::IconType::CHECK : EIcons::IconType::MINUS),
+                                    enabled ? QColor(Qt::white) : tokens.textDisabled,
+                                    14);
+    }
+    painter->setFont(option.font);
+    painter->setPen(!enabled ? tokens.textDisabled : selected ? primary : tokens.textRegular);
+    const auto text = option.fontMetrics.elidedText(index.data().toString(), Qt::ElideRight, label.width());
+    const auto side = option.direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft;
+    EControlStyle::drawText(*painter, label, side | Qt::AlignVCenter, text);
+    painter->restore();
+}
+}
+
 ETree::ETree(QWidget *parent) : QTreeWidget(parent)
 {
     setStyleSheet("EUI--ETree {border:0;border-radius:0;}");
+    const auto refresh = [this]
+    {
+        auto colors = palette();
+        const auto accent = EControlStyle::seed(1);
+        colors.setColor(QPalette::HighlightedText, accent);
+        colors.setColor(QPalette::Highlight, EControlStyle::mix(accent, EControlStyle::tokens().surface, .8));
+        setPalette(colors);
+    };
+    connect(ETheme::instance(), &ETheme::changed, this, refresh);
+    refresh();
     setHeaderHidden(true);
+    setMouseTracking(true);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    EControlStyle::installScrollHandles(this);
+    setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     setIndentation(18);
     setUniformRowHeights(true);
     setExpandsOnDoubleClick(false);
-    setItemDelegate(new EChoiceItemDelegate(this));
+    setItemDelegate(new TreeDelegate(this));
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int) { checksEdited(item); });
     connect(this,
@@ -134,10 +214,10 @@ QVariant ETree::nodeOption(const QVariantMap &node, const QString &name, const Q
 }
 void ETree::setNodes(const QVariantList &nodes)
 {
-    ++m_generation;
-    m_loading.clear();
+    m_pendingLoads.clear();
     m_loaded.clear();
-    m_nodes = nodes;
+    m_rootLoaded = false;
+    m_nodes      = nodes;
     rebuild();
     emit nodesChanged();
 }
@@ -244,8 +324,7 @@ void ETree::setFilterNodeMethod(std::function<bool(const QString &, const QVaria
 void ETree::setLoad(
     std::function<void(const QVariantMap &, std::function<void(const QVariantList &, const QString &)>)> method)
 {
-    ++m_generation;
-    m_loading.clear();
+    m_pendingLoads.clear();
     m_load = std::move(method);
     rebuild();
 }
@@ -290,7 +369,7 @@ void ETree::rebuild()
         auto *item       = frame.parent ? new QTreeWidgetItem(frame.parent) : new QTreeWidgetItem(this);
         item->setText(0,
                       (label.isValid() ? label.toString() : node.value("text", key).toString()) +
-                          (m_loading.contains(key.toString()) ? QStringLiteral(" …") : QString()));
+                          (m_pendingLoads.contains(key.toString()) ? QStringLiteral(" …") : QString()));
         item->setData(0, Qt::UserRole, key);
         item->setData(0, Qt::UserRole + 1, node);
         item->setData(0, Qt::UserRole + 2, path);
@@ -782,7 +861,20 @@ bool ETree::updateKeyChildren(const QVariant &key, const QVariantList &children)
 {
     if (!isEnabled() || !changeModel(key, "children", children))
         return false;
-    setNodes(m_nodes);
+    QList<QTreeWidgetItem *> branch{find(key)};
+    while (!branch.isEmpty())
+    {
+        auto *item    = branch.takeLast();
+        const auto id = item->data(0, Qt::UserRole).toString();
+        m_pendingLoads.remove(id);
+        m_loaded.remove(id);
+        for (int index = 0; index < item->childCount(); ++index)
+            branch.append(item->child(index));
+    }
+    if (m_lazy)
+        m_loaded.insert(key.toString());
+    rebuild();
+    emit nodesChanged();
     return true;
 }
 bool ETree::canDrop(const QVariant &key, const QVariant &target, const QString &position) const
@@ -827,51 +919,61 @@ bool ETree::moveNode(const QVariant &key, const QVariant &target, const QString 
 }
 bool ETree::isLoading(const QVariant &key) const
 {
-    return m_loading.contains(key.isValid() ? key.toString() : QString());
+    return m_pendingLoads.contains(key.toString());
 }
 bool ETree::loadNode(const QVariant &key)
 {
-    auto *item            = key.isValid() ? find(key) : nullptr;
-    const QString loadKey = item ? item->data(0, Qt::UserRole).toString() : QString();
-    if (!isEnabled() || !m_lazy || !m_load || key.isValid() && !item || item && item->isDisabled() ||
-        m_loading.contains(loadKey) || m_loaded.contains(loadKey))
+    const bool root       = !key.isValid();
+    auto *item            = root ? nullptr : find(key);
+    const QString loadKey = key.toString();
+    if (!isEnabled() || !m_lazy || !m_load || m_pendingLoads.contains(loadKey) || (root && m_rootLoaded))
         return false;
-    const auto node       = item ? item->data(0, Qt::UserRole + 1).toMap() : QVariantMap();
-    const bool wasChecked = item && isChecked(key);
-    m_loading.insert(loadKey);
+    if (!root && (!item || item->isDisabled() || item->childCount() || m_loaded.contains(loadKey) ||
+                  !item->data(0, Qt::UserRole + 3).toBool() || m_options.contains("children")))
+        return false;
+
+    const auto node    = item ? item->data(0, Qt::UserRole + 1).toMap() : QVariantMap();
+    const auto method  = m_load;
+    const auto request = ++m_loadSerial;
+    const QPointer<ETree> guard(this);
+    m_pendingLoads.insert(loadKey, request);
     if (item)
         item->setText(0, item->text(0) + QStringLiteral(" …"));
-    const auto generation = m_generation;
-    const QPointer<ETree> guard(this);
-    const auto method    = m_load;
-    const auto completed = std::make_shared<bool>(false);
-    const auto done =
-        [guard, generation, loadKey, node, wasChecked, completed](const QVariantList &children, const QString &error)
+    if (!guard || m_pendingLoads.value(loadKey) != request)
+        return false;
+    const auto done = [guard, request, loadKey, root, node](const QVariantList &children, const QString &error)
     {
         if (!guard)
             return;
         QMetaObject::invokeMethod(
             guard,
-            [guard, generation, loadKey, node, wasChecked, completed, children, error]
+            [guard, request, loadKey, root, node, children, error]
             {
-                if (!guard || *completed || guard->m_generation != generation)
+                if (!guard || guard->m_pendingLoads.value(loadKey) != request)
                     return;
-                *completed = true;
-                guard->m_loading.remove(loadKey);
+                guard->m_pendingLoads.remove(loadKey);
                 if (!error.isEmpty())
                 {
                     guard->rebuild();
                     emit guard->loadFailed(node, error);
                     return;
                 }
-                if (loadKey.isEmpty())
-                    guard->m_nodes = children;
-                else if (!guard->changeModel(loadKey, "children", children))
-                    return;
-                guard->m_loaded.insert(loadKey);
+                if (root)
+                {
+                    guard->m_pendingLoads.clear();
+                    guard->m_loaded.clear();
+                    guard->m_rootLoaded = true;
+                    guard->m_nodes      = children;
+                }
+                else
+                {
+                    if (!guard->changeModel(loadKey, "children", children))
+                        return;
+                    guard->m_loaded.insert(loadKey);
+                }
                 guard->rebuild();
-                if (wasChecked && guard->isEnabled())
-                    guard->setChecked(loadKey, true, true);
+                if (!root && !guard->m_strict && guard->isChecked(loadKey))
+                    guard->setChecked(loadKey, true);
                 if (guard)
                     emit guard->nodesChanged();
             },
@@ -981,6 +1083,61 @@ void ETree::keyPressEvent(QKeyEvent *event)
         return;
     }
     QTreeWidget::keyPressEvent(event);
+}
+void ETree::drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const
+{
+    const auto colors = EControlStyle::tokens();
+    if (!isEnabled() || !(index.flags() & Qt::ItemIsEnabled))
+        painter->fillRect(rect, colors.surfaceDisabled);
+    if (!index.data(Qt::UserRole + 3).toBool())
+        return;
+    const QRectF button = treeButton(this, visualRect(index), false);
+    painter->save();
+    painter->translate(button.center());
+    if (QTreeWidget::isExpanded(index))
+        painter->rotate(90);
+    else if (isRightToLeft())
+        painter->scale(-1, 1);
+    EControlStyle::drawIcon(
+        *painter, QRectF(-6, -6, 12, 12), int(EIcons::IconType::CHEVRON_RIGHT), colors.textSecondary, 12);
+    painter->restore();
+}
+bool ETree::viewportEvent(QEvent *event)
+{
+    const auto type = event->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick && type != QEvent::MouseButtonRelease)
+        return QTreeWidget::viewportEvent(event);
+    auto *mouse = static_cast<QMouseEvent *>(event);
+    if (mouse->button() != Qt::LeftButton)
+        return QTreeWidget::viewportEvent(event);
+
+    const auto point = mouse->pos();
+    const auto index = indexAt(point);
+    const auto cell  = visualRect(index);
+    if (type == QEvent::MouseButtonRelease)
+    {
+        if (!m_pressedIndex.isValid())
+            return QTreeWidget::viewportEvent(event);
+        const bool clicked = index == m_pressedIndex && treeButton(this, cell, m_pressedCheck).contains(point);
+        m_pressedIndex = QModelIndex();
+        if (clicked)
+        {
+            const auto key = index.data(Qt::UserRole);
+            if (!m_pressedCheck)
+                toggle(key);
+            else if (m_checkable)
+                setChecked(key, !isChecked(key));
+        }
+        return true;
+    }
+
+    m_pressedIndex = QModelIndex();
+    m_pressedCheck = m_checkable && treeButton(this, cell, true).contains(point);
+    const bool branch = index.data(Qt::UserRole + 3).toBool() && treeButton(this, cell, false).contains(point);
+    if (!index.isValid() || (!m_pressedCheck && !branch))
+        return QTreeWidget::viewportEvent(event);
+    m_pressedIndex = index;
+    return true;
 }
 void ETree::paintEvent(QPaintEvent *event)
 {

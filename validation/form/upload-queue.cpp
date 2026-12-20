@@ -166,9 +166,14 @@ int main(int argc, char **argv)
     const auto acceptUpload = [&server]
     {
         auto *socket       = server.nextPendingConnection();
-        const auto respond = [socket]
+        const auto respond = [socket, request = QByteArray()]() mutable
         {
-            socket->readAll();
+            request += socket->readAll();
+            // Qt 5 can deliver the headers separately from the final multipart boundary.
+            if (!request.endsWith("--\r\n"))
+                return;
+            if (!request.contains("\r\n\r\nsample\r\n"))
+                qFatal("Missing uploaded file contents");
             socket->write("HTTP/1.1 201 Created\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
             socket->disconnectFromHost();
         };

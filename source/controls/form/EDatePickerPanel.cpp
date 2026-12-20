@@ -95,6 +95,7 @@ EDatePickerPanel::EDatePickerPanel(QWidget *parent)
 {
     m_focusedDate = QDate(yearShown(), monthShown(), 1);
     setGridVisible(false);
+    setFirstDayOfWeek(locale().firstDayOfWeek());
     setNavigationBarVisible(false);
     setVerticalHeaderFormat(NoVerticalHeader);
     setFocusPolicy(Qt::StrongFocus);
@@ -807,7 +808,10 @@ bool EDatePickerPanel::event(QEvent *event)
 {
     const bool result = QCalendarWidget::event(event);
     if (event->type() == QEvent::LocaleChange)
+    {
+        setFirstDayOfWeek(locale().firstDayOfWeek());
         refreshPanel();
+    }
     if ((event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut) && m_viewMode != "date")
         m_periodFocus->setVisible(hasFocus() && m_periods->layout()->indexOf(m_periodFocus) >= 0);
     return result;

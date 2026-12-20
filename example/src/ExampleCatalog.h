@@ -7,6 +7,8 @@
 namespace EUI
 {
 class ECodeView;
+class EDeferred;
+class EContainer;
 }
 
 struct ExampleEntry
@@ -29,12 +31,15 @@ struct ExampleCase
     QString description;
     bool fixedHeader = true;
     std::function<void(EUI::ECodeView *)> bindSource;
+    int spacingBefore = 24;
 };
 
 int componentIcon(const QString &name);
 const QList<ExampleEntry> &exampleCatalog();
 void configureExample(QWidget *widget, bool chinese);
+void populateAvatarQuery(EUI::EContainer *preview);
 QString galleryText(const QString &key, bool chinese);
+void populateAvatarTable(EUI::EContainer *preview, bool editing);
 QList<ExampleCase> coreExamples(const QString &name, bool chinese, QWidget *parent);
 QWidget *createExampleApi(const ExampleEntry &entry, bool chinese, QWidget *parent);
 QList<ExampleCase> fileExamples(const QString &name, bool chinese, QWidget *parent);
@@ -64,3 +69,4 @@ QList<ExampleCase> navigationMenuExamples(const QString &name, bool chinese, QWi
 QList<ExampleCase> navigationPanelExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> navigationScrollExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> navigationPaletteExamples(const QString &name, bool chinese, QWidget *parent);
+EUI::EDeferred *deferredPreview(QWidget *parent, int height, const std::function<void(EUI::EContainer *)> &build);

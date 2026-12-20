@@ -69,7 +69,7 @@ public:
     explicit ApiViewport(ApiTable *table, QWidget *parent);
 
 protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void arrange();
@@ -322,7 +322,6 @@ ApiViewport::ApiViewport(ApiTable *table, QWidget *parent) : QScrollArea(parent)
     setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     viewport()->setAutoFillBackground(false);
     viewport()->setStyleSheet("background:transparent;");
-    viewport()->installEventFilter(this);
     setWidget(table);
     const auto refresh = [this]
     {
@@ -342,11 +341,12 @@ void ApiViewport::arrange()
     m_table->resize(width, height);
     setFixedHeight(height + 2 + (width > viewport()->width() ? horizontalScrollBar()->sizeHint().height() : 0));
 }
-bool ApiViewport::eventFilter(QObject *, QEvent *event)
+void ApiViewport::resizeEvent(QResizeEvent *event)
 {
-    if (event->type() == QEvent::Resize)
-        arrange();
-    return false;
+    QScrollArea::resizeEvent(event);
+    // Changing the frame height during viewport layout leaves the previous viewport height in effect.
+    if (event->oldSize().width() != event->size().width())
+        QMetaObject::invokeMethod(this, &ApiViewport::arrange, Qt::QueuedConnection);
 }
 }
 

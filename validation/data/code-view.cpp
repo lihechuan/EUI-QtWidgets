@@ -9,9 +9,11 @@
 #include <QQuickView>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QEnterEvent>
 #include <QJsonObject>
 #include <QWheelEvent>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlExpression>
@@ -268,8 +270,15 @@ int main(int argc, char **argv)
             }
             if (variant == "copy-click")
             {
-                QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, QPoint(480, 34));
-                QTest::mouseClick(widget.findChild<EUI::ETextButton *>("codeCopyButton"), Qt::LeftButton);
+                auto *button = widget.findChild<EUI::ETextButton *>("codeCopyButton");
+                const QPoint position(480, 34);
+                QTest::mouseMove(&view, QPoint(520, 34));
+                QTest::mouseMove(&view, position);
+                QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, position);
+                const auto local = button->rect().center();
+                QEnterEvent enter(local, button->mapTo(&owner, local), button->mapToGlobal(local));
+                QApplication::sendEvent(button, &enter);
+                QTest::mouseClick(button, Qt::LeftButton);
             }
             if (variant == "copy")
             {
@@ -454,6 +463,20 @@ int main(int argc, char **argv)
         QWidget owner;
         owner.setAttribute(Qt::WA_DontShowOnScreen);
         owner.show();
+        {
+            EUI::ECodeView code(&owner);
+            const auto text = QStringLiteral("property int count: row.index + model.value // item\n").repeated(180);
+            QElapsedTimer timer;
+            timer.start();
+            code.setCode(text);
+            code.show();
+            code.resize(480, 240);
+            code.resize(640, 260);
+            QApplication::processEvents();
+            const auto elapsed = timer.elapsed();
+            qInfo() << "Highlighted code, 180 lines and two resizes (ms)" << elapsed;
+            check("long-highlighted-source", code.code() == text && code.lineCount() == 181 && elapsed < 1500);
+        }
         {
             auto *code = new EUI::ECodeView(&owner);
             QPointer<EUI::ECodeView> safe(code);

@@ -6,6 +6,7 @@
 #include <QScrollBar>
 #include <QApplication>
 #include <QResizeEvent>
+#include <QScopedPointer>
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QPersistentModelIndex>
@@ -325,7 +326,7 @@ void EList::setVirtual(bool enabled)
 void EList::setOverscan(int pixels)
 {
     m_overscan = qMax(0, pixels);
-    setBatchSize(qMax(100, m_overscan / qMax(1, m_itemHeight)));
+    setBatchSize(qMax(100, m_overscan / (m_itemHeight > 0 ? m_itemHeight : 36)));
     scheduleItemWidgets();
 }
 void EList::setIndexOffset(int offset)
@@ -557,7 +558,7 @@ void EList::rebuild()
             {
                 lastGroup    = row.value("groupKey");
                 first        = false;
-                auto *header = new QListWidgetItem(row.value("groupTitle").toString(), this);
+                auto *header = new QListWidgetItem(row.value("groupTitle").toString());
                 header->setFlags(Qt::ItemIsEnabled);
                 header->setData(Qt::UserRole + 3, lastGroup);
                 header->setData(Qt::UserRole + 4, row.value("groupTitle"));
@@ -566,6 +567,7 @@ void EList::rebuild()
                 QFont font = header->font();
                 font.setBold(true);
                 header->setFont(font);
+                addItem(header);
             }
             const auto title        = QJsonValue::fromVariant(map.value("title"));
             const bool titleVisible = title.isString()   ? !title.toString().isEmpty()
@@ -577,13 +579,14 @@ void EList::rebuild()
                                 : object                 ? titleVisible ? listString(map.value("title")) : QString()
                                                 : item.isNull() ? QString()
                                                          : listString(item);
-            auto *native      = new QListWidgetItem(text, this);
+            auto *native      = new QListWidgetItem(text);
             native->setData(Qt::UserRole, item);
             native->setData(Qt::UserRole + 1, row.value("key"));
             native->setData(Qt::UserRole + 2, row.value("sourceIndex"));
             native->setData(Qt::UserRole + 3, row.value("groupKey"));
             native->setData(Qt::UserRole + 4, row.value("groupTitle"));
-            native->setSizeHint(QSize(0, m_itemHeight));
+            native->setSizeHint(QSize(viewport()->width(), m_itemHeight > 0 ? m_itemHeight : 43));
+            addItem(native);
         }
     }
     catch (const std::exception &exception)
@@ -753,8 +756,10 @@ void EList::refreshItemWidgets()
     {
         first          = count();
         last           = -1;
-        const int unit = qMax(1, qMin(36, m_itemHeight));
-        for (int y = 0; y < viewport()->height(); y += qMax(1, unit / 2))
+        // A zero item height means automatic sizing, not a one-pixel row.
+        const int unit = m_itemHeight > 0 ? qMin(36, m_itemHeight) : 36;
+        const int step = m_factory || m_groupFactory ? 1 : qMax(1, unit / 2);
+        for (int y = 0; y < viewport()->height(); y += step)
             for (int column = 0; column < m_columns; ++column)
             {
                 const auto index = indexAt(QPoint((column * 2 + 1) * viewport()->width() / (m_columns * 2), y));
@@ -1072,10 +1077,11 @@ void EList::refreshRowSizes()
         return;
     QPointer<EList> guard(this);
     const auto revision = m_revision;
+    const bool simple   = qobject_cast<EListy *>(this);
+    QScopedPointer<EListItem> measurement;
     for (int row = 0; row < count(); ++row)
     {
         auto *native = item(row);
-        const QPersistentModelIndex modelIndex(indexFromItem(native));
         const bool header = native->data(Qt::UserRole + 5).toBool();
         int height        = m_itemHeight > 0 ? m_itemHeight : 43;
         if (header)
@@ -1088,12 +1094,15 @@ void EList::refreshRowSizes()
             text.setMargin(10);
             height = text.sizeHint().height();
         }
-        else if (!m_factory && !qobject_cast<EListy *>(this))
+        else if (!simple && !m_factory && m_columns == 1)
         {
-            EListItem content;
-            content.setItemData(native->data(Qt::UserRole));
-            content.resize(viewport()->width(), 48);
-            height = content.sizeHint().height();
+            if (!measurement)
+            {
+                measurement.reset(new EListItem);
+                measurement->resize(viewport()->width(), 48);
+            }
+            measurement->setItemData(native->data(Qt::UserRole));
+            height = measurement->sizeHint().height();
         }
         if (m_columns > 1)
             height = qMax(1, m_grid.value("itemHeight", 120).toInt());
@@ -1101,6 +1110,7 @@ void EList::refreshRowSizes()
         {
             if (m_columns == 1)
             {
+                const QPersistentModelIndex modelIndex(indexFromItem(native));
                 custom->resize(viewport()->width(), custom->height());
                 if (!guard || !custom || revision != m_revision || !modelIndex.isValid())
                     return;
@@ -1144,7 +1154,26 @@ bool EList::eventFilter(QObject *object, QEvent *event)
         if (object == m_header || object == m_footer || object == m_headerText || object == m_footerText)
             arrange();
         else
-            refreshRowSizes();
+        {
+            QPointer<QWidget> child = qobject_cast<QWidget *>(object);
+            const int row           = m_itemWidgets.key(child, -1);
+            if (child && row >= 0 && m_columns == 1 && !m_updatingWidgets)
+            {
+                const QPersistentModelIndex index(model()->index(row, 0));
+                const auto hint = child->sizeHint();
+                if (!child || !guard)
+                    return !child;
+                if (index.isValid() && m_itemWidgets.value(index.row()) == child)
+                {
+                    const QSize size(viewport()->width(), hint.height() < 0 ? child->height() : hint.height());
+                    auto *native = item(index.row());
+                    if (native && native->sizeHint() != size)
+                        native->setSizeHint(size);
+                    if (!child)
+                        return true;
+                }
+            }
+        }
         if (guard)
             scheduleItemWidgets();
     }

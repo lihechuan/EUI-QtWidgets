@@ -1,4 +1,3 @@
-#include <QDir>
 #include <QFile>
 #include <QTest>
 #include <QPointer>
@@ -6,47 +5,54 @@
 #include <QApplication>
 #include <QJsonDocument>
 
+#include "ETour.h"
 #include "EButton.h"
+#ifdef EUI_TOUR_NOTIFY_CANDIDATE
 #include "TourNotify.h"
+#endif
 #include "style/ETheme.h"
+
+#ifdef EUI_TOUR_NOTIFY_CANDIDATE
+using Tour = EUI::ETourNotify;
+#else
+using Tour = EUI::ETour;
+#endif
 
 namespace
 {
 struct Property
 {
     const char *name;
-    void (EUI::ETourNotify::*signal)();
+    void (Tour::*signal)();
 };
-const Property properties[] = {
-    {"steps", &EUI::ETourNotify::stepsChanged},
-    {"mask", &EUI::ETourNotify::maskChanged},
-    {"currentStep", &EUI::ETourNotify::currentStepChanged},
-    {"showArrow", &EUI::ETourNotify::showArrowChanged},
-    {"showClose", &EUI::ETourNotify::showCloseChanged},
-    {"type", &EUI::ETourNotify::typeChanged},
-    {"scrollIntoView", &EUI::ETourNotify::scrollIntoViewChanged},
-    {"placement", &EUI::ETourNotify::placementChanged},
-    {"closeOnPressEscape", &EUI::ETourNotify::closeOnPressEscapeChanged},
-    {"targetAreaClickable", &EUI::ETourNotify::targetAreaClickableChanged},
-    {"gap", &EUI::ETourNotify::gapChanged},
-    {"maskColor", &EUI::ETourNotify::maskColorChanged},
-    {"scrollIntoViewOptions", &EUI::ETourNotify::scrollIntoViewOptionsChanged},
-    {"target", &EUI::ETourNotify::targetChanged},
-    {"finalStep", &EUI::ETourNotify::finalStepChanged},
-    {"stepCount", &EUI::ETourNotify::stepCountChanged},
-    {"effectiveType", &EUI::ETourNotify::effectiveTypeChanged},
-    {"effectiveMask", &EUI::ETourNotify::effectiveMaskChanged},
-    {"effectivePlacement", &EUI::ETourNotify::effectivePlacementChanged},
-    {"nextButtonProps", &EUI::ETourNotify::nextButtonPropsChanged},
-    {"gapOffset", &EUI::ETourNotify::gapOffsetChanged},
-    {"gapRadius", &EUI::ETourNotify::gapRadiusChanged},
-    {"previousButtonProps", &EUI::ETourNotify::previousButtonPropsChanged},
-    {"step", &EUI::ETourNotify::stepChanged},
-    {"effectiveScrollOptions", &EUI::ETourNotify::effectiveScrollOptionsChanged},
-    {"targetPosition", &EUI::ETourNotify::targetPositionChanged},
-    {"highlight", &EUI::ETourNotify::highlightChanged},
-    {"cardPosition", &EUI::ETourNotify::cardPositionChanged}
-};
+const Property properties[] = {{"steps", &Tour::stepsChanged},
+                               {"mask", &Tour::maskChanged},
+                               {"currentStep", &Tour::currentStepChanged},
+                               {"showArrow", &Tour::showArrowChanged},
+                               {"showClose", &Tour::showCloseChanged},
+                               {"type", &Tour::typeChanged},
+                               {"scrollIntoView", &Tour::scrollIntoViewChanged},
+                               {"placement", &Tour::placementChanged},
+                               {"closeOnPressEscape", &Tour::closeOnPressEscapeChanged},
+                               {"targetAreaClickable", &Tour::targetAreaClickableChanged},
+                               {"gap", &Tour::gapChanged},
+                               {"maskColor", &Tour::maskColorChanged},
+                               {"scrollIntoViewOptions", &Tour::scrollIntoViewOptionsChanged},
+                               {"target", &Tour::targetChanged},
+                               {"finalStep", &Tour::finalStepChanged},
+                               {"stepCount", &Tour::stepCountChanged},
+                               {"effectiveType", &Tour::effectiveTypeChanged},
+                               {"effectiveMask", &Tour::effectiveMaskChanged},
+                               {"effectivePlacement", &Tour::effectivePlacementChanged},
+                               {"nextButtonProps", &Tour::nextButtonPropsChanged},
+                               {"gapOffset", &Tour::gapOffsetChanged},
+                               {"gapRadius", &Tour::gapRadiusChanged},
+                               {"previousButtonProps", &Tour::previousButtonPropsChanged},
+                               {"step", &Tour::stepChanged},
+                               {"effectiveScrollOptions", &Tour::effectiveScrollOptionsChanged},
+                               {"targetPosition", &Tour::targetPositionChanged},
+                               {"highlight", &Tour::highlightChanged},
+                               {"cardPosition", &Tour::cardPositionChanged}};
 }
 int main(int argc, char **argv)
 {
@@ -66,7 +72,7 @@ int main(int argc, char **argv)
     QPointer<EUI::EButton> target = new EUI::EButton(owner);
     target->setObjectName("target");
     target->setGeometry(320,200,120,32);
-    QPointer<EUI::ETourNotify> tour = new EUI::ETourNotify(owner);
+    QPointer<Tour> tour = new Tour(owner);
     const QVariantList steps{QVariantMap{{"target",QVariant::fromValue(static_cast<QObject *>(target.data()))},
         {"title","First"},{"description","Description"}},QVariantMap{{"title","Second"},{"description","Description"}}};
     tour->setSteps(steps);
@@ -113,8 +119,8 @@ int main(int argc, char **argv)
     else if (property == "targetPosition" || property == "highlight" || property == "cardPosition") target->move(350,230);
     else tour->goTo(1);
     QTest::qWait(40);
-    const bool matched = calls > 0 && (action == "reenter" ? bool(tour) && reentered : !tour) &&
-        (action != "owner" || !owner);
+    const bool matched =
+        calls > 0 && (action == "reenter" ? bool(tour) && reentered : !tour) && (action != "owner" || !owner);
     QFile report(QString::fromLocal8Bit(argv[3]));
     if (!report.open(QIODevice::WriteOnly))
         qFatal("Cannot write report");

@@ -267,7 +267,12 @@ int main(int argc, char **argv)
                                       target->mapToScene(QPointF(target->width() / 2, target->height() / 2)).toPoint());
                     for (auto *button : widget.findChildren<EUI::EButton *>())
                         if (button->text() == "Retry")
+                        {
                             QTest::mouseClick(button, Qt::LeftButton);
+                            QEvent leave(QEvent::Leave);
+                            QApplication::sendEvent(button, &leave);
+                        }
+                    QTest::mouseMove(&view, QPoint(2, 2));
                 }
                 QTest::qWait(10);
                 if (variant != "tall" && variant != "short" && variant != "clipped" && variant != "odd")
@@ -331,6 +336,7 @@ int main(int argc, char **argv)
                 const bool matched = !different && widget.sizeHint().height() == qRound(reference->implicitHeight()) &&
                                      widget.activeView() != nullptr &&
                                      reference->property("state").toString() == widget.stateName() &&
+                                     originalRetry.size() == (variant == "retry" ? 1 : 0) &&
                                      originalRetry.size() == actualRetry.size();
                 failures += !matched;
                 samples.append(QJsonObject{{"case", name},
@@ -355,6 +361,26 @@ int main(int argc, char **argv)
         };
         QWidget owner;
         owner.setAttribute(Qt::WA_DontShowOnScreen);
+        {
+            EUI::EStatusView widget(&owner);
+            auto *first = new StatusContent(&widget);
+            widget.setContent(first);
+            auto *normal = widget.activeView();
+            check("direct-content-adopted", first->parentWidget() == normal);
+            for (const auto state : {EUI::EStatusView::Loading, EUI::EStatusView::Empty, EUI::EStatusView::Error})
+            {
+                widget.setState(state);
+                auto *internal = widget.activeView();
+                widget.setContent(internal);
+                if (auto *child = internal->findChild<QWidget *>())
+                    widget.setContent(child);
+                check("internal-" + QString::number(int(state)),
+                      widget.activeView() == internal && normal->isHidden() && internal->parentWidget() == &widget);
+            }
+            auto *next = new StatusContent(&widget);
+            widget.setContent(next);
+            check("direct-content-replaced", widget.activeView() == normal && next->parentWidget() == normal);
+        }
         {
             EUI::EStatusView widget(&owner);
             auto *first = new StatusContent;

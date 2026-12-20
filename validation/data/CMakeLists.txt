@@ -10,8 +10,10 @@ endif()
 
 include(../WidgetChecks.cmake)
 
+add_widget_check(lazy_rows lazy-rows.cpp)
 add_widget_check(table_rows table-rows.cpp)
 add_widget_check(table_export table-export.cpp)
+add_quick_check(table_tools table-tools.cpp)
 
 add_quick_check(planning_interaction planning.cpp)
 add_quick_check(calendar_parity calendar.cpp)
@@ -52,6 +54,7 @@ add_quick_check(code_view_parity code-view.cpp)
 add_quick_check(watermark_parity watermark.cpp)
 add_quick_check(qrcode_parity qrcode.cpp)
 
+add_widget_check(text_native text-native.cpp)
 add_quick_check(text_fallback text-fallback.cpp)
 add_quick_check(text_color text-color.cpp)
 add_quick_check(text_order text-order.cpp)

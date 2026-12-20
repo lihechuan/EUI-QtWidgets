@@ -14,8 +14,8 @@
 #include <QQmlComponent>
 #include <QQuickItemGrabResult>
 
-#include "EBreadcrumb.h"
 #include "EIcons.h"
+#include "EBreadcrumb.h"
 #include "style/ETheme.h"
 
 class CrumbContent : public QWidget
@@ -239,6 +239,14 @@ int main(int argc, char **argv)
     delete removedSlot;
     QTest::qWait(5);
     lifecycleMatched &= lifecycle.sizeHint().width() == plainWidth;
+    lifecycle.contentLayout()->setContentsMargins(28, 6, 4, 6);
+    lifecycle.setItems({"Home", "Details"});
+    lifecycle.resize(plainWidth + 32, 44);
+    lifecycle.setAttribute(Qt::WA_DontShowOnScreen);
+    lifecycle.show();
+    QCoreApplication::processEvents();
+    lifecycleMatched &= lifecycle.sizeHint() == QSize(plainWidth + 32, 44) &&
+                        lifecycle.contentLayout()->itemAt(0)->widget()->pos() == QPoint(28, 6);
     failures += !lifecycleMatched;
     QFile report(output.filePath("report.json"));
     if (!report.open(QIODevice::WriteOnly))

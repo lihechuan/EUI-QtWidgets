@@ -299,7 +299,7 @@ void EInput::setSize(ESize size)
     const QColor disabled =
         EControlStyle::mix(EControlStyle::tokens().textDisabled, ETheme::instance()->background(), .5);
     setStyleSheet(QStringLiteral("EUI--EInput,EUI--EInput:hover,EUI--EInput:focus,EUI--EInput:disabled { border:1px "
-                                 "solid transparent; background:transparent; min-height:%1px;max-height:%1px;padding:0 "
+                                 "solid transparent; background:transparent; min-height:%1px;padding:0 "
                                  "%2px;font-size:%3px; } EUI--EInput:disabled {color:%4;}")
                       .arg(height - 2)
                       .arg(EControlStyle::padding(int(size)))
@@ -652,7 +652,8 @@ void EInput::updateIconMargins()
         int &offset        = leading ? left : right;
         const int padding  = outer ? 8 : EControlStyle::padding(int(m_size));
         const int x        = leading ? padding + offset : width() - padding - offset - slot->width();
-        const qreal y      = (height() - slot->height()) / 2.;
+        const qreal y      = outer ? EControlStyle::anchorCenter(height()) - EControlStyle::anchorCenter(slot->height())
+                                   : (height() - slot->height()) / 2.;
         slot->move(x, qFloor(y));
         if (qobject_cast<EText *>(slot))
         {
@@ -675,7 +676,6 @@ void EInput::updateIconMargins()
 }
 QRectF EInput::textArea(QTextLayout &layout, bool placeholder) const
 {
-    const auto value = placeholder ? placeholderText() : displayText();
     QStyleOptionFrame frame;
     initStyleOption(&frame);
     const auto contents = style()->subElementRect(QStyle::SE_LineEditContents, &frame, this);
@@ -684,6 +684,8 @@ QRectF EInput::textArea(QTextLayout &layout, bool placeholder) const
                       contents.y() + margins.top(),
                       qMax(0, contents.width() - margins.left() - margins.right() - 4),
                       qMax(0, contents.height() - margins.top() - margins.bottom()));
+    const auto value = placeholder ? QFontMetricsF(font()).elidedText(placeholderText(), Qt::ElideRight, area.width())
+                                   : displayText();
     layout.setText(value);
     layout.setFont(font());
     QTextOption option;
@@ -2262,9 +2264,10 @@ void EThemeSwitch::paintEvent(QPaintEvent *)
 }
 EAutocomplete::EAutocomplete(QWidget *parent)
     : EInput(parent), m_popup(new QListWidget(this)),
-      m_popupFrame(new QFrame(this, Qt::ToolTip | Qt::WindowDoesNotAcceptFocus))
+      m_popupFrame(new QFrame(this, Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus))
 {
     m_popupFrame->setObjectName("autocompletePopup");
+    m_popupFrame->setAttribute(Qt::WA_TranslucentBackground);
     m_popupFrame->setAttribute(Qt::WA_ShowWithoutActivating);
     auto *box = new QVBoxLayout(m_popupFrame);
     box->setContentsMargins(1, 6, 1, 6);
@@ -2272,7 +2275,6 @@ EAutocomplete::EAutocomplete(QWidget *parent)
     m_popup->setParent(m_popupFrame);
     m_popup->setFrameShape(QFrame::NoFrame);
     box->addWidget(m_popup);
-    m_popupFrame->hide();
     qApp->installEventFilter(this);
     connect(ETheme::instance(), &ETheme::changed, this, &EAutocomplete::refreshSuggestions);
     m_popup->setFocusPolicy(Qt::NoFocus);
@@ -2412,15 +2414,10 @@ void EAutocomplete::refreshSuggestions()
     m_popup->setVisible(!m_loading || !m_loadingWidget && !m_hideLoading);
     if (m_loadingWidget)
         m_loadingWidget->setVisible(m_loading && !m_hideLoading);
-    const auto tokens = EControlStyle::tokens();
     m_popupFrame->setStyleSheet(
-        QString("QFrame#autocompletePopup { background:%1;border:1px solid %2;border-radius:4px; } QListWidget { "
-                "background:transparent;border:0;outline:0; } QListWidget::item { padding:6px 20px; } "
-                "QListWidget::item:selected { color:%3;background:%4; }")
-            .arg(tokens.surface.name(),
-                 tokens.border.name(),
-                 ETheme::instance()->primary().name(),
-                 tokens.surfaceHover.name()));
+        QString("QListWidget { background:transparent;border:0;outline:0; } QListWidget::item { padding:6px 20px; } "
+                "QListWidget::item:selected { color:%1;background:%2; }")
+            .arg(ETheme::instance()->primary().name(), EControlStyle::tokens().surfaceHover.name()));
     arrangePopup();
     if (!m_popup->count() && !(m_loading && m_loadingWidget && !m_hideLoading))
         m_popupFrame->hide();
@@ -2591,8 +2588,10 @@ void EAutocomplete::setPlacement(const QString &placement)
 }
 void EAutocomplete::setShowArrow(bool visible)
 {
+    if (m_showArrow == visible)
+        return;
     m_showArrow = visible;
-    setSuffixIcon(visible ? int(EIcons::IconType::CHEVRON_DOWN) : 0);
+    arrangePopup();
 }
 void EAutocomplete::setHideLoading(bool hidden)
 {
@@ -2649,26 +2648,46 @@ void EAutocomplete::arrangePopup()
     for (auto *slot : {m_header.data(), m_footer.data(), m_loadingWidget.data()})
         if (slot && !slot->isHidden())
             total += slot->sizeHint().height();
-    const int popupWidth = m_fitInputWidth ? width() : qMax(width(), m_popupWidth);
-    m_popupFrame->resize(qMax(1, popupWidth), qMax(12, total));
-    const int x         = m_placement.endsWith("end")     ? width() - popupWidth
-                          : m_placement.endsWith("start") ? 0
-                                                          : (width() - popupWidth) / 2;
-    const QPoint origin = mapToGlobal(
-        QPoint(x, m_placement.startsWith("top") ? -m_popupFrame->height() - m_offset : height() + m_offset));
+    const int popupWidth = qMax(1, m_fitInputWidth ? width() : qMax(width(), m_popupWidth));
+    const int arrow      = m_showArrow ? 6 : 0;
+    const int x          = m_placement.endsWith("end")     ? width() - popupWidth
+                           : m_placement.endsWith("start") ? 0
+                                                           : (width() - popupWidth) / 2;
+    const QPoint origin = mapToGlobal(QPoint(x, 0));
     auto *screen = QGuiApplication::screenAt(origin);
     if (!screen)
         screen = QGuiApplication::primaryScreen();
-    const QRect available = screen ? screen->availableGeometry() : QRect(origin, m_popupFrame->size());
-    QPoint position(qBound(available.left(), origin.x(), qMax(available.left(), available.right() - popupWidth + 1)),
-                    origin.y());
-    if (position.y() + m_popupFrame->height() > available.bottom() + 1)
-        position.setY(mapToGlobal(QPoint(0, -m_popupFrame->height() - m_offset)).y());
-    position.setY(qMax(available.top(), position.y()));
+    const int bottom = origin.y() + height() + m_offset;
+    const bool above = m_placement.startsWith("top") ||
+                       (screen && bottom + total > screen->availableGeometry().bottom() + 1);
+    m_popupFrame->setContentsMargins(0, above ? 0 : arrow, 0, above ? arrow : 0);
+    m_popupFrame->resize(popupWidth, total + arrow);
+    QPoint position(origin.x(), above ? origin.y() - total - m_offset : bottom - arrow);
+    if (screen)
+    {
+        const auto area = screen->availableGeometry();
+        position.setX(qBound(area.left(), position.x(), qMax(area.left(), area.right() - popupWidth + 1)));
+        position.setY(qMax(area.top(), position.y()));
+    }
     m_popupFrame->move(position);
 }
 bool EAutocomplete::eventFilter(QObject *object, QEvent *event)
 {
+    if (object == m_popupFrame && event->type() == QEvent::Paint)
+    {
+        QPainter painter(m_popupFrame);
+        const auto tokens = EControlStyle::tokens();
+        const auto body   = m_popupFrame->contentsRect();
+        EControlStyle::drawSurface(painter, body, 4, tokens.surface, tokens.border);
+        if (m_showArrow)
+        {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.translate(qRound(body.width() / 2.), body.top() ? body.top() : body.bottom() + 1);
+            painter.rotate(45);
+            painter.fillRect(QRectF(-4, -4, 8, 8), tokens.surface);
+        }
+        return true;
+    }
     if (event->type() == QEvent::MouseButtonPress)
     {
         auto *mouse = static_cast<QMouseEvent *>(event);
@@ -2677,14 +2696,6 @@ bool EAutocomplete::eventFilter(QObject *object, QEvent *event)
 #else
         const QPoint global = mouse->globalPos();
 #endif
-        if (object == this && m_showArrow && mouse->pos().x() >= width() - 28)
-        {
-            if (m_popupFrame->isVisible())
-                close();
-            else
-                open();
-            return true;
-        }
         if (m_popupFrame->isVisible() && !m_popupFrame->frameGeometry().contains(global) &&
             !QRect(mapToGlobal(QPoint(0, 0)), size()).contains(global))
             close();

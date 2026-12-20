@@ -11,7 +11,9 @@
 #include <QQmlComponent>
 
 #include "ERate.h"
+#include "EContainer.h"
 #include "style/ETheme.h"
+
 QJsonObject snapshot(QObject *root)
 {
     QVariant result;
@@ -32,6 +34,24 @@ int main(int argc, char **argv)
     EUI::ETheme::instance()->apply();
     QJsonArray results;
     int failures = 0;
+    for (bool enabled : {true, false})
+    {
+        const auto render = [enabled](QWidget &host)
+        {
+            host.resize(160, 64);
+            EUI::ERate rating(&host);
+            rating.setValue(3.5);
+            rating.setEnabled(enabled);
+            rating.setGeometry(QRect(QPoint(16, 16), rating.sizeHint()));
+            host.show();
+            return host.grab(rating.geometry()).toImage();
+        };
+        QWidget plain;
+        EUI::EContainer container;
+        const bool matched = render(plain) == render(container);
+        failures += !matched;
+        results.append(QJsonObject{{"case", "container"}, {"enabled", enabled}, {"matched", matched}});
+    }
     for (bool tracking : {false, true})
         for (auto scenario :
              {QString("top"), QString("raise"), QString("disable"), QString("hidden"), QString("readonly")})

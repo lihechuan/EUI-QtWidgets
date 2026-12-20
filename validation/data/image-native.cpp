@@ -210,6 +210,23 @@ int main(int argc, char **argv)
     auto *removed = new EImage;
     QObject::connect(removed, &EImage::statusChanged, removed, [removed](int) { delete removed; });
     CHECK(!removed->setSource(first));
+    {
+        QWidget host;
+        host.setAttribute(Qt::WA_DontShowOnScreen);
+        EImage thumbnail(&host);
+        CHECK(thumbnail.setSource(first) && waitForStatus(thumbnail, EImage::Ready));
+        thumbnail.setPreviewSrcList({first, second});
+        auto *preview = thumbnail.viewer();
+        QSignalSpy shown(preview, &EImageViewer::previewShown);
+        host.show();
+        app.processEvents();
+        CHECK(!thumbnail.previewVisible() && shown.isEmpty());
+        CHECK(thumbnail.openPreview(1) && thumbnail.previewVisible() && shown.count() == 1);
+        thumbnail.closePreview();
+        host.hide();
+        host.show();
+        CHECK(!thumbnail.previewVisible() && shown.count() == 1);
+    }
     EImageViewer viewer;
     viewer.setAttribute(Qt::WA_DontShowOnScreen);
     CHECK(viewer.scale() == 1 && viewer.rotation() == 0 && viewer.infinite());

@@ -21,6 +21,7 @@
     {
       "title": "SizeAndColor",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -830,6 +831,7 @@
     {
       "title": "DisabledState",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -871,6 +873,7 @@
     {
       "title": "IconButtons",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "UseIconsourceToAddAnIconCombine",
       "content": {
         "type": "QQuickColumn",
@@ -924,6 +927,7 @@
     {
       "title": "LoadingButtons",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -965,6 +969,7 @@
     {
       "title": "ThreeSizes",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -1006,6 +1011,7 @@
     {
       "title": "CustomColor",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "SetColorToCustomizeAButtonHover",
       "content": {
         "type": "QQuickColumn",
@@ -1054,6 +1060,7 @@
     {
       "title": "ProgressButton",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -1182,6 +1189,7 @@
     {
       "title": "CoreFlexJustify",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexJustifyDescription",
       "content": {
         "type": "QQuickColumn",
@@ -1207,6 +1215,7 @@
     {
       "title": "CoreFlexWrap",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexWrapDescription",
       "content": {
         "type": "QQuickColumn",
@@ -1232,6 +1241,7 @@
     {
       "title": "CoreFlexVertical",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexVerticalDescription",
       "content": {
         "type": "QQuickColumn",
@@ -1257,6 +1267,7 @@
     {
       "title": "CoreFlexElastic",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexElasticDescription",
       "content": {
         "type": "QQuickColumn",
@@ -1938,6 +1949,7 @@
     {
       "title": "CoreFloatButtonSquare",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonSquareDescription",
       "content": {
         "type": "QQuickColumn",
@@ -1972,6 +1984,7 @@
     {
       "title": "CoreFloatButtonBadge",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonBadgeDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2005,6 +2018,7 @@
     {
       "title": "CoreFloatButtonStatus",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonStatusDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2038,6 +2052,7 @@
     {
       "title": "CoreFloatButtonDisabled",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonDisabledDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2690,6 +2705,7 @@
     {
       "title": "CoreAppNotification",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreAppNotificationDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2715,6 +2731,7 @@
     {
       "title": "CoreAppModal",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreAppModalDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2740,6 +2757,7 @@
     {
       "title": "CoreAppConfig",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreAppConfigDescription",
       "content": {
         "type": "QQuickColumn",
@@ -2765,6 +2783,7 @@
     {
       "title": "CoreAppDisabled",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreAppDisabledDescription",
       "content": {
         "type": "QQuickColumn",
@@ -3201,6 +3220,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "ModelRulesAndAsyncValidation",
+      "fixedHeader": false
     }
   ],
   "EInput": [
@@ -4393,6 +4416,7 @@
         "en": "Large data sets"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -5281,6 +5305,13 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": {
+        "zh": "按需加载子节点",
+        "en": "Lazy child loading"
+      },
+      "fixedHeader": false
     }
   ],
   "EInputTag": [
@@ -6421,6 +6452,13 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": {
+        "zh": "按需加载子节点",
+        "en": "Lazy child loading"
+      },
+      "fixedHeader": false
     }
   ],
   "EAutocomplete": [
@@ -6556,6 +6594,14 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "ThreeSizes2",
+      "fixedHeader": false
+    },
+    {
+      "title": "ReadOnlyAndDisabled",
+      "fixedHeader": false
     }
   ],
   "EColorPicker": [
@@ -6668,6 +6714,13 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": {
+        "zh": "颜色格式与当前值",
+        "en": "Color formats and current value"
+      },
+      "fixedHeader": false
     }
   ],
   "ERangeSlider": [
@@ -8093,6 +8146,21 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "CharacterFormattingAndLinks",
+      "fixedHeader": false
+    },
+    {
+      "title": "ListsAndAlignment",
+      "fixedHeader": false
+    },
+    {
+      "title": {
+        "zh": "撤销与重做",
+        "en": "Undo and redo"
+      },
+      "fixedHeader": false
     }
   ],
   "EColorPickerPanel": [
@@ -8202,6 +8270,13 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": {
+        "zh": "颜色格式与当前值",
+        "en": "Color formats and current value"
+      },
+      "fixedHeader": false
     }
   ],
   "EFolderPicker": [
@@ -9020,6 +9095,7 @@
         "en": "Cell ranges, keyboard, clipboard and find/replace"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "拖动或 Shift 选择区域；方向键和 Tab 移动，F2 或直接输入进入编辑。Ctrl+C/X/V 复制、剪切、粘贴，Ctrl+Z/Y 撤销重做。无效粘贴会整体拒绝，右键打开菜单。",
         "en": "Drag or Shift-select a range. Navigate with arrows/Tab and edit with F2 or typing. Ctrl+C/X/V uses the clipboard; Ctrl+Z/Y controls history. Invalid pastes are rejected as a whole. Right-click opens the menu."
@@ -9060,6 +9136,7 @@
         "en": "Multiple sorting, grouped aggregates, footers, pivot and charts"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "按部门分组并汇总分数，点击分组行折叠。表头支持多列排序；表尾显示总分和均分，下方展示透视结果和对应图表。",
         "en": "Group and aggregate scores by department; click a group to collapse it. Headers support multiple sorting. Footer rows show sum and average; the pivot result and chart appear below."
@@ -9110,6 +9187,7 @@
         "en": "Virtual scrolling with 10,000 rows and 82 columns"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "上下及左右滚动查看数据，两侧固定列始终可见；按视口创建行与列。跨行合并保持现有的虚拟合并渲染。",
         "en": "Scroll vertically and horizontally; fixed columns remain visible. Rows and columns are created for the viewport. Row-spanning merges retain the existing virtual merge rendering."
@@ -9143,6 +9221,7 @@
         "en": "Row/column dragging, radio selection, highlights and saved layout"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "拖动每行左侧的手柄调整行序，拖动表头上缘调整列序，拖动列边缘修改宽度。可隐藏列并保存布局，下次载入恢复。",
         "en": "Drag the handle at the left of each row to reorder it. Drag the top of a header to reorder columns and its edge to resize. Hide columns and save the layout for the next visit."
@@ -9176,6 +9255,7 @@
         "en": "Data proxy, querying, server pagination and error states"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "示例用本地头像数据模拟异步服务端返回 {rows, total}，可按名称查询和模拟失败。实际业务将 query 换成网络请求；过期请求不会覆盖最新结果。",
         "en": "This example simulates asynchronous server responses {rows, total} with local avatars. Search by name or simulate a failure. Replace query with your network request; stale responses never overwrite the latest result."
@@ -9229,6 +9309,17 @@
           }
         ],
         "widthMode": "fluid"
+      }
+    },
+    {
+      "title": {
+        "zh": "头像数据与分页",
+        "en": "Avatar data and pagination"
+      },
+      "fixedHeader": false,
+      "description": {
+        "zh": "展示全部头像的名称、分类和图片信息，支持翻页、调整每页数量与跳转页码。",
+        "en": "Browse all avatars with their names, categories and image details. Change the page size or jump to a page."
       }
     },
     {
@@ -9311,6 +9402,7 @@
         "en": "Grouped headers, tree rows and lazy loading"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -9332,6 +9424,7 @@
         "en": "Expanded details and merged cells"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -9431,6 +9524,7 @@
         "en": "Large data sets"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -9584,6 +9678,7 @@
         "en": "Large data sets"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "content": {
         "type": "QQuickColumn",
         "width": 942,
@@ -9674,6 +9769,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "NodeEditingAndLazyLoading",
+      "fixedHeader": false
     }
   ],
   "EEmpty": [
@@ -10002,6 +10101,7 @@
         "en": "Header and footer"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "支持文本以及 headerDelegate/footerDelegate 自定义内容。",
         "en": "Use text or custom headerDelegate/footerDelegate content."
@@ -10034,6 +10134,7 @@
         "en": "Pagination"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "分页切换和数据变化会同步页码与可见数据。",
         "en": "Pagination and data changes keep page numbers and visible data synchronized."
@@ -10066,6 +10167,7 @@
         "en": "Responsive grid"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "grid 使用 xs/sm/md 断点和 gutter，随组件宽度变化。",
         "en": "grid responds to component width using xs/sm/md breakpoints and gutter."
@@ -10098,6 +10200,7 @@
         "en": "Empty and loading states"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "空列表显示 EEmpty；loading 可显示统一加载遮罩。",
         "en": "Empty lists display EEmpty; loading adds the standard loading overlay."
@@ -10755,6 +10858,18 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "TourPrimaryAndButtons",
+      "fixedHeader": false
+    },
+    {
+      "title": "TourCustomContent",
+      "fixedHeader": false
+    },
+    {
+      "title": "TourScrollIntoView",
+      "fixedHeader": false
     }
   ],
   "EPagination": [
@@ -11480,6 +11595,7 @@
         "en": "Group by callback"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "group.key 聚合非连续数据，group.title 设置标题。",
         "en": "group.key aggregates non-contiguous data; group.title supplies headings."
@@ -11512,6 +11628,7 @@
         "en": "Sticky group headings"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "sticky 使用原生 section 保持当前分组标题可见。",
         "en": "sticky uses native sections to keep the current group heading visible."
@@ -11544,6 +11661,7 @@
         "en": "Custom item delegate"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "委托可访问 itemData/itemIndex/itemKey/groupKey。",
         "en": "Delegates receive itemData/itemIndex/itemKey/groupKey."
@@ -11576,6 +11694,7 @@
         "en": "Locate by stable key"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "scrollTo 支持 key/groupKey、对齐和偏移；找不到时返回 false。",
         "en": "scrollTo accepts key/groupKey, alignment, and offset; missing targets return false."
@@ -12083,7 +12202,7 @@
             "type": "ETimeline",
             "width": 480,
             "spacing": 0,
-            "widthMode": "fixed"
+            "widthMode": "bounded"
           }
         ],
         "widthMode": "fluid"
@@ -12104,7 +12223,7 @@
             "type": "ETimeline",
             "width": 480,
             "spacing": 0,
-            "widthMode": "fixed"
+            "widthMode": "bounded"
           }
         ],
         "widthMode": "fluid"
@@ -12125,7 +12244,7 @@
             "type": "ETimeline",
             "width": 480,
             "spacing": 0,
-            "widthMode": "fixed"
+            "widthMode": "bounded"
           }
         ],
         "widthMode": "fluid"
@@ -15751,6 +15870,17 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "PrimeTaskBoardCase4",
+      "fixedHeader": false
+    },
+    {
+      "title": {
+        "zh": "带状态标签的任务卡片",
+        "en": "Task cards with status tags"
+      },
+      "fixedHeader": false
     }
   ],
   "EMeterGroup": [
@@ -16314,6 +16444,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "AsyncTabsValidation",
+      "fixedHeader": false
     }
   ],
   "ESteps": [
@@ -16339,7 +16473,6 @@
             "type": "EButton",
             "width": 64,
             "spacing": 6,
-            "widthMode": "fixed",
             "widthZh": 72
           }
         ],
@@ -16444,6 +16577,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "StepsSpacingAndDisabled",
+      "fixedHeader": false
     }
   ],
   "EMenuBar": [
@@ -17148,6 +17285,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "AnchorCustomContent",
+      "fixedHeader": false
     }
   ],
   "EBreadcrumb": [
@@ -17267,6 +17408,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "BreadcrumbCustomItem",
+      "fixedHeader": false
     }
   ],
   "EDock": [
@@ -17570,6 +17715,14 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "BacktopAnimation",
+      "fixedHeader": false
+    },
+    {
+      "title": "BacktopRetarget",
+      "fixedHeader": false
     }
   ],
   "EWizard": [
@@ -17712,6 +17865,10 @@
         ],
         "widthMode": "fluid"
       }
+    },
+    {
+      "title": "WizardLifecycle",
+      "fixedHeader": false
     }
   ],
   "EPageHeader": [
@@ -21302,11 +21459,9 @@
                   {
                     "type": "ESpinBox",
                     "width": 140,
-                    "spacing": 0,
-                    "widthMode": "fixed"
+                    "spacing": 0
                   }
-                ],
-                "widthMode": "fixed"
+                ]
               },
               {
                 "type": "QQuickColumn",
@@ -21902,6 +22057,7 @@
         "en": "Multiple beams"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "count 设置等距分布的流光数量。",
         "en": "Use count to distribute multiple beams evenly."
@@ -21933,6 +22089,7 @@
         "en": "Gradient and speed"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "颜色节点控制流光渐变，duration 使用秒。",
         "en": "Color stops define the gradient; duration is measured in seconds."
@@ -21964,6 +22121,7 @@
         "en": "Outset and stroke"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "outset 将流光外移；lineWidth 控制描边粗细。",
         "en": "Outset expands the path; lineWidth controls stroke thickness."
@@ -21995,6 +22153,7 @@
         "en": "Motion controls"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "按钮切换运行状态；reducedMotion 可关闭装饰绘制。",
         "en": "Toggle the animation; reducedMotion hides the decorative effect."
@@ -23359,6 +23518,7 @@
         "en": "Avatar and extra text"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "使用头像文字、头像地址或 extra 显示辅助信息。",
         "en": "Use avatar text, an image URL, or extra text for supporting information."
@@ -23391,6 +23551,7 @@
         "en": "Item actions"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "默认内容槽放入操作按钮，不影响列表自身的点击信号。",
         "en": "The default slot accepts action buttons alongside the row click signal."
@@ -23423,6 +23584,7 @@
         "en": "Object data"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "itemData 提供 title、description、avatar 等字段。",
         "en": "itemData supplies title, description, and avatar fields."
@@ -23455,6 +23617,7 @@
         "en": "Without dividers"
       },
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": {
         "zh": "split=false 适合卡片和自定义网格。",
         "en": "split=false fits cards and custom grids."
@@ -23859,6 +24022,7 @@
     {
       "title": "CoreFlexItemShrink",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexItemShrinkDescription",
       "content": {
         "type": "QQuickColumn",
@@ -23884,6 +24048,7 @@
     {
       "title": "CoreFlexItemBounds",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexItemBoundsDescription",
       "content": {
         "type": "QQuickColumn",
@@ -23909,6 +24074,7 @@
     {
       "title": "CoreFlexItemOrder",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexItemOrderDescription",
       "content": {
         "type": "QQuickColumn",
@@ -23934,6 +24100,7 @@
     {
       "title": "CoreFlexItemAlign",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFlexItemAlignDescription",
       "content": {
         "type": "QQuickColumn",
@@ -24455,7 +24622,7 @@
           {
             "type": "ECopyableText",
             "width": 480,
-            "widthMode": "fixed"
+            "widthMode": "bounded"
           }
         ],
         "widthMode": "fluid"
@@ -24472,7 +24639,7 @@
           {
             "type": "ECopyableText",
             "width": 480,
-            "widthMode": "fixed"
+            "widthMode": "bounded"
           }
         ],
         "widthMode": "fluid"
@@ -25327,6 +25494,7 @@
     {
       "title": "CoreFloatButtonGroupClick",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonGroupClickDescription",
       "content": {
         "type": "QQuickColumn",
@@ -25359,6 +25527,7 @@
     {
       "title": "CoreFloatButtonGroupHover",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonGroupHoverDescription",
       "content": {
         "type": "QQuickColumn",
@@ -25391,6 +25560,7 @@
     {
       "title": "CoreFloatButtonGroupDirection",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonGroupDirectionDescription",
       "content": {
         "type": "QQuickColumn",
@@ -25423,6 +25593,7 @@
     {
       "title": "CoreFloatButtonGroupControlled",
       "fixedHeader": false,
+      "spacingBefore": 20,
       "description": "CoreFloatButtonGroupControlledDescription",
       "content": {
         "type": "QQuickColumn",

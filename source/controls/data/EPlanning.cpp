@@ -67,6 +67,7 @@ TaskColumn::TaskColumn(QWidget *parent) : QListWidget(parent)
     setDragEnabled(true);
     setAcceptDrops(true);
     setDropIndicatorShown(true);
+    setWordWrap(true);
     setDefaultDropAction(Qt::MoveAction);
     setSpacing(4);
 }
@@ -130,8 +131,8 @@ ETaskBoard::ETaskBoard(QWidget *parent) : QWidget(parent), m_search(new EInput(t
     connect(m_search, &EInput::textChanged, this, &ETaskBoard::setFilter);
     connect(ETheme::instance(), &ETheme::changed, this, &ETaskBoard::rebuild);
     setColumns({QVariantMap{{"key", "todo"}, {"title", EConfigProvider::textFor(this, "TaskTodo")}},
-                QVariantMap{{"key", "doing"}, {"title", EConfigProvider::textFor(this, "InProgress")}},
-                QVariantMap{{"key", "done"}, {"title", EConfigProvider::textFor(this, "Done")}}});
+                QVariantMap{{"key", "doing"}, {"title", EConfigProvider::textFor(this, "TaskDoing")}},
+                QVariantMap{{"key", "done"}, {"title", EConfigProvider::textFor(this, "TaskDone")}}});
 }
 bool ETaskBoard::readOnly() const
 {
@@ -323,6 +324,7 @@ void ETaskBoard::rebuild()
     auto *body   = new QWidget;
     auto *row    = new QHBoxLayout(body);
     row->setContentsMargins(0, 0, 0, 0);
+    row->setAlignment(Qt::AlignLeft);
     row->setSpacing(12);
     const auto columns  = m_columns;
     const auto factory  = m_cardFactory;
@@ -336,11 +338,13 @@ void ETaskBoard::rebuild()
         auto *panel           = new TaskPanel(body);
         panel->setFixedWidth(m_columnWidth);
         panel->setObjectName("taskBoardPanel");
-        panel->contentLayout()->setContentsMargins(12, 16, 12, 12);
+        // QListWidget adds half of the eight-pixel card gap around the outer items.
+        panel->contentLayout()->setContentsMargins(8, 16, 8, 8);
+        panel->setSpacing(8);
         auto *header = new QWidget(panel);
         header->setFixedHeight(24);
         auto *heading = new QHBoxLayout(header);
-        heading->setContentsMargins(18, 0, 0, 0);
+        heading->setContentsMargins(22, 0, 4, 0);
         heading->setSpacing(8);
         const EStyle styles[] = {EStyle::Info, EStyle::Primary, EStyle::Success};
         auto *dot             = new ERectangle(header);
@@ -348,7 +352,7 @@ void ETaskBoard::rebuild()
         dot->setRadius(3);
         dot->setBorderWidth(0);
         dot->setColor(EControlStyle::seed(int(styles[row->count() % 3])));
-        dot->move(4, 8);
+        dot->move(8, 8);
         auto *title = new EText(definition.value("title").toString(), header);
         auto font   = title->font();
         font.setBold(true);
@@ -373,14 +377,15 @@ void ETaskBoard::rebuild()
         list->setObjectName("taskBoardColumn");
         list->setProperty("columnKey", definition.value("key"));
         list->setStyleSheet(
-            QString("QListWidget{border:0;background:transparent;}QListWidget::item{padding:12px;border:1px solid "
+            QString("QListWidget{border:0;background:transparent;}QListWidget::item{padding:%6;border:1px solid "
                     "%1;border-radius:6px;background:%2;color:%3;}QListWidget::item:disabled{color:%4;}QListWidget::"
                     "item:hover{border-color:%5;}")
                 .arg(tokens.border.name(),
                      tokens.surface.name(),
                      tokens.textRegular.name(),
                      tokens.textDisabled.name(),
-                     ETheme::instance()->primary().name()));
+                     ETheme::instance()->primary().name(),
+                     factory ? QStringLiteral("11px") : QStringLiteral("5px 10px")));
         panel->addWidget(list, 1);
         row->addWidget(panel);
         list->setDragEnabled(m_draggable && !m_readOnly);

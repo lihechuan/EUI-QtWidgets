@@ -1840,6 +1840,7 @@
   "DemoDynamicDialog": "Dynamic dialog",
   "DemoReturnResult": "Return result",
   "DemoScrollDown": "Scroll down ↓",
+  "DemoScrollAnimation": "Scroll animation",
   "DemoEditorDocument": "<h3>EUI editor</h3><p>Select text and apply <b>formatting</b>.</p>",
   "DemoTerminalWelcome": "Try help, echo hello, clear. Up/Down: history.",
   "DemoDesignReview": "Design review",

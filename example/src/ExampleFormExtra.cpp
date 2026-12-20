@@ -2,6 +2,7 @@
 
 #include "ExampleCatalog.h"
 #include "../../source/EUI.h"
+#include "../../source/style/EControlStyle.h"
 
 using namespace EUI;
 
@@ -13,141 +14,237 @@ QList<ExampleCase> formExtraExamples(const QString &name, bool chinese, QWidget 
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(20);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *captcha = new ECaptcha(preview);
+            captcha->setLength(5);
+            captcha->setFixedSize(160, 48);
             preview->addWidget(captcha);
-            preview->addWidget(new EText(
-                chinese ? QStringLiteral("点击验证码可刷新") : QString("Click the code to refresh"), preview));
+            auto *row = new ESpace(preview);
+            row->setSpacing(12);
+            auto *input = new EInput(row);
+            input->setObjectName("galleryCaptchaInput");
+            input->setFixedWidth(220);
+            input->setPlaceholderText(chinese ? QStringLiteral("输入验证码") : QString("Enter the code"));
+            auto *verify = new EButton(text("Verify"), row);
+            verify->setObjectName("galleryVerifyCaptcha");
+            auto *status = new EText(chinese ? QStringLiteral("等待操作") : QString("Waiting for an action"), row);
+            status->setObjectName("galleryCaptchaStatus");
+            status->setColor(EControlStyle::tokens().textRegular);
+            row->addWidget(input);
+            row->addWidget(verify);
+            row->addWidget(status);
+            row->contentLayout()->setAlignment(status, Qt::AlignTop);
+            preview->addWidget(row);
+            QObject::connect(verify, &EButton::clicked, status, [captcha, input, status, chinese]
+            {
+                status->setText(captcha->verify(input->text())
+                                    ? (chinese ? QStringLiteral("验证码正确") : QString("Correct code"))
+                                    : (chinese ? QStringLiteral("请重试") : QString("Try again")));
+            });
             cases.append(
                 {tr("BasicUsage"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *captcha = new "
-                     "ECaptcha(preview);\npreview->addWidget(captcha);\npreview->addWidget(new EText(chinese ? "
-                     "QStringLiteral(\"点击验证码可刷新\") : QString(\"Click the code to refresh\"),preview));")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <style/EControlStyle.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(20);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *captcha = new ECaptcha(preview);
+captcha->setLength(5);
+captcha->setFixedSize(160, 48);
+preview->addWidget(captcha);
+auto *row = new ESpace(preview);
+row->setSpacing(12);
+auto *input = new EInput(row);
+input->setObjectName("galleryCaptchaInput");
+input->setFixedWidth(220);
+input->setPlaceholderText(chinese ? QStringLiteral("输入验证码") : QString("Enter the code"));
+auto *verify = new EButton(text("Verify"), row);
+verify->setObjectName("galleryVerifyCaptcha");
+auto *status = new EText(chinese ? QStringLiteral("等待操作") : QString("Waiting for an action"), row);
+status->setObjectName("galleryCaptchaStatus");
+status->setColor(EControlStyle::tokens().textRegular);
+row->addWidget(input);
+row->addWidget(verify);
+row->addWidget(status);
+row->contentLayout()->setAlignment(status, Qt::AlignTop);
+preview->addWidget(row);
+QObject::connect(verify, &EButton::clicked, status, [captcha, input, status, chinese]
+{
+    status->setText(captcha->verify(input->text())
+                        ? (chinese ? QStringLiteral("验证码正确") : QString("Correct code"))
+                        : (chinese ? QStringLiteral("请重试") : QString("Try again")));
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
             auto *row = new ESpace(preview);
-            for (int length : {3, 4, 6, 8})
+            row->setSpacing(16);
+            for (int length : {4, 6, 8})
             {
                 auto *captcha = new ECaptcha(row);
+                captcha->setFixedSize(160, 60);
                 captcha->setLength(length);
                 row->addWidget(captcha);
             }
             preview->addWidget(row);
             cases.append(
                 {tr("CaptchaLengths"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *row = new ESpace(preview);\nfor (int "
-                     "length : {3,4,6,8}) {auto *captcha=new "
-                     "ECaptcha(row);captcha->setLength(length);row->addWidget(captcha);}\npreview->addWidget(row);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *row = new ESpace(preview);
+row->setSpacing(16);
+for (int length : {4, 6, 8})
+{
+    auto *captcha = new ECaptcha(row);
+    captcha->setFixedSize(160, 60);
+    captcha->setLength(length);
+    row->addWidget(captcha);
+}
+preview->addWidget(row);
+)CPP"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
             auto *captcha = new ECaptcha(preview);
+            captcha->setLength(6);
+            captcha->setFixedSize(220, 72);
+            captcha->setColor(QColor("#ddeeff"));
+            captcha->setBackgroundColor(QColor("#173958"));
             preview->addWidget(captcha);
-            captcha->setColor(QColor("#409eff"));
-            captcha->setBackgroundColor(QColor("#ecf5ff"));
-            auto *other = new ECaptcha(preview);
-            other->setColor(QColor("#f56c6c"));
-            other->setBackgroundColor(QColor("#fef0f0"));
-            preview->addWidget(other);
-            cases.append({tr("CaptchaColors"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                              "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                              "QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *captcha = new "
-                              "ECaptcha(preview);\npreview->addWidget(captcha);\ncaptcha->setColor(QColor(\"#409eff\"))"
-                              ";\ncaptcha->setBackgroundColor(QColor(\"#ecf5ff\"));\nauto *other = new "
-                              "ECaptcha(preview);\nother->setColor(QColor(\"#f56c6c\"));\nother->setBackgroundColor("
-                              "QColor(\"#fef0f0\"));\npreview->addWidget(other);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append(
+                {tr("CaptchaColors"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+auto *captcha = new ECaptcha(preview);
+captcha->setLength(6);
+captcha->setFixedSize(220, 72);
+captcha->setColor(QColor("#ddeeff"));
+captcha->setBackgroundColor(QColor("#173958"));
+preview->addWidget(captcha);
+)CPP"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *captcha = new ECaptcha(preview);
+            captcha->setFixedSize(200, 64);
             preview->addWidget(captcha);
-            auto *refresh = new EButton(chinese ? QStringLiteral("刷新验证码") : QString("Refresh code"), preview);
+            auto *refresh = new EButton(text("RefreshImage"), preview);
+            preview->contentLayout()->addWidget(refresh, 0, Qt::AlignLeft);
             QObject::connect(refresh, &EButton::clicked, captcha, &ECaptcha::refresh);
-            preview->addWidget(refresh);
-            cases.append({tr("ManualRefresh"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                              "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                              "QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *captcha = new "
-                              "ECaptcha(preview);\npreview->addWidget(captcha);\nauto *refresh = new EButton(chinese ? "
-                              "QStringLiteral(\"刷新验证码\") : QString(\"Refresh "
-                              "code\"),preview);\nQObject::connect(refresh,&EButton::clicked,captcha,&ECaptcha::"
-                              "refresh);\npreview->addWidget(refresh);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append(
+                {tr("ManualRefresh"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *captcha = new ECaptcha(preview);
+captcha->setFixedSize(200, 64);
+preview->addWidget(captcha);
+auto *refresh = new EButton(text("RefreshImage"), preview);
+preview->contentLayout()->addWidget(refresh, 0, Qt::AlignLeft);
+QObject::connect(refresh, &EButton::clicked, captcha, &ECaptcha::refresh);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            preview->contentLayout()->setAlignment(Qt::AlignTop);
+            preview->setSpacing(16);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *captcha = new ECaptcha(preview);
+            captcha->setFixedSize(200, 64);
             preview->addWidget(captcha);
-            auto *input = new EInput(preview);
-            input->setPlaceholderText(chinese ? QStringLiteral("输入验证码，不区分大小写")
-                                              : QString("Enter the code, case insensitive"));
-            auto *verify = new EButton(chinese ? QStringLiteral("验证") : QString("Verify"), preview);
-            auto *status = new EText(preview);
-            QObject::connect(verify,
-                             &EButton::clicked,
-                             status,
-                             [captcha, input, status, chinese]
-                             {
-                                 status->setText(
-                                     captcha->verify(input->text())
-                                         ? (chinese ? QStringLiteral("验证通过") : QString("Valid code"))
-                                         : (chinese ? QStringLiteral("验证码不匹配") : QString("Code does not match")));
-                             });
-            preview->addWidget(input);
-            preview->addWidget(verify);
-            preview->addWidget(status);
+            auto *field = new EInput(preview);
+            field->setMaximumWidth(480);
+            field->setPlaceholderText(text("EnterTheVerificationCode"));
+            preview->addWidget(field);
+            auto *verify = new EButton(text("Verify"), preview);
+            preview->contentLayout()->addWidget(verify, 0, Qt::AlignLeft);
+            auto *result = new EText(text("TheVerificationCodeIsCaseSensitive"), preview);
+            preview->addWidget(result);
+            QObject::connect(verify, &EButton::clicked, result, [captcha, field, result, text]
+            {
+                result->setText(text(captcha->verify(field->text()) ? "VerificationSuccessful" : "PleaseTryAgain"));
+            });
             cases.append(
                 {tr("CaptchaValidation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                     "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                     "QLocale(QLocale::Chinese,QLocale::China) : "
-                     "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *captcha = new "
-                     "ECaptcha(preview);\npreview->addWidget(captcha);\nauto *input = new "
-                     "EInput(preview);\ninput->setPlaceholderText(chinese ? "
-                     "QStringLiteral(\"输入验证码，不区分大小写\") : QString(\"Enter the code, case "
-                     "insensitive\"));\nauto *verify = new EButton(chinese ? QStringLiteral(\"验证\") : "
-                     "QString(\"Verify\"),preview);\nauto *status = new "
-                     "EText(preview);\nQObject::connect(verify,&EButton::clicked,status,[captcha,input,status,chinese] "
-                     "{status->setText(captcha->verify(input->text()) ? (chinese ? QStringLiteral(\"验证通过\") : "
-                     "QString(\"Valid code\")) : (chinese ? QStringLiteral(\"验证码不匹配\") : QString(\"Code does not "
-                     "match\")));});\npreview->addWidget(input);preview->addWidget(verify);preview->addWidget(status);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(16);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *captcha = new ECaptcha(preview);
+captcha->setFixedSize(200, 64);
+preview->addWidget(captcha);
+auto *field = new EInput(preview);
+field->setMaximumWidth(480);
+field->setPlaceholderText(text("EnterTheVerificationCode"));
+preview->addWidget(field);
+auto *verify = new EButton(text("Verify"), preview);
+preview->contentLayout()->addWidget(verify, 0, Qt::AlignLeft);
+auto *result = new EText(text("TheVerificationCodeIsCaseSensitive"), preview);
+preview->addWidget(result);
+QObject::connect(verify, &EButton::clicked, result, [captcha, field, result, text]
+{
+    result->setText(text(captcha->verify(field->text()) ? "VerificationSuccessful" : "PleaseTryAgain"));
+});
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;
@@ -576,24 +673,151 @@ preview->addWidget(knob);)CPP"),
         QList<ExampleCase> cases;
         {
             auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
             auto *rich = new ETextEditor(preview);
-            rich->setMinimumSize(480, 260);
+            rich->setFixedHeight(260);
+            rich->setMaximumWidth(650);
+            rich->setHtml(text("DemoEditorDocument"));
             preview->addWidget(rich);
-            rich->setPlaceholderText(chinese ? QStringLiteral("开始编写富文本…") : QString("Start writing rich text…"));
-            cases.append({tr("BasicUsage"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                              "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                              "QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *rich = new "
-                              "ETextEditor(preview);\nrich->setMinimumSize(480,260);\npreview->addWidget(rich);\nrich->"
-                              "setPlaceholderText(chinese ? QStringLiteral(\"开始编写富文本…\") : QString(\"Start "
-                              "writing rich text…\"));")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *rich = new ETextEditor(preview);
+rich->setFixedHeight(260);
+rich->setMaximumWidth(650);
+rich->setHtml(text("DemoEditorDocument"));
+preview->addWidget(rich);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *rich = new ETextEditor(preview);
+            rich->setFixedHeight(260);
+            rich->setMaximumWidth(650);
+            rich->setHtml(text("DemoEditorDocument"));
+            rich->setReadOnly(true);
+            preview->addWidget(rich);
+            cases.append(
+                {tr("ReadonlyAndDisabled"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *rich = new ETextEditor(preview);
+rich->setFixedHeight(260);
+rich->setMaximumWidth(650);
+rich->setHtml(text("DemoEditorDocument"));
+rich->setReadOnly(true);
+preview->addWidget(rich);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *rich = new ETextEditor(preview);
+            rich->setFixedHeight(260);
+            rich->setMaximumWidth(650);
+            rich->setHtml(text("DemoEditorDocument"));
+            rich->setShowToolbar(false);
+            preview->addWidget(rich);
+            cases.append(
+                {tr("EditorWithoutToolbar"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *rich = new ETextEditor(preview);
+rich->setFixedHeight(260);
+rich->setMaximumWidth(650);
+rich->setHtml(text("DemoEditorDocument"));
+rich->setShowToolbar(false);
+preview->addWidget(rich);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+            auto *rich = new ETextEditor(preview);
+            rich->setFixedHeight(260);
+            rich->setMaximumWidth(650);
+            rich->setHtml(text("DemoEditorDocument"));
+            auto cursor = rich->editor()->textCursor();
+            cursor.setPosition(0);
+            cursor.setPosition(3, QTextCursor::KeepAnchor);
+            rich->editor()->setTextCursor(cursor);
+            rich->applyFormat("color", QColor("#409eff"));
+            preview->addWidget(rich);
+            cases.append(
+                {tr("CharacterFormattingAndLinks"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
+auto *rich = new ETextEditor(preview);
+rich->setFixedHeight(260);
+rich->setMaximumWidth(650);
+rich->setHtml(text("DemoEditorDocument"));
+auto cursor = rich->editor()->textCursor();
+cursor.setPosition(0);
+cursor.setPosition(3, QTextCursor::KeepAnchor);
+rich->editor()->setTextCursor(cursor);
+rich->applyFormat("color", QColor("#409eff"));
+preview->addWidget(rich);
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
+                 preview});
+        }
+        {
+            auto *preview = new EContainer(parent);
+            auto *rich = new ETextEditor(preview);
+            rich->setFixedHeight(260);
+            rich->setMaximumWidth(650);
+            rich->setPlaceholderText(QStringLiteral("Start writing…"));
+            preview->addWidget(rich);
+            cases.append(
+                {tr("BasicUsage"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+
+using namespace EUI;
+
+auto *preview = new EContainer(parent);
+auto *rich = new ETextEditor(preview);
+rich->setFixedHeight(260);
+rich->setMaximumWidth(650);
+rich->setPlaceholderText(QStringLiteral("Start writing…"));
+preview->addWidget(rich);
+)CPP"),
+                 preview});
         }
         {
             auto *preview = new EContainer(parent);
@@ -655,27 +879,6 @@ preview->addWidget(knob);)CPP"),
                               "applyFormat(\"align\",int(Qt::AlignLeft));\nauto "
                               "cursor=rich->editor()->textCursor();cursor.clearSelection();rich->editor()->"
                               "setTextCursor(cursor);")
-                              .replace("const bool chinese = true",
-                                       chinese ? "const bool chinese = true" : "const bool chinese = false"),
-                          preview});
-        }
-        {
-            auto *preview = new EContainer(parent);
-            preview->setLocale(chinese ? QLocale(QLocale::Chinese, QLocale::China)
-                                       : QLocale(QLocale::English, QLocale::UnitedStates));
-            auto *rich = new ETextEditor(preview);
-            rich->setMinimumSize(480, 260);
-            preview->addWidget(rich);
-            rich->setHtml("<h3>EUI</h3><p>Native rich text, read only.</p>");
-            rich->setReadOnly(true);
-            cases.append({tr("ReadonlyAndDisabled"),
-                          QString::fromUtf8(
-                              "#include <EUI.h>\n#include <QTextCursor>\n\nusing namespace EUI;\nconst bool chinese = "
-                              "true;\n\nauto *preview = new EContainer(parent);\npreview->setLocale(chinese ? "
-                              "QLocale(QLocale::Chinese,QLocale::China) : "
-                              "QLocale(QLocale::English,QLocale::UnitedStates));\nauto *rich = new "
-                              "ETextEditor(preview);\nrich->setMinimumSize(480,260);\npreview->addWidget(rich);\nrich->"
-                              "setHtml(\"<h3>EUI</h3><p>Native rich text, read only.</p>\");\nrich->setReadOnly(true);")
                               .replace("const bool chinese = true",
                                        chinese ? "const bool chinese = true" : "const bool chinese = false"),
                           preview});

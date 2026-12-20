@@ -55,7 +55,7 @@ Qt 5 / Qt 6 普通扩展矩阵及窗口边缘矩阵均各 48/48 通过，报告�
 
 默认及七个扩展组在 Qt 5 / Qt 6 均为 **192/192 场景逐像素和自然尺寸一致**，汇总为 `build/anchor-accepted-qt5.json` / `qt6.json`，分项为 `build/anchor-accepted-名称-qt5` / `qt6`，名称包含 default、long、custom、custom-resize、empty、narrow、tall、no-marker。恢复左对齐、15px 水平留白、6px 内容槽上下留白、横排自然宽度和顶部对齐；长文本按设计度量和完整字素省略。
 
-`EUI_ANCHOR_INTERACTION=1` 检查实际点击、信号、禁用项、非法索引、href、整体禁用、offset、双向动画及中途反向，滚动位置允许 1px 的原生整数位置取整差。保留动画的小数进度，仅写入滚动条时取整，避免反向累积截断误差。两套 Qt 均为 **150/156 通过**，报告为 `build/anchor-interaction-fraction-qt5` / `qt6`；使用准确 QQuickItem* 空指针重新验证的 build/anchor-interaction-typed-null-qt5 / qt6 仍为各 150/156。剩余六项为已确认的原版行为冲突：清空 target 后，原版保留旧 currentIndex，Qt 5 还会因只读 scrollable 的绑定更新顺序访问空对象；Widgets 会清除选中项。该差异等待处理原则选择，原版与 Widgets 的对应行为尚未修改，不记为全交互一致。
+`EUI_ANCHOR_INTERACTION=1` 检查实际点击、信号、禁用项、非法索引、href、整体禁用、offset、双向动画及中途反向。滚动位置允许 1 px 的整数取整差。清空 target 后，三个版本均清除选中项，`currentIndex` 为 -1。Qt 5 和 Qt 6 的默认、窄长标签、自定义内容及动态尺寸三组分别通过 156/156 项。另用 `EUI_ANCHOR_EMPTY=1` 配合交互模式，验证空模型的 18 项操作。
 
 原有 Anchor、Affix、PageHeader、Dock、Steps、Breadcrumb、Backtop 回归在两套 Qt 通过，日志为 `build/anchor-legacy-fraction-qt5.log` / `qt6.log`。当前矩阵尚不覆盖全部字体、DPR、嵌套模型和任意滚动中断组合。
 
@@ -63,7 +63,9 @@ Qt 5 / Qt 6 普通扩展矩阵及窗口边缘矩阵均各 48/48 通过，报告�
 
 `affix_parity original-import-directory output-directory [case-filter]` 对照明暗主题、顶部/底部、普通/teleported 挂载，以及三个横向位置和五个纵向位置，共 120 场景；比较完整窗口、内容位置、fixed 状态、自然尺寸和 scrolled 信号计数。目标为 300×200 的可裁剪滚动区，内容为 600×900，offset 为 12。
 
-`EUI_AFFIX_EXPANDED=1` 将容器扩大至 150×60，同时保留 100×40 的固定内容。修正内容在较高容器中被垂直居中的问题后，两组在两套 Qt 均为 **240/240 逐像素与状态检查通过**。报告为 `build/affix-accepted-qt5` / `qt6`、`build/affix-expanded-qt5` / `qt6`。任意子控件、挂载对象销毁、动态层叠与隐藏组合仍待扩展。
+`EUI_AFFIX_EXPANDED=1` 将容器扩大至 150×60，同时保留 100×40 的固定内容。默认和扩展两组在两套 Qt 上均通过 240/240 项。叠加 `EUI_AFFIX_LIFECYCLE=1` 时，扩展组共 122 项，包含销毁挂载对象与重新挂载。
+
+`scroll_lifecycle` 覆盖 EAnchor、EBacktop 和 EAffix 持有子滚动区时的销毁顺序。另检查替换滚动目标后原挂载对象的销毁，以及 target 和 appendTo 指向同一对象的两种设置顺序。
 
 
 ## Dock

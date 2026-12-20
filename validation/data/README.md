@@ -63,6 +63,8 @@ image_parity original-import-directory output-directory [case-filter] 的默认�
 
 image-variants.py executable original-import-directory output-directory [scenario ...] 默认 504 项，全部在两套 Qt 通过；包含上述 156 项，另有纵向/7×3 小图/SVG 各 84 项、125/375/750ms 加载动画各 24 项、多行长错误文字 12 项、18px 粗斜体空图文字 12 项。动画在事件循环首次推进前冻结，以免倒回时间 0 意外触发材质周期偏移；此前 144/156 的 12 个 Loading 差异是冻结顺序问题，最终完整矩阵已修正。报告 build/image-matrix-qt5/report.json / qt6。
 
+多行错误提示按最宽一行的实际宽度居中。Debian 12 虚拟机的 Qt 5.15.8 离屏测试中，这 12 组由全部偏移变为全部匹配。启用异步加载检查后，该环境与 Windows 下的 Qt 5.15.2、Qt 6.8.3 各通过 504 组，沿用原有色差阈值。
+
 EUI_IMAGE_CONTENT_GUARDS=1 单独验证 8 条内容生命周期：占位/错误内容销毁回调内再次替换、嵌套新内容保留、拒绝插槽别名/自身/祖先、外部销毁后恢复、清空销毁，以及旧内容销毁回调删除 Image。两套 Qt 的 build/image-content-fixed-qt5/report.json / qt6 均为 8/8；修复前首条重入即发生访问冲突，日志 build/image-content-before-qt5.log 和运行退出码已保留。
 
 恢复文本自然尺寸居中与溢出补画，自定义透明内容下隐藏默认文字，加载态复用 24px material ELoading，图片绘制缓存 QPixmap 修正透明缩放的取样差异；不放宽每通道 1 色值的容差。ELoading 自身依赖 EImage 作为 SVG 加载器，因此 Image 中的 spinner 按需创建，避免构造递归。内容替换先更新槽位、脱离旧父子树，再释放旧对象，使用 QPointer 保护重入和拥有者销毁。
@@ -73,6 +75,8 @@ EUI_IMAGE_CONTENT_GUARDS=1 单独验证 8 条内容生命周期：占位/错误�
 
 
 ## ImageViewer 与 Image 预览层
+
+预览工具栏和页码按文本的实际宽度定位，保留小数偏移。多行错误提示以最长一行居中。打开预览后，动态增减图片会立即更新缩略图和滚动范围。缩略图完全不透明时，主图跳过被遮挡的区域，半透明时仍保留底图。Debian 12 虚拟机的 Qt 5.15.8 离屏测试中，原有 180 组修复前仅 22 组通过。补充 8 组动态切换用例后，Windows Qt 5.15.2、Qt 6.8.3 和 Debian Qt 5.15.8 各通过 188 组，最大通道差均为 0，沿用原有阈值 1。
 
 image_viewer_parity original-import-directory output-directory [case-filter] 在两套 Qt 各 180/180 通过，报告 build/image-viewer-complete-qt5/report.json / qt6。明暗主题、640×480/421×321，单图/多图、缩略图、隐藏下载/进度、初始索引、切换、缩放/旋转/双向翻转、自定义预览/工具栏、错误文字，以及真实点击、图片留白、遮罩关闭开关、键盘、短/长拖、滚轮、按钮、缩略图点击、重开和关闭后接口守卫。多图列表覆盖八张图片、初始末项与切换后的滚动位置。画面允许每通道 1 色值的合成取整差，同时检查关闭按钮坐标、索引、变换属性和切换信号。
 
@@ -146,11 +150,11 @@ Descriptions 工厂在重设模型后返回无父对象控件时，取消路径�
 
 ## Segmented
 
-segmented_parity original-import-directory output-directory [case-filter] 两套 Qt 各 160/160：明暗/启用禁用下 40 组模型、大小与输入。覆盖三尺寸、横向/纵向、block 的 300/121/61px 与纵向填充、空/单项/null/布尔/数字/对象和 props、显式 null 与缺失标签、长文字/富文本/多行、初始/末尾/越界索引、禁用项、自定义选项及高内容/三尺寸/选中/移除、较高根容器、模型替换、重复选择、字符串与数字/布尔严格比较、实际点击和键盘循环。报告 build/segmented-accepted-qt5/report.json / qt6，画面每通道允许 1 色值取整差，同时检查尺寸、索引、返回值与 selected 次数。
+`segmented_parity original-import-directory output-directory [case-filter]` 在 Qt 5 和 Qt 6 的 100%、125%、150%、200% 缩放下每档各通过 164/164 项，覆盖 41 种模型、尺寸和操作在明暗主题与启用、禁用状态下的组合。检查横竖方向、等宽与自然宽度、空值和类型匹配、长文字、富文本、多行、自定义项、模型替换、点击和键盘循环。每通道允许 1 个色值的取整差，同时核对尺寸、索引、返回值与 `selected` 次数。旧版 160 项结果保留在 `build/segmented-accepted-qt5/report.json` 和 Qt 6 对应目录中。
 
 case-filter=guards 两套 Qt 各 8/8：changed/selected/工厂回调删除拥有者、工厂内替换模型、外部选项内容销毁、非法祖先内容、取消工厂返回值销毁，以及外部选项按钮销毁。报告 segmented-accepted-guards-qt5 / qt6。修复前首条 changed 回调删除拥有者导致进程异常，见 segmented-guards-before-qt6.log；同输入基线为 segmented-inputs-before-qt6 的 94/128（更早 86/128 含测试错误地覆写空模型/禁用初始索引的 8 个样本，已纠正）。新增字符串/数字严格比较失败保留 segmented-value-before-qt6。
 
-复用 EText 测量和绘制标签；独立透明文字层保持重叠字形的绘制顺序，零可用宽度使用原版取整坐标。多行标签显示首行省略号，自定义内容按按钮上下 6px 的内容区布局。QJsonValue 保持字符串、数字和布尔的类型区别，修复 selectValue/setValue 的隐式转换；内容和按钮改为 QPointer，工厂版本号中断旧模型处理，回调后检查拥有者。没有新依赖。本批每套 Qt 共 168 项；任意字体/DPR、鼠标悬停与焦点全组合和所有连续重入仍待验收。
+标签使用 EText 绘制，可用宽度小于等于零时隐藏文字，仍可切换选中项。自然宽度向上取整以容纳背景末尾不足一像素的部分，普通文本和富文本均按原始宽度居中。截图按实际物理尺寸逐像素比较，先确认参考图和 Widgets 图尺寸相同。自定义内容保留上下各 6 px 留白。字符串、数字、布尔值按原类型匹配，工厂回调替换模型时中止旧模型的构建。
 
 Segmented 原有三尺寸、方向、填充、禁用与 props 外观矩阵两套 Qt 各 80/80 通过，报告 build/appearance-segmented-qt5 / qt6。
 
@@ -293,4 +297,4 @@ ESelect修复右侧预留宽度与大尺寸多选垂直居中；Qt6四档各36�
 图标与共享文字高度边界见 [EIcon 记录](icon-README.md)。两套 Qt 四档缩放各 118 项、各 4 项安全及完整 2,408 项外观通过；全部资源和枚举映射一致，未宣称逐枚举渲染完成。
 
 
-链接修复及 Qt 5 实际 DPR 抓图见 [ELink 记录](link-README.md)。两套各 12 项操作、4 项安全和完整 2,408 项基础外观通过；四档各 396/408，极窄链接 12 项等待行为选择。
+[ELink 记录](link-README.md) 列出链接操作、回调安全与极窄宽度的检查方法。两版 Qt 在四档缩放下的外观对照每档均为 456/456。

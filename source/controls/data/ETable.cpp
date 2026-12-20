@@ -217,6 +217,40 @@ public:
         return role == Qt::EditRole ? QTableWidgetItem::data(Qt::UserRole + 3) : QTableWidgetItem::data(role);
     }
 };
+bool tableColumnBorder(const QString &mode, const QVariantMap &column)
+{
+    const auto fixed = column.value("fixed");
+    return mode == "full" || mode == "inner" || (fixed.userType() == QMetaType::Bool && fixed.toBool()) ||
+           fixed.toString() == "left" || fixed.toString() == "right";
+}
+QRect tableCheckRect(const QRect &box)
+{
+    return QRect(box.x() + qMax(0, box.width() / 2 - 16), box.y() + box.height() / 2 - 7, 14, 14);
+}
+void drawTableCheck(QPainter &painter, const QRect &box, Qt::CheckState state, bool enabled)
+{
+    const auto tokens = EControlStyle::tokens();
+    const auto check  = tableCheckRect(box);
+    const bool on     = state != Qt::Unchecked;
+    const auto accent = EControlStyle::seed(1);
+    EControlStyle::drawSurface(painter,
+                               check,
+                               3,
+                               on ? accent : enabled ? tokens.surface : tokens.surfaceDisabled,
+                               !enabled ? tokens.borderDisabled : on ? accent : tokens.border);
+    if (on)
+        EControlStyle::drawIcon(painter,
+                                check,
+                                int(state == Qt::Checked ? EIcons::IconType::CHECK : EIcons::IconType::MINUS),
+                                enabled ? Qt::white : tokens.textDisabled,
+                                14);
+}
+void drawTableText(QPainter &painter, const QRect &box, int align, const QString &text)
+{
+    if (box.width() <= 0 || text.isEmpty())
+        return;
+    EControlStyle::drawText(painter, box, align | Qt::AlignVCenter, painter.fontMetrics().elidedText(text, Qt::ElideRight, box.width()));
+}
 class TableHeader : public QHeaderView
 {
 public:
@@ -246,49 +280,51 @@ protected:
         const QRect box(
             rect.x(), rect.y() + level * rowHeight, rect.width(), qMax(rowHeight, rect.height() - level * rowHeight));
         painter->save();
-        const bool borderless = property("euiBorderMode").toString() == "none";
-        const auto tokens     = EControlStyle::tokens();
-        painter->fillRect(rect,
-                          borderless ? ETheme::instance()->dark() ? QColor("#272727") : QColor("#f5f7fa")
-                                     : ETheme::instance()->surface());
-        if (!borderless)
-        {
-            painter->setPen(ETheme::instance()->border());
-            painter->drawRect(box.adjusted(0, 0, -1, -1));
-        }
-        painter->setFont(font());
-        painter->setPen(borderless ? tokens.textRegular : ETheme::instance()->text());
-        const QString type = column.value("type").toString();
-        if (type == "selection")
-        {
-            const auto state  = Qt::CheckState(property("selectionState").toInt());
-            const auto tokens = EControlStyle::tokens();
-            const QRectF check(box.center().x() - 7, box.center().y() - 7, 14, 14);
-            EControlStyle::drawSurface(*painter,
-                                       check,
-                                       3,
-                                       state == Qt::Unchecked ? tokens.surface : ETheme::instance()->primary(),
-                                       state == Qt::Unchecked ? tokens.border : ETheme::instance()->primary());
-            if (state != Qt::Unchecked)
-                EControlStyle::drawIcon(*painter,
-                                        check,
-                                        int(state == Qt::Checked ? EIcons::IconType::CHECK : EIcons::IconType::MINUS),
-                                        Qt::white,
-                                        14);
-        }
+        const auto mode     = property("euiBorderMode").toString();
+        const auto tokens   = EControlStyle::tokens();
+        const auto accent   = EControlStyle::seed(1);
+        const auto order    = column.value("_sortOrder").toString();
+        const bool sortable = column.value("sortable").toBool();
+        const bool filter   = !EPickerFormats::list(column.value("filters")).isEmpty();
+        painter->fillRect(rect, tokens.surfaceHover);
+        if (tableColumnBorder(mode, column))
+            painter->fillRect(box.right(), box.y(), 1, box.height(), tokens.border);
+        painter->fillRect(box.x(), box.bottom(), box.width(), 1, tokens.border);
+        if (column.value("type") == "selection")
+            drawTableCheck(*painter, box, Qt::CheckState(property("selectionState").toInt()), isEnabled());
         else
         {
-            EControlStyle::drawText(
-                *painter,
-                box.adjusted(borderless ? 16 : 10, 0, -28, 0)
-                    .translated(property("euiColumnTextOffsets").toList().value(section).toInt(), 0),
-                Qt::AlignVCenter | Qt::AlignLeft,
-                column.value("label", field(column)).toString());
-            const auto order     = column.value("_sortOrder").toString();
-            const auto indicator = !order.isEmpty() ? (order == "ascending" ? QStringLiteral("▴") : QStringLiteral("▾"))
-                                   : !EPickerFormats::list(column.value("filters")).isEmpty() ? QStringLiteral("⌄")
-                                                                                              : QString();
-            painter->drawText(box.adjusted(0, 0, -8, 0), Qt::AlignVCenter | Qt::AlignRight, indicator);
+            auto labelFont = font();
+            labelFont.setBold(true);
+            painter->setFont(labelFont);
+            painter->setPen(!isEnabled() ? tokens.textDisabled : order.isEmpty() ? tokens.textRegular : accent);
+            const auto align = column.value("headerAlign", column.value("align")).toString();
+            const int right  = 16 + (sortable ? 18 : 0) + (filter ? 26 : 0);
+            drawTableText(*painter,
+                          box.adjusted(16, 0, -right, 0)
+                              .translated(property("euiColumnTextOffsets").toList().value(section).toInt(), 0),
+                          align == "right" ? Qt::AlignRight : align == "center" ? Qt::AlignHCenter : Qt::AlignLeft,
+                          column.value("label", field(column)).toString());
+            if (sortable)
+            {
+                const QRect up(box.right() - (filter ? 47 : 21), box.y() + box.height() / 2 - 8, 8, 8);
+                EControlStyle::drawIcon(*painter,
+                                        up,
+                                        int(EIcons::IconType::CHEVRON_UP),
+                                        isEnabled() && order == "ascending" ? accent : tokens.textDisabled,
+                                        8);
+                EControlStyle::drawIcon(*painter,
+                                        up.translated(0, 8),
+                                        int(EIcons::IconType::CHEVRON_DOWN),
+                                        isEnabled() && order == "descending" ? accent : tokens.textDisabled,
+                                        8);
+            }
+            if (filter)
+                EControlStyle::drawIcon(*painter,
+                                        QRect(box.right() - 22, box.y() + box.height() / 2 - 7, 14, 14),
+                                        int(EIcons::IconType::FUNNEL),
+                                        tokens.textRegular,
+                                        14);
         }
         painter->restore();
     }
@@ -319,12 +355,14 @@ protected:
             if (right <= left)
                 continue;
             const QRect box(left, group.value("level").toInt() * rowHeight, right - left, rowHeight);
-            painter.fillRect(box, ETheme::instance()->surface());
-            painter.setPen(ETheme::instance()->border());
-            painter.drawRect(box.adjusted(0, 0, -1, -1));
-            painter.setPen(ETheme::instance()->text());
-            painter.drawText(
-                box.adjusted(10, 0, -10, 0), Qt::AlignCenter, group.value("column").toMap().value("label").toString());
+            const auto tokens = EControlStyle::tokens();
+            painter.fillRect(box, tokens.surfaceHover);
+            auto groupFont = font();
+            groupFont.setBold(true);
+            painter.setFont(groupFont);
+            painter.setPen(isEnabled() ? tokens.textPrimary : tokens.textDisabled);
+            drawTableText(painter, box.adjusted(16, 0, -16, 0), Qt::AlignLeft,
+                          group.value("column").toMap().value("label").toString());
         }
     }
 };
@@ -332,6 +370,94 @@ class TableDelegate : public EChoiceItemDelegate
 {
 public:
     explicit TableDelegate(ETable *table) : EChoiceItemDelegate(table), m_table(table) {}
+    bool editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
+                     const QModelIndex &index) override
+    {
+        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease &&
+            event->type() != QEvent::MouseButtonDblClick)
+            return EChoiceItemDelegate::editorEvent(event, model, option, index);
+        if (index.data(Qt::UserRole + 2).toMap().value("type") != "selection")
+            return EChoiceItemDelegate::editorEvent(event, model, option, index);
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() != Qt::LeftButton || !(option.state & QStyle::State_Enabled) ||
+            !(index.flags() & Qt::ItemIsUserCheckable) ||
+            !tableCheckRect(option.rect).adjusted(-5, -6, 12, 6).contains(mouse->pos()))
+            return false;
+        return event->type() != QEvent::MouseButtonRelease ||
+               model->setData(index, index.data(Qt::CheckStateRole) == Qt::Checked ? Qt::Unchecked : Qt::Checked,
+                              Qt::CheckStateRole);
+    }
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        const auto column = index.data(Qt::UserRole + 2).toMap();
+        if (!m_table || column.isEmpty())
+        {
+            EChoiceItemDelegate::paint(painter, option, index);
+            return;
+        }
+        QStyleOptionViewItem item(option);
+        initStyleOption(&item, index);
+        const auto tokens  = EControlStyle::tokens();
+        const auto &box    = item.rect;
+        const bool enabled = item.state & QStyle::State_Enabled;
+        const auto mode    = m_table->horizontalHeader()->property("euiBorderMode").toString();
+        const auto type    = column.value("type").toString();
+        auto fill          = tokens.surface;
+        if (type == "group" || (enabled && item.state & QStyle::State_Selected) ||
+            (enabled && m_table->selectionBehavior() == QAbstractItemView::SelectItems &&
+             m_table->currentIndex().row() == index.row()))
+            fill = EControlStyle::mix(tokens.surface, EControlStyle::seed(1), ETheme::instance()->dark() ? .2 : .1);
+        else if (enabled && item.state & QStyle::State_MouseOver)
+            fill = tokens.surfaceHover;
+        else if (m_table->alternatingRowColors() && index.row() % 2)
+            fill = EControlStyle::mix(tokens.surface, tokens.surfaceHover, qRound(.45 * 255) / 255.);
+        painter->save();
+        painter->fillRect(box, item.backgroundBrush.style() == Qt::NoBrush ? QBrush(fill) : item.backgroundBrush);
+        if (tableColumnBorder(mode, column))
+            painter->fillRect(box.right(), box.y(), 1, box.height(), tokens.border);
+        if (mode != "none" && mode != "outer" && index.row() + 1 < index.model()->rowCount() &&
+            !m_table->isRowHidden(index.row() + 1))
+        {
+            auto line = tokens.border;
+            line.setAlphaF(.55);
+            const int left  = index.column() == 0 ? 16 : 0;
+            const int right = index.column() + 1 == index.model()->columnCount() ? 16 : 0;
+            painter->fillRect(box.x() + left, box.bottom(), qMax(0, box.width() - left - right), 1, line);
+        }
+        if (type == "selection")
+            drawTableCheck(*painter, box, item.checkState, enabled && (index.flags() & Qt::ItemIsUserCheckable));
+        else if (type == "radio")
+        {
+            const bool checked = index.data(Qt::UserRole + 4).toBool();
+            const auto radio   = tableCheckRect(box);
+            EControlStyle::drawSurface(*painter, radio, 7, checked ? EControlStyle::seed(1) : tokens.surface,
+                                       checked ? EControlStyle::seed(1) : tokens.border);
+            if (checked)
+                EControlStyle::drawSurface(*painter, radio.adjusted(5, 5, -5, -5), 2, Qt::white);
+        }
+        else
+        {
+            const auto color = index.data(Qt::ForegroundRole).value<QBrush>();
+            painter->setFont(item.font);
+            painter->setPen(!enabled ? tokens.textDisabled : color.style() == Qt::NoBrush ? tokens.textRegular : color.color());
+            const auto tree = index.data(Qt::UserRole + 5).toMap();
+            const int extra = tree.isEmpty() ? 0 : tree.value("level").toInt() * 16;
+            if (tree.value("hasChildren").toBool())
+                EControlStyle::drawIcon(*painter, QRect(box.x() + extra + 16, box.center().y() - 7, 16, 16),
+                                        int(tree.value("expanded").toBool() ? EIcons::IconType::CHEVRON_DOWN
+                                                                            : EIcons::IconType::CHEVRON_RIGHT),
+                                        enabled ? tokens.textRegular : tokens.textDisabled, 14);
+            drawTableText(*painter, box.adjusted(16 + extra + (tree.isEmpty() ? 0 : 26), 0, -16, 0),
+                          item.displayAlignment, tree.value("label", item.text).toString());
+        }
+        if (index.column() == 0 && m_table->dragEnabled() && type != "group")
+            EControlStyle::drawIcon(*painter, QRect(box.x() + 1, box.center().y() - 5, 12, 12),
+                                    int(EIcons::IconType::BARS), tokens.textPrimary, 12);
+        if (enabled && m_table->editable() && item.state & QStyle::State_Selected &&
+            m_table->selectionBehavior() == QAbstractItemView::SelectItems && index == m_table->currentIndex())
+            painter->fillRect(box.right() - 7, box.bottom() - 7, 8, 8, EControlStyle::seed(1));
+        painter->restore();
+    }
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &index) const override
     {
         if (!m_table || !index.flags().testFlag(Qt::ItemIsEditable))
@@ -420,7 +546,11 @@ ETable::ETable(QWidget *parent)
       m_frozenLeft(new QTableView(this)), m_frozenRight(new QTableView(this))
 {
     setStyleSheet("EUI--ETable {border:1px solid transparent;border-radius:8px;background:transparent;}");
+    setShowGrid(false);
     setAlternatingRowColors(false);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    EControlStyle::installScrollHandles(this);
     setSelectionBehavior(QAbstractItemView::SelectRows);
     setSelectionMode(QAbstractItemView::ExtendedSelection);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -436,12 +566,20 @@ ETable::ETable(QWidget *parent)
     installEventFilter(this);
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(verticalScrollBar(), &QScrollBar::valueChanged, this, &ETable::scheduleMaterialize);
-    connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &ETable::scheduleMaterialize);
+    connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, [this]
+    {
+        scheduleMaterialize();
+        if (m_footerRows)
+            update();
+    });
     m_pager->hide();
     m_toolbar->hide();
+    m_pager->setObjectName("tablePagination");
     m_pager->setPageLayout("total, prev, pager, next");
+    connect(m_pager, &EPagination::sizeChange, this, &ETable::setPageSize);
     for (auto *view : {m_frozenLeft, m_frozenRight})
     {
+        view->setShowGrid(false);
         view->setModel(model());
         view->setSelectionModel(selectionModel());
         view->setItemDelegate(itemDelegate());
@@ -456,17 +594,17 @@ ETable::ETable(QWidget *parent)
         view->viewport()->installEventFilter(this);
         view->hide();
         view->setHorizontalHeader(new TableHeader(view));
-        connect(view->verticalScrollBar(), &QScrollBar::valueChanged, verticalScrollBar(), &QScrollBar::setValue);
+        connect(view->horizontalHeader(), &QHeaderView::sectionClicked, horizontalHeader(), &QHeaderView::sectionClicked);
+        connect(view->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, view](int value)
+        {
+            if (!view->isHidden() && !m_arranging && !m_rebuilding)
+                verticalScrollBar()->setValue(value);
+        });
         connect(verticalScrollBar(), &QScrollBar::valueChanged, view->verticalScrollBar(), &QScrollBar::setValue);
         connect(view,
                 &QTableView::clicked,
                 this,
-                [this](const QModelIndex &index)
-                {
-                    emit cellClicked(m_display.value(index.row()).toMap().value("row").toMap(),
-                                     m_visibleColumns.value(index.column()).toMap(),
-                                     index.row());
-                });
+                [this](const QModelIndex &index) { emit QTableWidget::cellClicked(index.row(), index.column()); });
     }
     connect(m_pager, &EPagination::currentChange, this, [this](int page) { setPage(page); });
     connect(this,
@@ -487,8 +625,9 @@ ETable::ETable(QWidget *parent)
                 const auto type = definition.value("type").toString();
                 if (type == "radio")
                     setRadioRow(entry.value("key"));
-                else if (type == "expand" || column == 0 && entry.value("hasChildren").toBool())
-                    toggleRowExpansion(entry.value("key"), !contains(m_expanded, entry.value("key")));
+                else if (column == m_expandColumn && !entry.value("detail").toBool() &&
+                         (type == "expand" || entry.value("hasChildren").toBool()))
+                    toggleRowExpansion(entry.value("key"), !m_expandAll && !contains(m_expanded, entry.value("key")));
                 if (m_range)
                     selectCell(row,
                                column,
@@ -631,6 +770,8 @@ ETable::ETable(QWidget *parent)
                 const auto column                  = m_visibleColumns[index].toMap();
                 m_widths[columnKey(column, index)] = newSize;
                 syncFrozenColumns();
+                if (m_footerRows)
+                    update();
                 emit headerDragend(newSize, oldSize, column);
             });
     connect(horizontalHeader(),
@@ -717,31 +858,6 @@ ETable::ETable(QWidget *parent)
                 horizontalHeader()->viewport()->update();
                 viewport()->update();
             });
-    auto *tools = new QHBoxLayout(m_toolbar);
-    tools->setContentsMargins(0, 4, 0, 4);
-    tools->setSpacing(6);
-    for (const auto &command : QStringList{"undo", "redo", "copy", "paste", "remove"})
-    {
-        auto *button = new EButton(command, m_toolbar);
-        tools->addWidget(button);
-        connect(button,
-                &EButton::clicked,
-                this,
-                [this, command]
-                {
-                    if (command == "undo")
-                        undo();
-                    else if (command == "redo")
-                        redo();
-                    else if (command == "copy")
-                        copyCellArea();
-                    else if (command == "paste")
-                        pasteCellArea();
-                    else
-                        removeSelectedRows();
-                });
-    }
-    tools->addStretch();
 }
 int ETable::page() const
 {
@@ -756,7 +872,7 @@ QSize ETable::sizeHint() const
     const int footers   = m_showFooter || m_showSummary ? qMax(0, rowCount() - int(m_display.size())) : 0;
     const qint64 body   = qMax<qint64>(120, qint64(qMin(6, rowCount() - footers)) * m_rowHeight);
     const int header    = horizontalHeader()->isHidden() ? 0 : horizontalHeader()->sizeHint().height();
-    const int toolbar   = m_showToolbar || m_showSettings ? 42 : 0;
+    const int toolbar   = toolbarHeight();
     const qint64 height = toolbar + qint64(header) + body + qint64(footers) * m_rowHeight + (m_pagination ? 44 : 0) + 2;
     return QSize(560, int(qMin<qint64>(QWIDGETSIZE_MAX, height)));
 }
@@ -967,6 +1083,17 @@ void ETable::rebuildColumns()
                          return (li < 0 ? m_columnOrder.size() + m_leaves.indexOf(left) : li) <
                                 (ri < 0 ? m_columnOrder.size() + m_leaves.indexOf(right) : ri);
                      });
+    m_treeColumn = m_expandColumn = -1;
+    for (int index = 0; index < m_visibleColumns.size(); ++index)
+    {
+        const auto type = m_visibleColumns.at(index).toMap().value("type").toString();
+        if (type == "expand")
+            m_expandColumn = index;
+        else if (m_treeColumn < 0 && type != "selection" && type != "index" && type != "radio")
+            m_treeColumn = index;
+    }
+    if (m_expandColumn < 0)
+        m_expandColumn = m_treeColumn;
 }
 void ETable::setRows(const QVariantList &rows)
 {
@@ -974,7 +1101,7 @@ void ETable::setRows(const QVariantList &rows)
     ++m_revision;
     ++m_validationRevision;
     m_loadedKeys.clear();
-    m_loadingKeys.clear();
+    m_pendingLoads.clear();
     m_rows = rows;
     m_undo.clear();
     m_redo.clear();
@@ -1138,8 +1265,24 @@ void ETable::rebuild()
         for (const auto &bucket : buckets)
         {
             const auto key = parent + "/" + identity(bucket.value);
+            QVariantMap values;
+            QVariantList records;
+            for (const auto &raw : m_leaves)
+            {
+                const auto column = raw.toMap();
+                const auto method = column.value("aggregate").toString();
+                if (method.isEmpty())
+                    continue;
+                if (records.isEmpty())
+                    for (const auto &entry : bucket.rows)
+                        records.append(entry.toMap().value("row"));
+                const auto property = field(column);
+                setValueAt(values, property, aggregate(property, method, records));
+            }
             m_processed.append(QVariantMap{
                 {"group", true},
+                {"row", values},
+                {"index", -1},
                 {"key", key},
                 {"level", level},
                 {"field", prop},
@@ -1174,6 +1317,11 @@ void ETable::render()
     const QSignalBlocker blocker(this);
     QTableWidget::setSortingEnabled(false);
     const int top = verticalScrollBar()->value(), left = horizontalScrollBar()->value();
+    if (m_footerRows)
+    {
+        setRowCount(qMax(0, rowCount() - m_footerRows));
+        m_footerRows = 0;
+    }
     clearContents();
     m_materialized.clear();
     m_largeMode = qint64(m_display.size()) * m_visibleColumns.size() > 20000 && !m_expandFactory &&
@@ -1239,15 +1387,17 @@ void ETable::render()
         setRowHeight(row, m_rowHeight);
         if (candidate.value("group").toBool())
         {
-            auto *cell = new TableItem;
-            cell->setText(QString(m_collapsedGroups.contains(candidate.value("key").toString())
-                                      ? QStringLiteral("▸ ")
-                                      : QStringLiteral("▾ ")) +
-                          candidate.value("label").toString());
-            cell->setFlags(Qt::ItemIsEnabled);
-            setItem(row, 0, cell);
-            if (columnCount() > 1)
-                setSpan(row, 0, 1, columnCount());
+            for (int column = 0; column < columnCount(); ++column)
+            {
+                auto definition = m_visibleColumns[column].toMap();
+                definition["type"] = "group";
+                auto *cell = new TableItem;
+                cell->setData(Qt::UserRole + 2, definition);
+                cell->setText(column == 0 ? candidate.value("label").toString()
+                                          : valueAt(record, field(definition)).toString());
+                cell->setFlags(Qt::ItemIsEnabled);
+                setItem(row, column, cell);
+            }
             continue;
         }
         if (candidate.value("detail").toBool())
@@ -1264,7 +1414,7 @@ void ETable::render()
                     if (auto *widget = m_expandFactory(record, viewport()))
                     {
                         setCellWidget(row, 0, widget);
-                        setRowHeight(row, qMax(m_rowHeight, widget->sizeHint().height()));
+                        setRowHeight(row, qMax(m_rowHeight, widget->sizeHint().expandedTo(widget->minimumSize()).height()));
                     }
                 }
                 catch (...)
@@ -1308,6 +1458,7 @@ void ETable::render()
     updateHeaderSelection();
     m_rebuilding = false;
     arrange();
+    update();
     verticalScrollBar()->setValue(top);
     horizontalScrollBar()->setValue(left);
     if (m_largeMode)
@@ -1344,15 +1495,25 @@ void ETable::populateCell(int row, int column)
     else if (type == "selection")
         text.clear();
     else if (type == "radio")
-        text = same(candidate.value("key"), m_radio) ? QStringLiteral("◉") : QStringLiteral("○");
+    {
+        cell->setData(Qt::UserRole + 4, same(candidate.value("key"), m_radio));
+        text.clear();
+    }
     else if (type == "expand")
-        text = m_expandAll || contains(m_expanded, candidate.value("key")) ? QStringLiteral("▾") : QStringLiteral("▸");
-    else if (column == 0 && candidate.value("level").toInt())
-        text = QString(candidate.value("level").toInt() * 3, ' ') + text;
-    if (column == 0 && candidate.value("hasChildren").toBool() && type != "selection")
-        text = (m_expandAll || contains(m_expanded, candidate.value("key")) ? QStringLiteral("▾ ")
-                                                                            : QStringLiteral("▸ ")) +
-               text;
+        text.clear();
+    const bool branch = candidate.value("hasChildren").toBool();
+    const bool expandable = branch || (type == "expand" && m_expandFactory);
+    if (column == m_expandColumn && (expandable || candidate.value("level").toInt() > 0))
+    {
+        const bool expanded = m_expandAll || contains(m_expanded, candidate.value("key"));
+        cell->setData(Qt::UserRole + 5, QVariantMap{{"level", candidate.value("level")}, {"label", text},
+                                                    {"hasChildren", expandable}, {"expanded", expanded}});
+        if (expandable)
+        {
+            const auto arrow = expanded ? QStringLiteral("▾") : QStringLiteral("▸");
+            text = type == "expand" ? arrow : arrow + ' ' + text;
+        }
+    }
     cell->setText(text);
     auto flags = cell->flags();
     if (!canEdit(candidate, definition))
@@ -1399,8 +1560,13 @@ void ETable::populateCell(int row, int column)
     if (factory)
         try
         {
-            if (auto *widget = factory(record, definition, viewport()))
-                setCellWidget(row, column, widget);
+            const auto fixed = definition.value("fixed");
+            auto *view = fixed.toString() == "right" ? m_frozenRight
+                       : fixed.toString() == "left" || (fixed.userType() == QMetaType::Bool && fixed.toBool())
+                           ? m_frozenLeft
+                           : static_cast<QTableView *>(this);
+            if (auto *widget = factory(record, definition, view->viewport()))
+                view->setIndexWidget(model()->index(row, column), widget);
         }
         catch (...)
         {
@@ -1440,12 +1606,13 @@ void ETable::renderFooter()
     if (!m_showFooter && !m_showSummary)
         return;
     const int start = rowCount();
-    setRowCount(start + rows.size());
+    m_footerRows = rows.size();
+    setRowCount(start + m_footerRows);
     for (int row = 0; row < rows.size(); ++row)
     {
         const auto values = EPickerFormats::list(rows[row]);
         const auto record = rows[row].toMap();
-        setRowHeight(start + row, m_rowHeight);
+        hideRow(start + row);
         for (int column = 0; column < m_visibleColumns.size(); ++column)
         {
             auto *cell = new TableItem;
@@ -1453,9 +1620,11 @@ void ETable::renderFooter()
                 (values.isEmpty() ? valueAt(record, field(m_visibleColumns[column].toMap())) : values.value(column))
                     .toString());
             cell->setFlags(Qt::ItemIsEnabled);
-            QFont font = cell->font();
-            font.setBold(true);
-            cell->setFont(font);
+            const auto definition = m_visibleColumns[column].toMap();
+            const auto align = definition.value("footerAlign", definition.value("align")).toString();
+            cell->setTextAlignment(int(Qt::AlignVCenter | (align == "right"    ? Qt::AlignRight
+                                                           : align == "center" ? Qt::AlignHCenter
+                                                                               : Qt::AlignLeft)));
             setItem(start + row, column, cell);
         }
     }
@@ -1469,24 +1638,70 @@ void ETable::renderFooter()
             setSpan(start + row, column, rs, cs);
     }
 }
+void ETable::paintFooter(QPainter &painter) const
+{
+    const auto colors = EControlStyle::tokens();
+    const auto body   = viewport()->geometry();
+    const QRect area(body.x(), body.bottom() + 1, body.width(), m_footerRows * m_rowHeight);
+    painter.setClipRect(area);
+    painter.fillRect(area, colors.surfaceHover);
+    painter.setPen(isEnabled() ? colors.textPrimary : colors.textDisabled);
+    const int start = rowCount() - m_footerRows;
+    QRegion merged;
+    for (int row = start; row < rowCount(); ++row)
+        for (int column = 0; column < columnCount(); ++column)
+        {
+            const auto *cell = item(row, column);
+            if (!cell || merged.contains(QPoint(column, row)))
+                continue;
+            const int rows = rowSpan(row, column), columns = columnSpan(row, column);
+            if (rows > 1 || columns > 1)
+                merged += QRect(column, row, columns, rows);
+            int width = 0;
+            for (int offset = 0; offset < columns; ++offset)
+                width += columnWidth(column + offset);
+            const auto *view = !m_frozenLeft->isColumnHidden(column) ? m_frozenLeft
+                             : !m_frozenRight->isColumnHidden(column) ? m_frozenRight
+                                                                      : static_cast<const QTableView *>(this);
+            const int x = view->viewport()->mapTo(this, QPoint(view->columnViewportPosition(column), 0)).x();
+            QRect box(x, area.y() + (row - start) * m_rowHeight, width, rows * m_rowHeight);
+            if (view == this)
+                box = box.intersected(area.adjusted(m_frozenLeft->isHidden() ? 0 : m_frozenLeft->width(), 0,
+                                                    m_frozenRight->isHidden() ? 0 : -m_frozenRight->width(), 0));
+            drawTableText(painter, box.adjusted(16, 0, -16, 0), cell->textAlignment(), cell->text());
+        }
+}
 void ETable::arrange()
 {
     if (!m_pager || m_arranging)
         return;
     m_arranging             = true;
-    const int toolbarHeight = m_showToolbar || m_showSettings ? 42 : 0;
+    syncToolbar();
+    const int toolbarHeight = this->toolbarHeight();
     const int headerHeight  = horizontalHeader()->isHidden() ? 0 : horizontalHeader()->height();
     const int pagerHeight   = m_pagination ? 44 : 0;
     const int frame         = frameWidth();
     m_toolbar->setVisible(toolbarHeight > 0);
     m_toolbar->setGeometry(frame, frame, width() - 2 * frame, toolbarHeight);
-    m_pager->setTotal(total());
-    m_pager->setPageSize(m_pageSize);
-    m_pager->setPage(m_page);
+    if (m_pagination)
+    {
+        const QSignalBlocker blocker(m_pager);
+        const auto compact = QStringLiteral("total, prev, pager, next");
+        const auto wide    = QStringLiteral("total, sizes, prev, pager, next, jumper");
+        const bool narrow  = width() < 640;
+        if (m_pager->pageLayout() == (narrow ? wide : compact))
+        {
+            m_pager->setPagerCount(narrow ? 5 : 7);
+            m_pager->setPageLayout(narrow ? compact : wide);
+        }
+        m_pager->setTotal(total());
+        m_pager->setPageSize(m_pageSize);
+        m_pager->setPage(m_page);
+        m_pager->setGeometry(frame + 8, height() - frame - pagerHeight + 6, qMax(0, width() - 2 * frame - 16), 32);
+    }
     m_pager->setVisible(m_pagination);
-    m_pager->setGeometry(frame, height() - frame - pagerHeight, width() - 2 * frame, pagerHeight);
-    setViewportMargins(
-        verticalHeader()->isHidden() ? 0 : verticalHeader()->width(), toolbarHeight + headerHeight, 0, pagerHeight);
+    setViewportMargins(verticalHeader()->isHidden() ? 0 : verticalHeader()->width(), toolbarHeight + headerHeight,
+                       0, pagerHeight + m_footerRows * m_rowHeight);
     horizontalHeader()->setGeometry(viewport()->x(), frame + toolbarHeight, viewport()->width(), headerHeight);
     m_toolbar->raise();
     m_pager->raise();
@@ -1513,16 +1728,29 @@ void ETable::syncFrozenColumns()
                 width += columnWidth(column);
             }
         }
+        if (!width)
+        {
+            view->hide();
+            continue;
+        }
         view->horizontalHeader()->setVisible(!horizontalHeader()->isHidden());
-        for (int row = 0; row < rowCount(); ++row)
-            view->setRowHeight(row, rowHeight(row));
-        view->setVisible(width > 0);
+        view->verticalHeader()->setDefaultSectionSize(m_rowHeight);
+        if (m_expandFactory)
+            for (int row = 0; row < m_display.size(); ++row)
+                view->setRowHeight(row, rowHeight(row));
+        for (int row = m_display.size(); row < rowCount(); ++row)
+            view->hideRow(row);
+        view->show();
         view->setGeometry(right ? viewport()->geometry().right() - width + 1 : viewport()->x(),
                           viewport()->y() - headerHeight,
                           width,
                           viewport()->height() + headerHeight);
+        view->verticalScrollBar()->setValue(verticalScrollBar()->value());
         view->raise();
     }
+    if (!m_frozenLeft->isHidden() || !m_frozenRight->isHidden())
+        for (auto *handle : findChildren<QScrollBar *>(QString(), Qt::FindDirectChildrenOnly))
+            handle->raise();
 }
 void ETable::syncSelection()
 {
@@ -1822,46 +2050,50 @@ bool ETable::toggleRowExpansion(const QVariant &key, bool expanded)
     if (expanded)
         m_expanded.append(key);
     rebuild();
+    const auto revision = m_revision;
+    const QPointer<ETable> guard(this);
     emit expandChange(candidate.value("row").toMap(), expanded);
-    if (expanded && m_lazy)
+    if (guard && expanded && m_lazy && revision == m_revision && contains(m_expanded, key))
         loadRow(candidate);
     return true;
 }
 bool ETable::loadRow(const QVariantMap &candidate)
 {
-    const auto key = candidate.value("key");
-    const auto id  = identity(key);
-    if (!m_load || !m_lazy || m_loadingKeys.contains(id) || m_loadedKeys.contains(id))
+    const auto key   = candidate.value("key");
+    const auto id    = identity(key);
+    const auto row   = candidate.value("row").toMap();
+    const auto field = m_treeProps.value("children", "children").toString();
+    if (!m_load || !m_lazy || !candidate.value("hasChildren").toBool() || m_pendingLoads.contains(id) ||
+        m_loadedKeys.contains(id) || !EPickerFormats::list(row.value(field)).isEmpty())
         return false;
-    m_loadingKeys.insert(id);
-    const auto revision = m_revision;
+
+    const auto request = ++m_loadSerial;
+    m_pendingLoads.insert(id, request);
     const QPointer<ETable> guard(this);
-    const auto done    = std::make_shared<bool>(false);
-    const auto resolve = [guard, key, id, revision, done](const QVariantList &children, const QString &error)
+    const auto method  = m_load;
+    const auto resolve = [guard, key, id, request](const QVariantList &children, const QString &error)
     {
         if (!guard)
             return;
         QMetaObject::invokeMethod(
             guard,
-            [guard, key, id, revision, done, children, error]
+            [guard, key, id, request, children, error]
             {
-                if (!guard || *done || revision != guard->m_revision)
+                if (!guard || guard->m_pendingLoads.value(id) != request)
                     return;
-                *done = true;
-                guard->m_loadingKeys.remove(id);
+                guard->m_pendingLoads.remove(id);
                 if (!error.isEmpty())
                 {
                     emit guard->operationFailed("load", error);
                     return;
                 }
-                guard->m_loadedKeys.insert(id);
                 guard->updateKeyChildren(key, children);
             },
             Qt::QueuedConnection);
     };
     try
     {
-        m_load(candidate.value("row").toMap(), resolve);
+        method(row, resolve);
     }
     catch (const std::exception &error)
     {
@@ -1916,6 +2148,19 @@ bool ETable::updateKeyChildren(const QVariant &key, const QVariantList &children
     if (!changeRow(
             rows, candidate.value("path").toList(), m_treeProps.value("children", "children").toString(), children))
         return false;
+    const auto id = identity(candidate.value("key"));
+    m_pendingLoads.remove(id);
+    m_loadedKeys.insert(id);
+    const int level = candidate.value("level").toInt();
+    for (int i = candidate.value("treeIndex").toInt() + 1; i < m_allRows.size(); ++i)
+    {
+        const auto child = m_allRows.at(i).toMap();
+        if (child.value("level").toInt() <= level)
+            break;
+        const auto childId = identity(child.value("key"));
+        m_pendingLoads.remove(childId);
+        m_loadedKeys.remove(childId);
+    }
     apply(rows, "load", false);
     return true;
 }
@@ -1934,7 +2179,11 @@ void ETable::apply(const QVariantList &rows, const QString &action, bool history
         record(action);
     ++m_revision;
     ++m_validationRevision;
-    m_loadingKeys.clear();
+    if (action != "load")
+    {
+        m_pendingLoads.clear();
+        m_loadedKeys.clear();
+    }
     m_rows = rows;
     rebuild();
     emit rowsChanged();
@@ -2583,6 +2832,11 @@ bool ETable::commitProxy(const QString &action, const QVariantMap &parameters)
 }
 void ETable::setRowKey(const QString &key)
 {
+    if (m_rowKey != key)
+    {
+        m_pendingLoads.clear();
+        m_loadedKeys.clear();
+    }
     m_rowKey = key;
     rebuild();
 }
@@ -2682,11 +2936,21 @@ void ETable::setGroupFields(const QStringList &fields)
 }
 void ETable::setTreeProps(const QVariantMap &props)
 {
+    if (m_treeProps != props)
+    {
+        m_pendingLoads.clear();
+        m_loadedKeys.clear();
+    }
     m_treeProps = props;
     rebuild();
 }
 void ETable::setLazy(bool enabled)
 {
+    if (m_lazy != enabled)
+    {
+        m_pendingLoads.clear();
+        m_loadedKeys.clear();
+    }
     m_lazy = enabled;
     rebuild();
 }
@@ -2725,6 +2989,7 @@ void ETable::setTypingEdit(bool enabled)
 void ETable::setRowDraggable(bool enabled)
 {
     m_rowDraggable = enabled;
+    arrange();
     setDragEnabled(enabled);
     setAcceptDrops(enabled);
     setDragDropMode(enabled ? QAbstractItemView::InternalMove : QAbstractItemView::NoDragDrop);
@@ -2760,20 +3025,42 @@ void ETable::setQueryForm(const QVariantMap &form)
 {
     m_queryForm = form;
 }
+void ETable::insertEmptyRow()
+{
+    QVariantMap row;
+    if (!m_rowKey.isEmpty())
+    {
+        qint64 key = m_allRows.size() + 1;
+        while (!entry(key).isEmpty())
+            ++key;
+        if (!setValueAt(row, m_rowKey, key))
+            return;
+    }
+    insertRows({row});
+}
 void ETable::setShowToolbar(bool visible)
 {
+    if (visible && !m_toolbar->findChild<ESpace *>("tableToolbar"))
+        createToolbar();
     m_showToolbar = visible;
     arrange();
+    updateGeometry();
 }
 void ETable::setShowColumnSettings(bool visible)
 {
-    m_showSettings = visible;
-    auto *settings = m_toolbar->findChild<EButton *>("tableColumnSettings");
+    if (visible == m_showSettings)
+        return;
+    auto *settings = m_toolbar->findChild<ETextButton *>("tableColumnSettings");
+    auto *count    = m_toolbar->findChild<EText *>("tableRowCount");
     if (!settings)
     {
-        settings = new EButton(columnSettingsText(), m_toolbar);
+        count = new EText(m_toolbar);
+        count->setObjectName("tableRowCount");
+        count->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        settings = new ETextButton(columnSettingsText(), m_toolbar);
         settings->setObjectName("tableColumnSettings");
-        qobject_cast<QHBoxLayout *>(m_toolbar->layout())->insertWidget(0, settings);
+        settings->setSize(ESize::Small);
+        settings->setIconSource(int(EIcons::IconType::SLIDERS));
         connect(settings,
                 &EButton::clicked,
                 this,
@@ -2795,26 +3082,34 @@ void ETable::setShowColumnSettings(bool visible)
                     menu->popup(settings->mapToGlobal(QPoint(0, settings->height())));
                 });
     }
+    m_showSettings = visible;
     settings->setVisible(visible);
+    count->setVisible(visible);
     arrange();
+    updateGeometry();
 }
 void ETable::setBorderMode(const QString &mode)
 {
-    setShowGrid(mode == "full" || mode == "default");
+    setShowGrid(false);
     setFrameShape(mode == "none" ? QFrame::NoFrame : QFrame::StyledPanel);
+    viewport()->update();
     for (auto *header : {horizontalHeader(), m_frozenLeft->horizontalHeader(), m_frozenRight->horizontalHeader()})
     {
         header->setProperty("euiBorderMode", mode);
+        header->parentWidget()->update();
         header->viewport()->update();
     }
 }
 void ETable::setStripe(bool enabled)
 {
     setAlternatingRowColors(enabled);
+    m_frozenLeft->viewport()->update();
+    m_frozenRight->viewport()->update();
 }
 void ETable::setLayoutKey(const QString &key)
 {
     m_layoutKey = key;
+    arrange();
     if (!key.isEmpty())
         restoreLayout({});
 }
@@ -2905,7 +3200,7 @@ void ETable::setLoad(
     std::function<void(const QVariantMap &, std::function<void(const QVariantList &, const QString &)>)> method)
 {
     m_load = std::move(method);
-    m_loadingKeys.clear();
+    m_pendingLoads.clear();
     ++m_revision;
 }
 void ETable::setQuery(
@@ -3891,6 +4186,8 @@ bool ETable::eventFilter(QObject *watched, QEvent *event)
         const auto mode   = horizontalHeader()->property("euiBorderMode").toString();
         const bool border = frameShape() != QFrame::NoFrame && mode != "none" && mode != "inner";
         EControlStyle::drawSurface(painter, rect(), 8, tokens.surface, border ? tokens.border : QColor());
+        if (m_footerRows && !m_rebuilding)
+            paintFooter(painter);
         return true;
     }
     if (watched == this && event->type() == QEvent::KeyPress && isEnabled() && m_keyboard && m_editing.isEmpty())
@@ -4040,6 +4337,7 @@ void ETable::setColumnSettingsText(const QString &text)
     setProperty("euiColumnSettingsText", text);
     if (auto *button = m_toolbar->findChild<EButton *>("tableColumnSettings"))
         button->setText(text);
+    arrange();
 }
 void ETable::changeEvent(QEvent *event)
 {
@@ -4048,6 +4346,10 @@ void ETable::changeEvent(QEvent *event)
     {
         if (auto *button = m_toolbar->findChild<EButton *>("tableColumnSettings"))
             button->setText(columnSettingsText());
+        for (auto *action : m_toolbar->findChildren<ETextButton *>())
+            if (action->property("textKey").isValid())
+                action->setText(EConfigProvider::textFor(this, action->property("textKey").toString()));
+        arrange();
         if (m_showSummary && m_sumText.isEmpty() && !m_summaryMethod && !m_footerMethod && m_footer.isEmpty())
             if (auto *cell = item(m_display.size(), 0))
                 cell->setText(EConfigProvider::textFor(this, "Total"));

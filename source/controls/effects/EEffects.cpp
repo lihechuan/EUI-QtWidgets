@@ -307,9 +307,7 @@ bool EDivider::refreshContent()
     const QPointer<QWidget> content(m_content);
     m_label->setFont(font());
     m_label->setColor(m_textColor.isValid() ? m_textColor : QColor(ETheme::instance()->dark() ? "#ffffff" : "#141414"));
-    EText measure(m_text);
-    measure.setFont(font());
-    const auto natural = QSize(measure.sizeHint().width(), m_label->minimumSizeHint().height());
+    const auto natural = labelSize();
     auto custom        = content ? content->sizeHint() : QSize(0, 0);
     if (!guard)
         return false;
@@ -317,17 +315,19 @@ bool EDivider::refreshContent()
         return true;
     if (content)
         custom = custom.expandedTo(content->minimumSize()).expandedTo(QSize(0, 0));
-    const int available  = qMax(0, width() - 2 * m_contentSpacing);
-    const int labelWidth = qMin(qMax(natural.width(), custom.width()), available);
-    const qreal left     = m_position & Qt::AlignLeft    ? 0
-                           : m_position & Qt::AlignRight ? qMax(0, width() - labelWidth)
-                                                         : qMax(qreal(0), (width() - labelWidth) / 2.);
-    m_label->setGeometry(
-        qRound(left), qRound(height() / 2.) - qRound(natural.height() / 2.), labelWidth, natural.height());
+    const int available = qMax(0, width() - 2 * m_contentSpacing);
+    m_labelWidth        = qMin(qMax(natural.width(), qreal(custom.width())), qreal(available));
+    const qreal left    = m_position & Qt::AlignLeft    ? 0
+                          : m_position & Qt::AlignRight ? width() - m_labelWidth
+                                                        : (width() - m_labelWidth) / 2.;
+    m_label->setGeometry(qRound(left),
+                         qRound(height() / 2.) - qRound(natural.height() / 2.),
+                         qCeil(m_labelWidth),
+                         qRound(natural.height()));
     if (!guard)
         return false;
     m_label->setProperty("euiTextOffsetX", left - qRound(left));
-    m_label->setVisible(!m_vertical && !m_content && !m_text.isEmpty());
+    m_label->setVisible(m_labelWidth > 0 && !m_vertical && !m_content && !m_text.isEmpty());
     if (!guard)
         return false;
     if (m_contentLayer)
@@ -407,14 +407,19 @@ void EDivider::resizeEvent(QResizeEvent *event)
     if (guard)
         refreshContent();
 }
-QSize EDivider::sizeHint() const
+QSizeF EDivider::labelSize() const
 {
     EText measure(m_text);
     measure.setFont(font());
-    auto label = measure.sizeHint();
-    label.setHeight(m_label->minimumSizeHint().height());
-    const auto metrics = label.expandedTo(
-        m_content ? m_content->sizeHint().expandedTo(m_content->minimumSize()).expandedTo(QSize(0, 0)) : QSize(0, 0));
+    return QSizeF(measure.layoutText(nullptr, 1000000).width(), m_label->minimumSizeHint().height());
+}
+QSize EDivider::sizeHint() const
+{
+    const auto label = labelSize();
+    const auto metrics =
+        QSize(qCeil(label.width()), qRound(label.height()))
+            .expandedTo(m_content ? m_content->sizeHint().expandedTo(m_content->minimumSize()).expandedTo(QSize(0, 0))
+                                  : QSize(0, 0));
     const bool content = !m_vertical && (m_content || !m_text.isEmpty());
     return m_vertical ? QSize(qCeil(m_lineWidth), m_verticalHeight)
                       : QSize(qMax(100, content ? metrics.width() + 2 * m_contentSpacing : 0),
@@ -447,10 +452,7 @@ void EDivider::paintDivider(QPainter &painter) const
 {
     const QColor color  = m_color.isValid() ? m_color : EControlStyle::tokens().border;
     const bool content  = !m_vertical && (m_content || !m_text.isEmpty());
-    const int textWidth = m_label->width();
-    const qreal left    = m_position & Qt::AlignLeft    ? 0
-                          : m_position & Qt::AlignRight ? qMax(0, width() - textWidth)
-                                                        : qMax(qreal(0), (width() - textWidth) / 2.);
+    const qreal left    = m_label->x() + m_label->property("euiTextOffsetX").toDouble();
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     const qreal half = (m_lineWidth + int(m_lineWidth) % 2) / 2;
 #else
@@ -471,7 +473,7 @@ void EDivider::paintDivider(QPainter &painter) const
                 QRectF(0, qRound(height() / 2.) - half, qMax(qreal(0), left - m_contentSpacing), m_lineWidth),
                 0,
                 color);
-            const qreal right = qMin(qreal(width()), left + textWidth + m_contentSpacing);
+            const qreal right = qMin(qreal(width()), left + m_labelWidth + m_contentSpacing);
             EControlStyle::drawSurface(
                 painter, QRectF(right, qRound(height() / 2.) - half, width() - right, m_lineWidth), 0, color);
         }
@@ -512,7 +514,7 @@ void EDivider::paintDivider(QPainter &painter) const
                 path.lineTo(content ? qMax(qreal(0), left - m_contentSpacing) : width(), height() / 2. + offset);
                 if (content)
                 {
-                    path.moveTo(left + textWidth + m_contentSpacing, height() / 2. + offset);
+                    path.moveTo(left + m_labelWidth + m_contentSpacing, height() / 2. + offset);
                     path.lineTo(width(), height() / 2. + offset);
                 }
             }

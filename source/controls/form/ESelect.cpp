@@ -149,7 +149,10 @@ ESelect::ESelect(QWidget *parent) : QComboBox(parent)
                 const QPointer<ESelect> guard(this);
                 refreshPopup();
                 if (guard)
+                {
+                    updateEditor();
                     update();
+                }
             });
     connect(this,
             QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -692,6 +695,8 @@ void ESelect::setPlaceholderText(const QString &text)
 {
     setProperty("euiOwnPlaceholder", true);
     QComboBox::setPlaceholderText(text);
+    if (lineEdit())
+        lineEdit()->setPlaceholderText(text);
 }
 void ESelect::setValueOnClear(std::function<QVariant()> factory)
 {
@@ -1178,7 +1183,16 @@ void ESelect::updateEditor()
         lineEdit()->setStyleSheet(QStringLiteral("border:0;padding:0;min-height:0;background:transparent;"));
         lineEdit()->setFont(EControlStyle::font(int(m_size)));
         const int padding = EControlStyle::padding(int(m_size));
-        const int prefix  = m_prefixIcon > 0 ? 22 : 0;
+        const bool time   = qobject_cast<ETimeSelect *>(this);
+        const int prefix  = (m_prefixIcon > 0 ? 22 : 0) + (time ? 4 : 0);
+        if (time)
+        {
+            const auto tokens = EControlStyle::tokens();
+            auto colors       = lineEdit()->palette();
+            colors.setColor(QPalette::PlaceholderText, tokens.textSecondary);
+            colors.setColor(QPalette::Disabled, QPalette::PlaceholderText, tokens.textDisabled);
+            lineEdit()->setPalette(colors);
+        }
         lineEdit()->setGeometry(padding - 2 + prefix, 0, qMax(0, width() - 2 * padding - 28 - prefix), height());
     }
 }
