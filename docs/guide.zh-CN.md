@@ -209,7 +209,7 @@ Qt Creator 打开根目录 `CMakeLists.txt` 后，在运行配置中选择 `exam
 
 右上角“检查更新”使用 GitHub 发布元数据，显示状态和进度；可下载匹配的 Widgets 免安装包、验证 SHA-256、暂存并重启。重启未确认成功时回滚。资源名必须为 `EUI-QtWidgets-Gallery-VERSION-PLATFORM-ARCH-qtMAJOR-portable.zip`，Windows 包根目录为 `EUI-QtWidgets-Gallery`，入口为 `EUI-QtWidgets-Gallery.exe`，并包含匹配 Qt 主版本的运行库、`platforms/qwindows.dll` 和 `qt.conf`。源码构建输出受开发目录保护，不能直接原地安装更新。原 QML Gallery 包不会被选作 Widgets 更新。
 
-Qt Widgets 版 1.4.0 提供源码。更新源码构建的 Gallery 时，请同步仓库后重新编译。更新器目前从 [EUI 主仓库的发行版](https://github.com/lihechuan/EUI/releases)查找 Widgets 专用包，不能使用 QML Gallery 的安装包更新本版。
+Qt Widgets 版 1.4.1 提供源码。更新源码构建的 Gallery 时，请同步仓库后重新编译。更新器目前从 [EUI 主仓库的发行版](https://github.com/lihechuan/EUI/releases)查找 Widgets 专用包，不能使用 QML Gallery 的安装包更新本版。
 
 ## 6. 常见问题
 

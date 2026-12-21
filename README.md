@@ -12,7 +12,7 @@ The bilingual Gallery includes **152 components and 864 interactive examples**. 
 
 ## Build the Gallery
 
-Version **1.4.0** is available as source. The following commands use Windows x64, Developer PowerShell, CMake 3.20+, Ninja, and a C++17 compiler matching your desktop Qt Kit. The project has been tested with Qt 5.15.2 and 6.8.3 on Windows.
+Version **1.4.1** is available as source. The following commands use Windows x64, Developer PowerShell, CMake 3.20+, Ninja, and a C++17 compiler matching your desktop Qt Kit. The project has been tested with Qt 5.15.2 and 6.8.3 on Windows.
 
 | Feature | Qt modules | CMake setting |
 | --- | --- | --- |

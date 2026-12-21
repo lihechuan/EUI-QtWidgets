@@ -12,7 +12,7 @@ EUI-QtWidgets 是用于桌面应用的 C++17 原生 Qt Widgets 组件库，提�
 
 ## 构建并运行 Gallery
 
-**1.4.0** 提供源码。下面的命令适用于 Windows x64 的开发者 PowerShell，需安装 CMake 3.20 及以上版本、Ninja 和与桌面 Qt Kit 匹配的 C++17 编译器。已在 Windows 上验证 Qt 5.15.2 和 6.8.3。
+**1.4.1** 提供源码。下面的命令适用于 Windows x64 的开发者 PowerShell，需安装 CMake 3.20 及以上版本、Ninja 和与桌面 Qt Kit 匹配的 C++17 编译器。已在 Windows 上验证 Qt 5.15.2 和 6.8.3。
 
 | 功能 | Qt 模块 | CMake 配置 |
 | --- | --- | --- |

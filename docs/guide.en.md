@@ -209,7 +209,7 @@ Open the root `CMakeLists.txt` in Qt Creator, choose `example` as the run target
 
 Check for updates uses GitHub release metadata and displays status/progress. It downloads matching Widgets portable packages, verifies SHA-256, stages files, and restarts; missing startup acknowledgement triggers rollback. Assets must use `EUI-QtWidgets-Gallery-VERSION-PLATFORM-ARCH-qtMAJOR-portable.zip`. Windows packages require the root directory `EUI-QtWidgets-Gallery`, executable `EUI-QtWidgets-Gallery.exe`, matching Qt runtime libraries, `platforms/qwindows.dll`, and `qt.conf`. Development output directories are protected from in-place update. Original QML Gallery packages are excluded.
 
-Version 1.4.0 is distributed as source for Qt Widgets. To update a source build, update your checkout and rebuild it. The updater currently checks the [main EUI releases](https://github.com/lihechuan/EUI/releases) for Widgets-specific packages. The QML Gallery downloads cannot update this edition.
+Version 1.4.1 is distributed as source for Qt Widgets. To update a source build, update your checkout and rebuild it. The updater currently checks the [main EUI releases](https://github.com/lihechuan/EUI/releases) for Widgets-specific packages. The QML Gallery downloads cannot update this edition.
 
 ## 6. Troubleshooting
 
