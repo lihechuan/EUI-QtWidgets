@@ -4,15 +4,28 @@ English | [简体中文](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md)
 
 EUI-QtWidgets is a Qt Widgets component library for desktop applications, with forms, data tables, navigation, charts, image comparison, a scheduler, a task board, a rich text editor, and shared light and dark themes. The Gallery provides interactive examples, copyable C++ source, and API references.
 
+[Compare and download](https://easy-ui.cn/en/versions.html#qtwidgets) · [C++ / Qt Quick](https://github.com/lihechuan/EUI) · [Python / PySide6](https://github.com/lihechuan/EUI-PySide6)
+
 ## Preview
 
-![EUI-QtWidgets Gallery showing button progress, theme switching and C++ source](docs/screenshots/gallery-demo-en.gif)
+![EUI-QtWidgets Gallery showing button progress, theme switching and C++ source](docs/screenshots/1.4.1/gallery-demo-en.gif)
 
 Start a task in the button example, switch between light and dark themes, and open the example's C++ source. See [all screenshots](docs/screenshots/README.md) for more components.
 
 ## Try the Gallery
 
-The Qt Widgets edition of EUI 1.4.1 is available as source. [Build and run the Gallery](#build-from-source) to explore 152 component pages and 872 interactive examples.
+Download the installer or portable archive for your system and architecture from [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases) to explore 152 component pages and 872 interactive examples. Install the Gallery or extract the complete ZIP, keeping its libraries and subdirectories together. The packaged Gallery runs without a Qt SDK.
+
+Direct downloads for [v1.4.1](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.4.1)
+
+| System | Architecture | Installer | Portable |
+| --- | --- | --- | --- |
+| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-portable.zip) |
+| Windows | x86 (32-bit) | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-portable.zip) |
+| macOS | Apple Silicon (arm64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6-portable.zip) |
+| macOS | Intel (x64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6-portable.zip) |
+
+Verify downloads against [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/SHA256SUMS.txt). This release does not include a Linux package.
 
 Search for a component, try its examples, and select **Show source** or **Copy source**. The API section lists the component's public declarations. Use the controls at the top right to switch languages and themes.
 
@@ -83,19 +96,27 @@ To share an SDK between applications, follow the [installation guide](docs/guide
 
 ## More components
 
-![Task board in the dark theme](docs/screenshots/gallery-taskboard-dark.png)
+![Task board with draggable cards](docs/screenshots/1.4.1/task-board-en.png)
 
-![Drag the divider to compare images](docs/screenshots/compare-en.png)
+![Drag the divider to compare images](docs/screenshots/1.4.1/compare-en.png)
 
-![Line and area charts](docs/screenshots/chart-en.png)
+![Apache ECharts dual-axis bar and line chart](docs/screenshots/1.4.1/echarts-mixed-en.png)
 
-![Monthly scheduler](docs/screenshots/scheduler-en.png)
+![Apache ECharts Sankey diagram in dark mode](docs/screenshots/1.4.1/echarts-sankey-dark-en.png)
 
-![Step-by-step wizard](docs/screenshots/wizard-en.png)
+![Apache ECharts sunburst chart](docs/screenshots/1.4.1/echarts-sunburst-en.png)
+
+![Table with avatars, sorting, and pagination](docs/screenshots/1.4.1/table-en.png)
+
+![Monthly scheduler](docs/screenshots/1.4.1/scheduler-en.png)
+
+![Command search and selection](docs/screenshots/1.4.1/command-palette-en.png)
+
+![Step navigation and validation](docs/screenshots/1.4.1/wizard-en.png)
 
 See [all screenshots](docs/screenshots/README.md) or open a C++ declaration from the [component index](docs/component-alignment.en.md). The [usage guide](docs/guide.en.md) and [example sources](example/) cover more controls.
 
-The [migration notes](docs/migration.en.md) describe differences from Qt Quick. For Qt Quick applications, see [EUI for C++](https://github.com/lihechuan/EUI) or [EUI for Python](https://github.com/lihechuan/EUI-PySide6). The [website](https://easy-ui.cn/en/versions.html#qtwidgets) links to each edition.
+The [migration notes](docs/migration.en.md) cover differences from Qt Quick. See the [release process](docs/release-process.en.md) for packaging instructions.
 
 ## Feedback
 

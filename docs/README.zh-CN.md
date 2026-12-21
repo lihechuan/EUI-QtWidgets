@@ -4,15 +4,28 @@
 
 EUI-QtWidgets 是面向 Qt Widgets 桌面应用的组件库，提供表单、数据表格、导航、图表、图片对比、事件排程、任务看板、富文本编辑和统一的明暗主题。Gallery 包含交互示例、可复制的 C++ 源码和 API 参考。
 
+[版本对比与下载](https://easy-ui.cn/versions.html#qtwidgets) · [C++ / Qt Quick](https://github.com/lihechuan/EUI) · [Python / PySide6](https://github.com/lihechuan/EUI-PySide6)
+
 ## 界面预览
 
-![EUI-QtWidgets Gallery 交互演示，展示按钮进度、明暗主题切换和 C++ 源码](screenshots/gallery-demo-zh.gif)
+![EUI-QtWidgets Gallery 交互演示，展示按钮进度、明暗主题切换和 C++ 源码](screenshots/1.4.1/gallery-demo-zh.gif)
 
 在按钮示例中启动任务，切换明暗主题，再展开示例的 C++ 源码。更多组件见[全部截图](screenshots/README.md)。
 
 ## 体验 Gallery
 
-Qt Widgets 版 1.4.1 提供源码。按[从源码运行](#从源码运行)构建并启动 Gallery，即可浏览 152 个组件页面和 872 组交互示例。
+从 [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases) 下载匹配系统和架构的安装包或免安装包，即可浏览 152 个组件页面、872 组交互示例。安装后启动 Gallery，或完整解压 ZIP 并保留所有运行库和子目录。运行打包版无需安装 Qt SDK。
+
+[v1.4.1](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.4.1) 直接下载
+
+| 系统 | 架构 | 安装包 | 免安装包 |
+| --- | --- | --- | --- |
+| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-portable.zip) |
+| Windows | x86（32 位） | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-portable.zip) |
+| macOS | Apple Silicon（arm64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6-portable.zip) |
+| macOS | Intel（x64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6-portable.zip) |
+
+下载后可对照 [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/SHA256SUMS.txt) 校验文件。本版本未提供 Linux 安装包。
 
 搜索组件并操作示例，点击“显示源代码”或“复制源码”。页面下方的 API 列出组件的公开接口，右上角可以切换中英文和明暗主题。
 
@@ -83,19 +96,27 @@ int main(int argc, char **argv)
 
 ## 更多组件
 
-![任务看板的深色主题](screenshots/gallery-taskboard-dark-zh.png)
+![支持任务分列和拖动的任务看板](screenshots/1.4.1/task-board-zh.png)
 
-![拖动分隔线对比图片](screenshots/compare-zh.png)
+![拖动分隔线对比图片](screenshots/1.4.1/compare-zh.png)
 
-![折线图与面积图](screenshots/chart-zh.png)
+![Apache ECharts 柱线双轴组合图](screenshots/1.4.1/echarts-mixed-zh.png)
 
-![按月查看日程](screenshots/scheduler-zh.png)
+![暗色主题下的 Apache ECharts 桑基图](screenshots/1.4.1/echarts-sankey-dark-zh.png)
 
-![分步向导](screenshots/wizard-zh.png)
+![Apache ECharts 旭日图](screenshots/1.4.1/echarts-sunburst-zh.png)
+
+![包含头像、排序和分页的业务表格](screenshots/1.4.1/table-zh.png)
+
+![按月查看日程](screenshots/1.4.1/scheduler-zh.png)
+
+![命令搜索与选择](screenshots/1.4.1/command-palette-zh.png)
+
+![步骤导航和验证](screenshots/1.4.1/wizard-zh.png)
 
 查看[全部截图](screenshots/README.md)，或从[组件目录](component-alignment.zh-CN.md)打开各组件的 C++ 声明。更多用法见[使用指南](guide.zh-CN.md)和[示例源码](../example/)。
 
-[迁移说明](migration.zh-CN.md)介绍 Qt Widgets 与 Qt Quick 版的差异。Qt Quick 项目可使用 [C++ 版 EUI](https://github.com/lihechuan/EUI) 或 [Python 版 EUI](https://github.com/lihechuan/EUI-PySide6)。[官网](https://easy-ui.cn/versions.html#qtwidgets)提供各版本的接入入口。
+[迁移说明](migration.zh-CN.md)介绍 Qt Widgets 与 Qt Quick 的差异。开发者可查阅[发布流程](release-process.zh-CN.md)。
 
 ## 问题反馈
 

@@ -38,8 +38,8 @@ bool writeFile(const QString &path, const QByteArray &content)
 
 ExampleUpdater::ExampleUpdater(QObject *parent, const QString &directory)
     : QObject(parent), m_dark(false), m_stage(QStringLiteral("idle")), m_progress(0), m_lock(nullptr),
-      m_releaseUrl(QStringLiteral("https://api.github.com/repos/lihechuan/EUI/releases/latest")), m_assetSize(0),
-      m_directory(directory.isEmpty() ? QCoreApplication::applicationDirPath() : directory),
+      m_releaseUrl(QStringLiteral("https://api.github.com/repos/lihechuan/EUI-QtWidgets/releases/latest")),
+      m_assetSize(0), m_directory(directory.isEmpty() ? QCoreApplication::applicationDirPath() : directory),
       m_hash(QCryptographicHash::Sha256), m_workspace(nullptr)
 {
 #ifdef Q_OS_MACOS
@@ -182,7 +182,7 @@ bool ExampleUpdater::trustedUrl(const QUrl &url) const
                url.port() == m_releaseUrl.port();
     return url.scheme() == QStringLiteral("https") && url.host() == QStringLiteral("github.com") &&
            url.userInfo().isEmpty() && url.port(443) == 443 && !url.hasQuery() && !url.hasFragment() &&
-           url.path().startsWith(QStringLiteral("/lihechuan/EUI/releases/download/v") + m_latestVersion +
+           url.path().startsWith(QStringLiteral("/lihechuan/EUI-QtWidgets/releases/download/v") + m_latestVersion +
                                  QLatin1Char('/'));
 }
 

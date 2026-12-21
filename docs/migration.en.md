@@ -24,7 +24,7 @@ Local verification uses Windows x64 with Qt 5.15.2 and Qt 6.8.3. Both libraries 
 
 The [appearance matrix](../validation/appearance/README.md) compares pixels and natural dimensions in 2,408 static cases across 43 component types on each kit. Both pass 2,408 / 2,408. Cases include themes, interaction states, fonts, Chinese text, wrapping, elision, line height, and rich text. Latest full-page captures produce 608 images across both kits and light/dark themes, with all four processes exiting normally. Complex pages, overlays, and effects also have focused Windows captures and interaction checks.
 
-Updater fixtures use local HTTP and temporary paths containing Chinese characters, spaces, and an apostrophe. Both kits pass replacement/restart acknowledgement, failed-start rollback, hash rejection, path traversal rejection, and duplicate-path rejection. Only matching Widgets Gallery packages for the current OS, architecture, and Qt major are accepted; development directories are protected. No real online release or user installation was modified.
+Updater fixtures use local HTTP and temporary paths containing Chinese characters, spaces, and an apostrophe. Both kits pass replacement/restart acknowledgement, failed-start rollback, hash rejection, path traversal rejection, and duplicate-path rejection. Only matching Widgets Gallery packages for the current OS, architecture, and Qt major are accepted; development directories are protected. These local checks left user installations untouched. The [release process](release-process.en.md) describes installer, ZIP, and publication checks.
 
 These results cover the recorded cases, rather than every property combination of all 152 entries. Machine records retain `completeEquivalenceVerified: false`. Remaining validation includes:
 
@@ -34,6 +34,6 @@ These results cover the recorded cases, rather than every property combination o
 | Rendering and performance | Other DPRs, system fonts, and backends; sustained dynamic blur and advanced large-model combinations |
 | Media | Local PCM is checked; other codecs, real media, and external services need validation |
 | Platforms | macOS, Linux, other architectures, and complete manual platform file-dialog interaction |
-| Distribution | Formal installer/portable builds and GitHub publication; macOS/Linux updater scripts have not run |
+| Distribution | In-place replacement and rollback of an installed macOS build, and Linux desktop packages |
 
 See the [usage guide](guide.en.md) for building, integration, and configuration, and the [full audit](component-parity-audit.zh-CN.md) for per-component APIs and checks.
