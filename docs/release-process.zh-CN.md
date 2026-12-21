@@ -42,7 +42,7 @@ python3 packaging/package.py --qt-dir "$HOME/Qt/6.8.3/macos" --target macos-arm6
 ## GitHub 发布
 
 1. 推送到 `master` 后，[工作流](../.github/workflows/build.yml)检查文档与发布脚本，并行构建四个目标。PR 和手动运行也会打包，产物保留 14 天。推送的版本标签必须与项目版本匹配。
-2. 每个目标用 Gallery 自带的更新脚本校验并解压 ZIP，移除开发环境的 Qt 路径后在后台渲染表格。Windows 作业还会静默安装 EXE 并比对文件。macOS 作业验证 DMG、应用签名和版本字段。
+2. 每个目标将 SDK 安装到临时目录，编译并链接[独立 CMake 示例](../example/integration/)。用 Gallery 自带的更新脚本校验并解压 ZIP，移除开发环境的 Qt 路径后在后台渲染表格。Windows 作业还会静默安装 EXE 并比对文件。macOS 作业验证 DMG、应用签名和版本字段。
 3. 全部成功后，若当前版本尚未公开，发布作业汇总八个包及 `SHA256SUMS.txt`，创建草稿，上传并重新下载逐一校验，最后公开 `vX.Y.Z`。已公开的同版本附件保持不变。
 4. 打包失败可以修复后再推送。上传中断时优先重跑同一提交的发布作业。已有标签或草稿指向其他提交时流程会停止。发布后检查下载表中的九个链接和全部 SHA-256。
 

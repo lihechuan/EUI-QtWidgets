@@ -102,6 +102,14 @@ jobs:
                   Select-Object -First 8 | ForEach-Object { Write-Output "::error::$_" }
               exit 1
           }
+      - name: Verify the documented CMake integration with the installed SDK
+        shell: pwsh
+        run: |
+          $build = "build/${{ matrix.target }}-package"
+          $sdk = Join-Path $env:RUNNER_TEMP 'widgets-sdk'
+          cmake --install "$build" --prefix "$sdk"
+          cmake -S example/integration -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR;$sdk"
+          cmake --build build/consumer
       - name: Upload verified packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

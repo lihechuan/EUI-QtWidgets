@@ -42,7 +42,7 @@ Each build writes an installer, a portable ZIP, and a checksum manifest for the 
 ## GitHub releases
 
 1. Every push to `master` starts the [workflow](../.github/workflows/build.yml). It checks documentation and release scripts, then builds all four targets in parallel. Pull requests and manual runs also produce packages for 14 days. Version tags must match the project version.
-2. Each job uses the Gallery updater to verify and extract the ZIP, removes the development Qt paths, and renders a table in the background. Windows jobs silently install the EXE and compare files. macOS jobs check the DMG, bundle signature, and version fields.
+2. Each job installs the SDK into a temporary directory and builds the [standalone CMake example](../example/integration/) against it. It uses the Gallery updater to verify and extract the ZIP, removes the development Qt paths, and renders a table in the background. Windows jobs silently install the EXE and compare files. macOS jobs check the DMG, bundle signature, and version fields.
 3. Once all jobs pass, the release job collects eight packages and `SHA256SUMS.txt` for an unpublished version. It uploads the files to a draft, downloads and verifies each file, and publishes `vX.Y.Z`. Previously published files stay intact.
 4. Push a fix to retry a failed build. For interrupted uploads, rerun the release job for the same commit. A conflicting tag or draft stops publication. After publication, check all nine links and every SHA-256 digest.
 
