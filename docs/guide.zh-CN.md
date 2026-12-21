@@ -256,6 +256,10 @@ button->setLoading(true);
 
 ### 4.9 保存预览原图
 
+在 Gallery 中搜索 `EImage`，点击示例中的图片打开预览。
+
+![Qt Widgets Gallery 中的图片加载与预览示例](screenshots/1.4.1/image-zh.png)
+
 `EImage` 和 `EImageViewer` 的 `downloadPreview(destination)` 接受本地路径或通过 `QUrl::fromLocalFile(path).toString()` 构造的地址。保存网络图片时，可用 `downloadBusy()` 查询状态。收到 `downloaded` 后即可读取文件。下载失败会发出 `downloadFailed`，保留原文件，允许重试。
 
 ### 4.10 配置继承与应用服务
@@ -284,7 +288,16 @@ app->modal()->confirm(QStringLiteral("继续操作？"), QStringLiteral("确认"
 
 在左侧搜索中文、英文名称或类型名称。右上角切换语言和明暗主题。示例下方提供 C++ 用法和该组件的公开接口声明；继承的标准 QWidget 接口见 Qt 文档。
 
-全部 152 页提供分组示例，共 872 组，包含原版静态与动态示例的 C++ 对应实现。预览下方的源码栏默认折叠，点击“显示源代码”查看 C++，也可点击“复制源码”。验证范围见[迁移说明](migration.zh-CN.md)。
+152 个组件页面共提供 872 组示例，涵盖原版静态和动态示例的 C++ 实现。以按钮为例，按以下步骤将示例用到自己的应用中。
+
+1. 搜索 `EButton`，在“基础用法”中查看不同样式的按钮。
+2. 点击预览下方的“显示源代码”，对照按钮样式查看 C++ 调用。
+3. 点击“复制源码”，将代码放入自己的窗口，替换父控件和按钮文字。
+4. 对照页面下方的 API，将按钮的 `clicked` 信号连接到应用的处理函数。
+
+![按钮页展开的 C++ 源码面板和复制源码按钮](screenshots/1.4.1/source-zh.png)
+
+可在[功能截图](screenshots/README.md)中查看其他示例的明暗主题，验证范围见[迁移说明](migration.zh-CN.md)。
 
 ### 5.2 从源码定位示例
 

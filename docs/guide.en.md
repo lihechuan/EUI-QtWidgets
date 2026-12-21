@@ -256,6 +256,10 @@ Loading blocks pointer and keyboard activation; `setLoading(false)` restores cus
 
 ### 4.9 Save the original image
 
+Search for `EImage` in the Gallery and click an image in the example to open its preview.
+
+![Image loading and preview examples in the Qt Widgets Gallery](screenshots/1.4.1/image-en.png)
+
 For `EImage` and `EImageViewer`, pass a local path or `QUrl::fromLocalFile(path).toString()` to `downloadPreview(destination)`. Check `downloadBusy()` during a network download. The file is ready to read when `downloaded` is emitted. A failed download emits `downloadFailed`, preserves the existing file, and allows a retry.
 
 ### 4.10 Inherited configuration and application services
@@ -284,7 +288,16 @@ Open **EUI Qt Widgets Gallery** from the Start menu or Applications. For the Win
 
 Search by Chinese, English, or type name. The top right controls switch language and theme. Examples include C++ usage and the component's public declarations; inherited QWidget APIs are documented by Qt.
 
-All 152 pages provide grouped examples, with 872 cases covering C++ counterparts of the reference static and dynamic examples. Select **Show source** to inspect the C++ example or **Copy source** to copy it. See the [migration notes](migration.en.md) for verification coverage.
+The Gallery includes 872 examples across 152 component pages, covering the original static and dynamic examples in C++. To use a button example in your own application, follow these steps.
+
+1. Search for `EButton` and compare the button styles under **Basic usage**.
+2. Select **Show source** below the preview to see the C++ calls for each style.
+3. Select **Copy source**, paste the code into your window, and replace the parent widget and button labels.
+4. Check the API at the bottom of the page and connect the button's `clicked` signal to your handler.
+
+![Expanded C++ source panel and Copy source action on the Button page](screenshots/1.4.1/source-en.png)
+
+See the [feature screenshots](screenshots/README.md) for other examples in both themes and the [migration notes](migration.en.md) for verification coverage.
 
 ### 5.2 Open an example from a source build
 
