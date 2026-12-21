@@ -2,6 +2,10 @@
 
 [中文使用指南](docs/guide.zh-CN.md) · [English guide](docs/guide.en.md) · [Pull requests](https://github.com/lihechuan/EUI-QtWidgets/pulls)
 
+如需反馈问题或提出功能建议，请联系 [xiaojiaqaq@gmail.com](mailto:xiaojiaqaq@gmail.com)。
+
+Email [xiaojiaqaq@gmail.com](mailto:xiaojiaqaq@gmail.com) to report a problem or suggest a feature.
+
 ## 定位问题 / Reproduce the problem
 
 在 Gallery 中按类名搜索组件，记录具体示例、复现步骤、预期和实际结果。若只在自己的应用中复现，可从[独立接入示例](example/integration/)精简出最小工程。请注明系统、Qt Kit、编译器、构建类型和可选模块。界面问题请附主题、缩放比例及截图，移除个人信息和密钥。

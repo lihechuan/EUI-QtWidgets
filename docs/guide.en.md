@@ -1,6 +1,16 @@
-# EUI-QtWidgets usage guide
+# EUI-QtWidgets Usage Guide
 
-English · [简体中文](guide.zh-CN.md) · [Project overview](../README.md) · [Component index](component-alignment.en.md) · [Changelog](../CHANGELOG.md)
+[简体中文](guide.zh-CN.md) | English · [Back to the project](../README.md)
+
+Link `EUI::Widgets` with CMake and create the components in a C++ Qt Widgets application.
+
+| Goal | Follow in order | Success looks like |
+| --- | --- | --- |
+| Try existing components | [Build the Gallery](../README.md#build-from-source) → [Use the Gallery](#5-use-the-gallery) | You can try a component and view its C++ source |
+| Create an application | [Prerequisites](#1-prerequisites) → [Click counter](../README.md#use-in-your-application) | Each click increases the number on the button |
+| Share a library across projects | [Build the library](#2-build-the-library) → [Application integration](#3-application-integration) | The standalone example uses the installed SDK and displays a Save button |
+
+See the [component index](component-alignment.en.md) for C++ declarations and the [changelog](../CHANGELOG.md) for version history.
 
 ## 1. Prerequisites
 
@@ -10,7 +20,7 @@ Widgets, Network, and PrintSupport are required. The default build also uses Web
 
 ## 2. Build the library
 
-Run these commands from the repository root in a Windows developer PowerShell with your Qt Kit path. If you used the [minimal build](../README.md#build-the-gallery), use a fresh build directory or explicitly set both optional modules to `ON` to replace the cached settings.
+Run these commands from the repository root in a Windows developer PowerShell with your Qt Kit path. If you used the [minimal build](../README.md#build-from-source), use a fresh build directory or explicitly set both optional modules to `ON` to replace the cached settings.
 
 ```powershell
 $qtKit = 'D:/Qt/your-desktop-kit'
@@ -194,7 +204,7 @@ app->modal()->confirm(QStringLiteral("Continue?"), QStringLiteral("Confirm"));
 
 Run `example` and search by Chinese, English, or type name. The top right controls switch language and theme. Examples include C++ usage and the component's public declarations; inherited QWidget APIs are documented by Qt.
 
-All 152 pages provide grouped examples, with 872 cases covering C++ counterparts of the reference static and dynamic examples. Source panels start collapsed: choose Show source to inspect C++, or copy it directly. See the migration status for verification coverage.
+All 152 pages provide grouped examples, with 872 cases covering C++ counterparts of the reference static and dynamic examples. Select **Show source** to inspect the C++ example or **Copy source** to copy it. See the migration status for verification coverage.
 
 ```powershell
 & ./bin/Release/example.exe --language zh --component ETable

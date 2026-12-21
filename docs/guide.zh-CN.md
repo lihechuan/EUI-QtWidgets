@@ -1,6 +1,16 @@
 # EUI-QtWidgets 使用指南
 
-[English](guide.en.md) · 简体中文 · [项目简介](README.zh-CN.md) · [组件目录](component-alignment.zh-CN.md) · [更新记录](../CHANGELOG.md)
+简体中文 | [English](guide.en.md) · [返回首页](README.zh-CN.md)
+
+使用 CMake 链接 `EUI::Widgets`，即可在 C++ 应用中创建 Qt Widgets 组件。
+
+| 目标 | 按顺序完成 | 完成标志 |
+| --- | --- | --- |
+| 体验已有组件 | [从源码运行](README.zh-CN.md#从源码运行) → [使用 Gallery](#5-使用-gallery) | 可以操作组件并查看 C++ 源码 |
+| 创建自己的应用 | [环境准备](#1-环境准备) → [点击计数示例](README.zh-CN.md#接入自己的应用) | 每次点击，按钮上的数字加一 |
+| 多个项目共用组件库 | [构建组件库](#2-构建组件库) → [接入自己的应用](#3-接入自己的应用) | 独立示例使用已安装的 SDK，运行后显示 Save 按钮 |
+
+在[组件目录](component-alignment.zh-CN.md)中查看 C++ 声明，各版本的变化见[更新记录](../CHANGELOG.md)。
 
 ## 1. 环境准备
 
@@ -10,7 +20,7 @@
 
 ## 2. 构建组件库
 
-在 Windows 开发者 PowerShell 中进入仓库根目录，将 Qt Kit 路径换成实际目录。若已按[最小依赖方式](README.zh-CN.md#构建并运行-gallery)构建过 Gallery，换一个构建目录或显式将两个可选模块设为 `ON`，避免沿用缓存的关闭选项。
+在 Windows 开发者 PowerShell 中进入仓库根目录，将 Qt Kit 路径换成实际目录。若已按[最小依赖方式](README.zh-CN.md#从源码运行)构建过 Gallery，换一个构建目录或显式将两个可选模块设为 `ON`，避免沿用缓存的关闭选项。
 
 ```powershell
 $qtKit = 'D:/Qt/your-desktop-kit'
@@ -194,7 +204,7 @@ app->modal()->confirm(QStringLiteral("继续操作？"), QStringLiteral("确认"
 
 运行 `example`，在左侧搜索中文、英文名称或类型名称。右上角切换语言和明暗主题。示例下方提供 C++ 用法和该组件的公开接口声明；继承的标准 QWidget 接口见 Qt 文档。
 
-全部 152 页提供分组示例，共 872 组，包含原版静态与动态示例的 C++ 对应实现。预览下方的源码栏默认折叠，点击“展开源码”查看 C++，也可直接复制源码。验证范围见迁移状态。
+全部 152 页提供分组示例，共 872 组，包含原版静态与动态示例的 C++ 对应实现。预览下方的源码栏默认折叠，点击“显示源代码”查看 C++，也可点击“复制源码”。验证范围见迁移状态。
 
 ```powershell
 & ./bin/Release/example.exe --language zh --component ETable
