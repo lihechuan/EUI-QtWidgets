@@ -194,7 +194,7 @@ app->modal()->confirm(QStringLiteral("Continue?"), QStringLiteral("Confirm"));
 
 Run `example` and search by Chinese, English, or type name. The top right controls switch language and theme. Examples include C++ usage and the component's public declarations; inherited QWidget APIs are documented by Qt.
 
-All 152 pages provide grouped examples, with 864 cases covering C++ counterparts of the reference static and dynamic examples. Source panels start collapsed: choose Show source to inspect C++, or copy it directly. See the migration status for verification coverage.
+All 152 pages provide grouped examples, with 872 cases covering C++ counterparts of the reference static and dynamic examples. Source panels start collapsed: choose Show source to inspect C++, or copy it directly. See the migration status for verification coverage.
 
 ```powershell
 & ./bin/Release/example.exe --language zh --component ETable

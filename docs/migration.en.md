@@ -2,7 +2,7 @@
 
 English | [简体中文](migration.zh-CN.md)
 
-This is an independent C++17 / Qt Widgets implementation. Production components and the Gallery do not load QML or link the original EUI plugin. All 152 public Gallery entries have pages with 864 runnable grouped examples, copyable C++ source, and public declarations. The current reference contains 804 examples when routes and dynamic definitions are counted.
+This is an independent C++17 / Qt Widgets implementation. Production components and the Gallery do not load QML or link the original EUI plugin. All 152 public Gallery entries have pages with 872 runnable grouped examples, copyable C++ source, and public declarations. The Qt Quick Gallery shows 840 example cards across the same 152 pages.
 
 The feature and example gaps recorded by the full audit have been implemented, including complex forms, data models, navigation overlays, feedback services, effects, and configuration inheritance. Native C++ methods, Qt signals, QWidget slots, and factories express the original QML properties, delegates, and composition. See the [full audit](component-parity-audit.zh-CN.md) and [152-entry inventory](component-alignment.en.md) for individual records.
 
@@ -20,7 +20,7 @@ The feature and example gaps recorded by the full audit have been implemented, i
 
 ## Verification and limits
 
-Local verification uses Windows x64 with Qt 5.15.2 and Qt 6.8.3. Both libraries and Galleries build. Existing temporary background checks report `inspection passed` and export 864 actual examples on each kit. All 864 example snippets compile separately on both kits. Checks and captures run in the background; no formal test program was added.
+Local verification uses Windows x64 with Qt 5.15.2 and Qt 6.8.3. Both libraries and Galleries build. For 1.4.1, both kits display 872 preview cards across 152 pages. The earlier compilation check covered 864 C++ snippets on each kit. Checks and captures run in the background; no formal test program was added.
 
 The [appearance matrix](../validation/appearance/README.md) compares pixels and natural dimensions in 2,408 static cases across 43 component types on each kit. Both pass 2,408 / 2,408. Cases include themes, interaction states, fonts, Chinese text, wrapping, elision, line height, and rich text. Latest full-page captures produce 608 images across both kits and light/dark themes, with all four processes exiting normally. Complex pages, overlays, and effects also have focused Windows captures and interaction checks.
 

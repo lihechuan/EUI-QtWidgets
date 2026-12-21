@@ -4,7 +4,7 @@ English · [简体中文](docs/README.zh-CN.md) · [Guide](docs/guide.en.md) · 
 
 Build C++17 desktop applications with native Qt Widgets. EUI-QtWidgets provides forms, editable tables, navigation, charts, a scheduler, a task board, and shared light and dark themes. Link the static library with `EUI::Widgets`. Your application needs no QML engine or EUI plugin.
 
-The bilingual Gallery includes **152 components and 864 interactive examples**. Search for a class such as `ETable`, try an example, then select **Show source** to see the C++ code. Each page also lists the component's public API.
+The bilingual Gallery includes **152 components and 872 interactive examples**. Search for a class such as `ETable`, try an example, then select **Show source** to see the C++ code. Each page also lists the component's public API.
 
 ![The Qt Widgets Gallery with an input, an editable table and a theme switch](docs/screenshots/gallery-en.png)
 
