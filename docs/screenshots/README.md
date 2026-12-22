@@ -6,9 +6,9 @@
 
 These screenshots show the native Qt Widgets Gallery 1.4.1 in both languages and themes.
 
-**12 秒交互演示 / 12-second interaction demo**　[中文](1.4.1/gallery-demo-zh.gif) · [English](1.4.1/gallery-demo-en.gif)
+**15 秒交互演示 / 15-second interaction demo**　[中文](1.4.1/gallery-demo-zh.gif) · [English](1.4.1/gallery-demo-en.gif)
 
-在按钮示例中启动任务，切换主题并展开 C++ 源码。 / Start a task, switch themes, and view the C++ example.
+编辑表格，切换主题并展开 C++ 源码。 / Edit a table, switch themes, and view the C++ example.
 
 | 组件 / Component | 浅色 / Light | 深色 / Dark | 展示功能 / Feature |
 | --- | --- | --- | --- |

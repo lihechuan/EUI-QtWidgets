@@ -108,6 +108,8 @@ ECommandPalette::ECommandPalette(QWidget *parent)
       m_scroll(new EScrollbar(this))
 {
     setWindowFlags(Qt::Popup | Qt::FramelessWindowHint);
+    if (parent)
+        setLocale(parent->locale());
     setAttribute(Qt::WA_TranslucentBackground);
     auto *box = new QVBoxLayout(this);
     box->setContentsMargins(12, 12, 12, 12);

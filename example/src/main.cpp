@@ -9,6 +9,12 @@
 
 int main(int argc, char **argv)
 {
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    // Keep Qt 5's synthesized DemiBold for Windows fonts without a semibold face.
+    const auto platform = qgetenv("QT_QPA_PLATFORM");
+    if (platform.isEmpty() || platform == "windows")
+        qputenv("QT_QPA_PLATFORM", "windows:fontengine=gdi");
+#endif
 #if !defined(Q_OS_WIN) || (defined(EUI_WITH_WEBENGINE) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 #if defined(Q_OS_WIN) && defined(QT_OPENGL_DYNAMIC) && defined(QT_OPENGL_ES_2_ANGLE)
@@ -46,14 +52,7 @@ int main(int argc, char **argv)
     parser.addOption({"update-failed", "Report an update rollback"});
     parser.process(app);
     EUI::ETheme::instance()->setDark(parser.isSet("dark"));
-    const auto applyFont = [&app]
-    {
-        auto font = app.font();
-        font.setPixelSize(14);
-        app.setFont(font);
-    };
-    QObject::connect(EUI::ETheme::instance(), &EUI::ETheme::changed, &app, applyFont);
-    applyFont();
+    installGalleryStyle();
     ExampleWindow window(parser.value("language") != "en");
     const auto component = parser.value("component");
     if (!component.isEmpty() && component.compare("overview", Qt::CaseInsensitive) != 0 &&

@@ -35,6 +35,7 @@ EText *overviewText(
     font.setPixelSize(pixels);
     font.setWeight(weight);
     text->setFont(font);
+    applyGalleryTextMetrics(text);
     text->setWordWrap(true);
     const auto refresh = [text, muted]
     { text->setColor(muted ? overviewColor("#686a70", "#aaaaaf") : overviewColor("#202124", "#f3f3f3")); };
@@ -701,7 +702,7 @@ void ExampleWindow::showOverview()
         title->addWidget(titleText, 1);
         card->addWidget(title);
         auto *description = overviewText(galleryText(descriptions[i], m_chinese), card, 14, true);
-        description->setLineHeight(1.45);
+        applyGalleryTextMetrics(description, 1.45);
         description->setMinimumHeight(40);
         card->addWidget(description);
         auto *preview = new OverviewPreview(card);

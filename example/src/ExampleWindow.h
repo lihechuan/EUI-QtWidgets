@@ -7,6 +7,9 @@
 
 class ExampleUpdater;
 
+void installGalleryStyle();
+void applyGalleryTextMetrics(EUI::EText *text, qreal spacing = 1);
+
 class ExampleWindow : public QMainWindow
 {
     Q_OBJECT

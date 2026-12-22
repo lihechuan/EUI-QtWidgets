@@ -26,6 +26,8 @@ namespace EUI
 {
 namespace
 {
+constexpr int spinBoxPadding = 6;
+
 class SpinBoxSlotEffect : public QGraphicsEffect
 {
 public:
@@ -143,6 +145,7 @@ ESpinBox::ESpinBox(QWidget *parent)
     for (auto *button : {m_up, m_down})
     {
         button->setFocusPolicy(Qt::NoFocus);
+        button->setProperty("euiCustomButtonPainting", true);
         button->setStyleType(EStyle::Default);
         button->setObjectName(button == m_up ? "spinBoxIncrease" : "spinBoxDecrease");
         button->installEventFilter(this);
@@ -789,8 +792,7 @@ QAbstractSpinBox::StepEnabled ESpinBox::stepEnabled() const
 }
 QSize ESpinBox::sizeHint() const
 {
-    const int inset     = QT_VERSION < QT_VERSION_CHECK(6, 0, 0) ? 6 : 1;
-    const int indicator = indicatorWidth() + inset;
+    const int indicator = indicatorWidth() + spinBoxPadding;
     const int padding   = EControlStyle::padding(int(m_size));
     const int left      = m_controls && m_controlsPosition == "both" ? indicator : padding;
     const int right     = m_controls ? indicator : padding;
@@ -839,9 +841,8 @@ void ESpinBox::refresh()
     const int right        = m_controls ? buttonWidth : 0;
     const int left         = m_controls && m_controlsPosition == "both" ? buttonWidth : 0;
     const int padding      = EControlStyle::padding(int(m_size));
-    const int inset        = QT_VERSION < QT_VERSION_CHECK(6, 0, 0) ? 6 : 1;
-    const int leftPadding  = left ? left + inset : padding;
-    const int rightPadding = right ? right + inset : padding;
+    const int leftPadding  = left ? left + spinBoxPadding : padding;
+    const int rightPadding = right ? right + spinBoxPadding : padding;
     const int prefixWidth  = m_prefix ? m_prefix->sizeHint().width() + 6 : 0;
     const int suffixWidth  = m_suffix ? m_suffix->sizeHint().width() + 6 : 0;
     if (auto *validator = lineEdit()->findChild<QDoubleValidator *>("spinBoxValidator"))
@@ -882,9 +883,8 @@ void ESpinBox::refresh()
         widget->setGeometry(x, qFloor(y), width, hint.height());
         widget->setProperty("euiLayoutRect", QRectF(x, y, width, hint.height()));
     };
-    const int slotInset = QT_VERSION < QT_VERSION_CHECK(6, 0, 0) ? 0 : 1;
-    positionSlot(m_prefix, leftPadding - (left ? slotInset : 0), prefixWidth - 6);
-    positionSlot(m_suffix, width() - rightPadding - suffixWidth + 6 + (right ? slotInset : 0), suffixWidth - 6);
+    positionSlot(m_prefix, leftPadding, prefixWidth - 6);
+    positionSlot(m_suffix, width() - rightPadding - suffixWidth + 6, suffixWidth - 6);
     m_up->setVisible(m_controls);
     m_down->setVisible(m_controls);
     if (m_controlsPosition == "right")
@@ -1179,16 +1179,15 @@ bool ESpinBox::eventFilter(QObject *object, QEvent *event)
         layout.endLayout();
         if (line.isValid())
         {
-            const qreal x = line.naturalTextWidth() > available ? -int(line.cursorToX(text.size()) - available) : 0;
-            const int verticalPadding = QT_VERSION < QT_VERSION_CHECK(6, 0, 0) ? 6 : 0;
-            const qreal top           = height() - verticalPadding * 2 < line.height()
-                                            ? height() - verticalPadding - line.height() - lineEdit()->y()
-                                            : (lineEdit()->height() - line.height()) / 2.;
-            const qreal y             = top - line.ascent() + QFontMetricsF(painter.font()).ascent();
+            const qreal x   = line.naturalTextWidth() > available ? available - line.cursorToX(text.size()) : 0;
+            const qreal top = height() - spinBoxPadding * 2 < line.height()
+                                  ? height() - spinBoxPadding - line.height() - lineEdit()->y()
+                                  : (lineEdit()->height() - line.height()) / 2.;
+            const qreal y   = top - line.ascent() + QFontMetricsF(painter.font()).ascent();
             painter.setClipRect(QRect(prefixWidth,
-                                      verticalPadding - lineEdit()->y(),
+                                      spinBoxPadding - lineEdit()->y(),
                                       qMax(0, available),
-                                      qMax(0, height() - verticalPadding * 2)));
+                                      qMax(0, height() - spinBoxPadding * 2)));
             const QPointF origin(prefixWidth + x, y);
             painter.save();
             if (lineEdit()->hasSelectedText())

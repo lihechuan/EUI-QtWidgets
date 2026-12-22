@@ -425,7 +425,7 @@ void EDock::setItems(const QStringList &items)
 QSize EDock::sizeHint() const
 {
     const int count   = m_model.size();
-    const int padding = 16 + qCeil(m_itemSize * (m_magnification - 1));
+    const int padding = 16 + qCeil(m_itemSize * m_magnification) - m_itemSize;
     const int length  = count * m_itemSize + qMax(0, count - 1) * 8;
     return vertical() ? QSize(m_itemSize + padding, length + padding) : QSize(length + padding, m_itemSize + padding);
 }

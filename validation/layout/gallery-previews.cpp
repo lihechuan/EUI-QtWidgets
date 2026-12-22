@@ -15,9 +15,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     app.setStyle("Fusion");
     ETheme::instance()->apply();
-    auto font = app.font();
-    font.setPixelSize(14);
-    app.setFont(font);
+    installGalleryStyle();
     ExampleWindow window;
     window.setAttribute(Qt::WA_DontShowOnScreen);
     auto *content = window.findChild<EScrollbar *>("galleryContent");
@@ -72,6 +70,44 @@ int main(int argc, char **argv)
         QTest::qWait(60);
         return content->widget();
     };
+    if (QApplication::platformName() == "windows" && app.font().family() == "Microsoft YaHei UI")
+    {
+        const auto checkTypography = [&](const QString &name, int panelY, int previewY)
+        {
+            auto *page    = open(name);
+            auto *heading = page->findChild<EText *>("galleryComponentTitle");
+            auto *panel   = page->findChildren<QWidget *>("galleryExamplePanel").value(0);
+            auto *preview = panel ? panel->findChild<QWidget *>("galleryPreview") : nullptr;
+            check(heading && heading->height() == 39, "Gallery title line height");
+            check(panel && panel->mapTo(page, QPoint()).y() == panelY, "First example panel position");
+            check(preview && preview->mapTo(page, QPoint()).y() == previewY, "First preview position");
+        };
+        checkTypography("EButton", 153, 208);
+        checkTypography("EInput", 202, 257);
+        checkTypography("ETable", 153, 275);
+    }
+    {
+        auto *dialog = open("ECommandPalette")->findChild<ECommandPalette *>();
+        check(dialog, "Missing command palette");
+        if (dialog)
+        {
+            dialog->setAttribute(Qt::WA_DontShowOnScreen);
+            dialog->open();
+            QTest::qWait(50);
+            const auto shade = window.grab(QRect(800, 112, 1, 1)).toImage().pixelColor(0, 0);
+            check(qAbs(shade.red() - 144) <= 1 && qAbs(shade.green() - 144) <= 1 && qAbs(shade.blue() - 146) <= 1,
+                  "Command palette dimming differs from the Gallery canvas");
+            dialog->close();
+        }
+        for (bool chinese : {false, true})
+        {
+            window.setChinese(chinese);
+            auto *palette = open("ECommandPalette")->findChild<ECommandPalette *>();
+            auto *input   = palette ? palette->findChild<EInput *>() : nullptr;
+            check(input && input->placeholderText() == EConfigProvider::textFor(&window, "CommandSearch"),
+                  "Command palette search must use the Gallery language");
+        }
+    }
     const auto showCase = [content](QWidget *page, int index)
     {
         auto *card = page->findChildren<QWidget *>("galleryPreview").value(index);
@@ -81,6 +117,27 @@ int main(int argc, char **argv)
         QTest::qWait(120);
         return card;
     };
+    for (const auto &name : {QStringLiteral("ERadioGroup"), QStringLiteral("ECheckBoxGroup")})
+    {
+        auto *group = open(name)->findChildren<QWidget *>("galleryPreview").value(2);
+        check(group && group->height() == 176, "Button groups wrapped despite sufficient preview space");
+    }
+    for (const auto &name : {"ERadio", "ECheckBox", "ERadioButton", "ECheckBoxButton"})
+    {
+        const auto cards = open(name)->findChildren<QWidget *>("galleryExamplePanel");
+        const int first  = QByteArray(name) == "ECheckBox" ? 6 : 5;
+        const int extra  = QByteArray(name).endsWith("Button") ? 1 : 2;
+        check(cards.size() == first + extra, "Choice example count");
+        for (int index = first; index < cards.size(); ++index)
+        {
+            auto *preview = cards[index]->findChild<QWidget *>("galleryPreview");
+            auto *sample  = cards[first - 1]->findChild<QWidget *>("galleryPreview");
+            check(preview && sample && preview->y() == sample->y(), "Choice examples must share the same heading height");
+        }
+    }
+    auto *configuredTable = showCase(open("EConfigProvider"), 6)->findChild<ETable *>();
+    check(configuredTable && configuredTable->columnWidth(0) == 150 && configuredTable->showOverflowTooltip(),
+          "The configured table must keep the narrow column for its overflow tooltip");
     auto *beamPage = open("EBorderBeam");
     auto *beam     = showCase(beamPage, 0)->findChild<EBorderBeam *>();
     check(beam && beam->findChild<EText *>() && beam->findChild<EText *>()->text() == QStringLiteral("项目 Alpha"),
@@ -265,9 +322,23 @@ int main(int argc, char **argv)
     window.resize(1280, 840);
     QTest::qWait(60);
     check(descriptions && descriptions->columns() == 3, "Wide descriptions must restore three columns");
-    window.resize(820, 620);
+    if (descriptions)
+    {
+        const auto initialFont = descriptions->font();
+        const auto initialSize = descriptions->size();
+        for (bool dark : {true, false})
+        {
+            ETheme::instance()->setDark(dark);
+            QTest::qWait(60);
+            check(descriptions->font() == initialFont && descriptions->size() == initialSize,
+                  "Changing theme must preserve description cell fonts and layout");
+        }
+    }
     page = open("ETimeline");
     auto *timeline = page->findChild<ETimeline *>();
+    check(timeline && timeline->width() == 600, "A wide timeline must reach its configured width limit");
+    window.resize(820, 620);
+    QTest::qWait(60);
     check(timeline && timeline->width() == timeline->parentWidget()->width(), "The timeline must fit its preview");
     page = open("EMessage");
     auto *actions      = page->findChild<QWidget *>("EMessage");
@@ -351,6 +422,10 @@ int main(int argc, char **argv)
             check(order->value() == QVariantList{3, 2}, "Reorder selected entries in the target panel");
         }
     }
+    page = open("ESpinBox");
+    const auto spinBoxes = page->findChild<QWidget *>("galleryPreview")->findChildren<ESpinBox *>();
+    check(spinBoxes.size() == 2 && spinBoxes[0]->sizeHint().width() == 140 && spinBoxes[1]->sizeHint().width() == 117,
+          "The spin box padding must not depend on the Qt style");
     page = open("EMediaPlayer");
     auto *media = page->findChild<QWidget *>("galleryPreview");
     auto *player = media->findChild<EMediaPlayer *>();
@@ -362,10 +437,14 @@ int main(int argc, char **argv)
           "Media player preview needs playback, mute and seek controls without loading other players");
     if (player && mute)
     {
+        if (player->available())
+            check(player->grab().toImage().pixelColor(12, 12) == QColor("#141414"),
+                  "An empty video surface must use the media background color");
         mute->click();
         check(player->muted(), "Media mute switch did not reach the player");
     }
     const auto players = page->findChildren<QWidget *>("galleryPreview");
+    const auto errorPlaceholder = players.value(4) ? players[4]->height() : 0;
     for (int index = 1; index < players.size(); ++index)
     {
         auto *stage = players[index];
@@ -375,6 +454,8 @@ int main(int argc, char **argv)
         check(video && video->size() == QSize(640, 220) && video->controlsVisible() == (index != 3),
               "Player size and controls after scrolling");
     }
+    check(players.size() == 5 && errorPlaceholder == players[4]->height(),
+          "Media error feedback must not shift the preview when loaded");
     page = open("EWizard");
     const auto wizards = page->findChildren<EWizard *>();
     auto *wizard       = wizards.value(0);
@@ -798,11 +879,22 @@ int main(int argc, char **argv)
     auto *cancel = page->findChild<EButton *>("galleryQueueCancel");
     check(upload && url && send && cancel, "Missing upload endpoint or queue actions");
     auto *directory = page->findChild<EUpload *>("webUploadDirectory");
-    check(directory && directory->height() >= 78, "Directory picker tip was truncated");
+    const auto tipFits = [](EUpload *control)
+    {
+        if (control)
+            for (auto *tip : control->findChildren<EText *>(QString(), Qt::FindDirectChildrenOnly))
+                if (tip->isVisible() && tip->wordWrap() && !tip->text().isEmpty())
+                    return tip->height() >= tip->heightForWidth(tip->width()) &&
+                           control->contentsRect().contains(tip->geometry()) &&
+                           control->height() >= control->heightForWidth(control->width());
+        return false;
+    };
+    check(tipFits(directory), "Directory picker tip was truncated");
     const auto uploads = page->findChildren<EUpload *>();
     if (uploads.size() == 7)
     {
         auto *wall = uploads[2];
+        check(tipFits(wall), "Picture upload tip was truncated");
         auto *start = page->findChild<EButton *>("galleryUploadAll");
         auto *clear = page->findChild<EButton *>("galleryUploadClear");
         auto *status = page->findChild<EText *>("galleryUploadPreview");
@@ -842,6 +934,37 @@ int main(int argc, char **argv)
         url->clear();
         check(!send->isEnabled(), "Clearing the endpoint did not disable submission");
     }
+    window.setChinese(false);
+    page = open("EUpload");
+    for (int index : {4, 6})
+        check(tipFits(showCase(page, index)->findChild<EUpload *>()), "Wrapped English upload tip was truncated");
+    page = open("EWizard");
+    auto *englishWizard = showCase(page, 4)->findChild<EWizard *>();
+    check(englishWizard && englishWizard->height() >= englishWizard->heightForWidth(englishWizard->width()),
+          "Wrapped English wizard titles compressed the content");
+    window.resize(820, 840);
+    page = open("ETaskBoard");
+    auto *guarded = page->findChild<QWidget *>("ETaskBoard5");
+    auto *hint = guarded ? guarded->findChild<EText *>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+    check(hint && hint->wordWrap() && hint->height() >= hint->heightForWidth(hint->width()),
+          "Narrow board move hint was truncated");
+    page = open("ETable");
+    for (int index : {2, 4})
+    {
+        auto *heading = page->findChildren<QWidget *>("galleryExamplePanel").at(index)
+                            ->findChild<QWidget *>("galleryHeaderContent");
+        auto *label = heading ? heading->findChild<EText *>() : nullptr;
+        check(label && label->wordWrap() && label->height() >= label->heightForWidth(label->width()),
+              "Long table title did not fit its header");
+    }
+    auto *deferredTable = showCase(page, 10)->findChild<EDeferred *>();
+    check(deferredTable && deferredTable->item() && deferredTable->height() == deferredTable->item()->height(),
+          "Wrapped table actions overflowed the deferred preview");
+    window.resize(1280, 840);
+    QTest::qWait(60);
+    check(deferredTable && deferredTable->item() && deferredTable->height() == deferredTable->item()->height(),
+          "Deferred table height did not recover after restoring the window");
+    window.setChinese(true);
     page = open("EAnimation");
     auto *category = page->findChild<ESelect *>("animationCategorySelector");
     auto *effects  = page->findChild<ESelect *>("animationEffectSelector");
@@ -960,7 +1083,7 @@ int main(int argc, char **argv)
     }
     page = open("ETaskBoard");
     const auto boards = page->findChildren<ETaskBoard *>();
-    check(boards.size() >= 5 && boards[0]->tasks().size() == 4 && boards[1]->filterable() &&
+    check(boards.size() == 7 && boards[0]->tasks().size() == 4 && boards[1]->filterable() &&
               boards[2]->columns().value(1).toMap().value("limit") == 1 && boards[4]->readOnly(),
           "Board examples do not match their headings");
     if (!boards.isEmpty())
@@ -974,6 +1097,11 @@ int main(int argc, char **argv)
                   list->visualItemRect(list->item(0)).size() == QSize(236, 72),
               "Board margins must remain constant on a wide viewport");
     }
+    auto *taggedBoard = showCase(page, 6)->findChild<ETaskBoard *>();
+    const auto tags   = taggedBoard ? taggedBoard->findChildren<ETag *>() : QList<ETag *>();
+    check(tags.size() == 3, "Each custom task card must show its status");
+    for (auto *tag : tags)
+        check(tag->height() >= tag->sizeHint().height(), "Task status tag clipped inside a custom card");
     page = open("ETextEditor");
     const auto editors = page->findChildren<ETextEditor *>();
     check(editors.size() >= 5 && !editors[0]->editor()->toPlainText().isEmpty() && editors[1]->editor()->isReadOnly() &&
@@ -1030,6 +1158,8 @@ int main(int argc, char **argv)
     }
     page = open("EDock");
     const auto docks = page->findChildren<EDock *>();
+    check(docks.value(2) && docks[2]->sizeHint().height() == 97,
+          "A 60-pixel dock icon at 1.35x needs exactly 81 pixels plus margins");
     for (int i : {0, 1})
     {
         auto *dock = docks.value(i);
@@ -1182,12 +1312,34 @@ int main(int argc, char **argv)
           "Business table data and pagination");
     check(page->findChildren<ETable *>().size() == 1, "Offscreen tables loaded on entry");
     check(!page->findChild<ECodeView *>("galleryCode"), "Hidden source loaded on entry");
-    auto *toggle = page->findChild<ETextButton *>("gallerySourceToggle");
+    auto *sourcePanel      = page->findChild<QWidget *>("galleryExamplePanel");
+    auto *toggle           = sourcePanel->findChild<ETextButton *>("gallerySourceToggle");
+    const int closedHeight = sourcePanel->height();
+    const auto fitsSource  = [&](int height)
+    {
+        return QTest::qWaitFor([&] { return sourcePanel->height() == closedHeight + height; }, 800);
+    };
     toggle->click();
-    QTest::qWait(40);
-    auto *source = page->findChild<ECodeView *>("galleryCode");
+    check(fitsSource(360), "Long source pane height");
+    auto *source = sourcePanel->findChild<ECodeView *>("galleryCode");
     check(source && source->isVisible() && source->code().contains("setPagination"), "Business table source");
+    if (source)
+    {
+        check(!source->showCopy(), "The source toolbar already has a copy button");
+        const auto tableSource = source->code();
+        source->setCode("auto *button = new EButton;");
+        check(fitsSource(qRound(source->contentHeight())), "Short source pane must fit its contents");
+        source->setCode(tableSource);
+        check(fitsSource(360), "Restoring long source must preserve the preview height");
+        for (bool dark : {true, false})
+        {
+            ETheme::instance()->setDark(dark);
+            QTest::qWait(50);
+            check(source->height() == 360 && fitsSource(360), "Changing theme must preserve the expanded layout");
+        }
+    }
     toggle->click();
+    check(fitsSource(0), "Hiding source must restore the original layout");
     auto *bar = content->verticalScrollBar();
     const auto openTable = [&](int index, const QString &name) -> ETable *
     {

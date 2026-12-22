@@ -1,11 +1,13 @@
 ﻿#include <QFile>
 #include <QTimer>
+#include <QtMath>
 #include <QPainter>
 #include <QScroller>
 #include <QJsonArray>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QVBoxLayout>
+#include <QFontMetricsF>
 #include <QJsonDocument>
 #include <QRandomGenerator>
 #include <QStyledItemDelegate>
@@ -1143,7 +1145,8 @@ QObject::connect(paste, &EButton::clicked, table, [table]
                  preview});
         }
         {
-            auto *preview = deferredPreview(parent, 835, [](EContainer *content)
+            const int height = 380 + 180 + 220 + 3 * 12 + qCeil(QFontMetricsF(parent->font()).height());
+            auto *preview    = deferredPreview(parent, height, [](EContainer *content)
             {
                 content->setSpacing(12);
                 const auto text = [content](const QString &key) { return EConfigProvider::textFor(content, key); };
@@ -8995,6 +8998,7 @@ preview->addWidget(board);
                 chinese ? QStringLiteral("进行中最多一项，已完成列由移动拦截保护。")
                         : QString("Doing is limited to one item; the Done column is protected by a move guard."),
                 preview);
+            hint->setWordWrap(true);
             preview->addWidget(hint);
             cases.append(
                 {tr("PrimeTaskBoardCase4"),
@@ -9015,7 +9019,7 @@ preview->addWidget(board);
                      "const QVariantMap &,const QVariant &status,int){return status!=\"done\";});auto *hint=new "
                      "EText(chinese ? QStringLiteral(\"进行中最多一项，已完成列由移动拦截保护。\") : QString(\"Doing "
                      "is limited to one item; the Done column is protected by a move "
-                     "guard.\"),preview);preview->addWidget(hint);")
+                     "guard.\"),preview);hint->setWordWrap(true);preview->addWidget(hint);")
                      .replace("const bool chinese = true",
                               chinese ? "const bool chinese = true" : "const bool chinese = false"),
                  preview});
@@ -9040,6 +9044,8 @@ preview->addWidget(board);
                 [](const QVariantMap &task, QWidget *parent)
                 {
                     auto *card = new EContainer(parent);
+                    card->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                    card->setSpacing(4);
                     card->addWidget(new EText(task.value("title").toString(), card));
                     auto *tag = new ETag(card);
                     tag->setText(task.value("status").toString());
@@ -9066,7 +9072,8 @@ preview->addWidget(board);
                      "components\")},{\"status\",\"doing\"}},QVariantMap{{\"key\",\"c\"},{\"title\",chinese ? "
                      "QStringLiteral(\"建立工程\") : QString(\"Create "
                      "project\")},{\"status\",\"done\"}}});preview->addWidget(board);\nboard->setCardFactory([](const "
-                     "QVariantMap &task,QWidget *parent){auto *card=new EContainer(parent);card->addWidget(new "
+                     "QVariantMap &task,QWidget *parent){auto *card=new EContainer(parent);"
+                     "card->contentLayout()->setContentsMargins(0,0,0,0);card->setSpacing(4);card->addWidget(new "
                      "EText(task.value(\"title\").toString(),card));auto *tag=new "
                      "ETag(card);tag->setText(task.value(\"status\").toString());card->addWidget(tag);return "
                      "card;});auto *status=new "
@@ -11581,7 +11588,8 @@ QObject::connect(
                  preview});
         }
         {
-            auto *preview = deferredPreview(parent, 303, [chinese](EContainer *content)
+            const int height = 32 + 220 + 2 * 16 + qCeil(QFontMetricsF(parent->font()).height());
+            auto *preview = deferredPreview(parent, height, [chinese](EContainer *content)
             {
                 content->contentLayout()->setContentsMargins(0, 0, 0, 0);
                 content->contentLayout()->setAlignment(Qt::AlignTop);

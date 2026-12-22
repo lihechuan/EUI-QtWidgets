@@ -20,6 +20,11 @@ EDeferred *deferredPreview(QWidget *parent, int height, const std::function<void
             auto *content = new EContainer(loader);
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
             build(content);
+            if (content->hasHeightForWidth())
+            {
+                loader->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+                loader->addWidget(content);
+            }
             return content;
         });
     return loader;

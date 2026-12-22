@@ -287,10 +287,14 @@ EMediaPlayer::EMediaPlayer(QWidget *parent) : EContainer(parent)
     auto *player = new QMediaPlayer(this);
     m_player     = player;
     auto *video  = new QVideoWidget(this);
-    auto palette = video->palette();
-    palette.setColor(QPalette::Window, QColor("#141414"));
-    video->setPalette(palette);
+    auto colors  = palette();
+    colors.setColor(QPalette::Window, QColor("#141414"));
+    setPalette(colors);
+    setAutoFillBackground(true);
     video->setAutoFillBackground(true);
+    // An idle native video surface can paint black over its palette before the first source is set.
+    video->hide();
+    connect(this, &EMediaPlayer::sourceChanged, video, [video](const QUrl &url) { video->setVisible(!url.isEmpty()); });
     player->setVideoOutput(video);
     addWidget(video, 1);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)

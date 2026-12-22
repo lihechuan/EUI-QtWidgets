@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QResizeEvent>
 #include <QFontDatabase>
+#include <QFontMetricsF>
 #include <QJsonDocument>
 #include <QDesktopServices>
 #include <QStyledItemDelegate>
@@ -30,6 +31,67 @@
 #include "../../source/style/EControlStyle.h"
 
 using namespace EUI;
+
+void installGalleryStyle()
+{
+    auto font = QApplication::font();
+    font.setPixelSize(14);
+    if (QApplication::platformName() == "windows")
+        font.setHintingPreference(QFont::PreferNoHinting);
+    qApp->setProperty("euiGalleryFont", font);
+    QApplication::setFont(font);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // Qt 5 modal overlays inherit Fusion's shadow instead of the Qt Quick Gallery color.
+    const auto applyShadow = []
+    {
+        auto palette = QApplication::palette();
+        palette.setColor(QPalette::Shadow, QColor("#28282a"));
+        QApplication::setPalette(palette);
+    };
+    QObject::connect(ETheme::instance(), &ETheme::changed, qApp, applyShadow);
+    applyShadow();
+#endif
+}
+
+namespace
+{
+struct GalleryLine
+{
+    int height;
+    qreal scale  = 1;
+    qreal offset = 0;
+};
+
+GalleryLine galleryLine(const QFont &font)
+{
+    const QFontMetricsF metrics(font);
+    const int height = qCeil(metrics.height());
+#ifdef Q_OS_WIN
+    if (height > 0 && font.family() == QStringLiteral("Microsoft YaHei UI"))
+    {
+        // Keep the same logical line heights and baselines as GalleryStyle.qml across display scales.
+        static constexpr struct
+        {
+            int pixels;
+            int height;
+            int ascent;
+        } lines[] = {{12, 17, 13}, {13, 19, 15}, {14, 20, 16}, {16, 21, 17},
+                     {18, 24, 19}, {20, 27, 21}, {30, 39, 31}};
+        for (const auto &line : lines)
+            if (line.pixels == font.pixelSize() && metrics.height() < line.height)
+                return {line.height, qreal(line.height) / height, line.ascent - metrics.ascent()};
+    }
+#endif
+    return {height};
+}
+}
+
+void applyGalleryTextMetrics(EText *text, qreal spacing)
+{
+    const auto line = galleryLine(text->font());
+    text->setProperty("euiTextOffsetY", line.offset);
+    text->setLineHeight(spacing * line.scale);
+}
 
 namespace
 {
@@ -61,7 +123,8 @@ void alignPreview(QWidget *widget, const QJsonObject &node, bool chinese)
                                (qobject_cast<EButton *>(widget) || qobject_cast<ETag *>(widget) ||
                                 qobject_cast<EBadge *>(widget) || qobject_cast<ERadio *>(widget) ||
                                 qobject_cast<ECheckBox *>(widget) || qobject_cast<ESwitch *>(widget) ||
-                                qobject_cast<ERate *>(widget));
+                                qobject_cast<ERate *>(widget) || qobject_cast<ERadioGroup *>(widget) ||
+                                qobject_cast<ECheckBoxGroup *>(widget));
         if (!intrinsic)
             widget->setFixedWidth(width);
     }
@@ -104,6 +167,14 @@ void alignPreview(QWidget *widget, const QJsonObject &node, bool chinese)
             if (item && !(item->alignment() & Qt::AlignVertical_Mask))
                 item->setAlignment(item->alignment() | Qt::AlignTop);
         }
+    }
+    if (container && type == "QQuickColumn" && children.size() == 1 &&
+        children.first()->maximumWidth() < QWIDGETSIZE_MAX && children.first()->hasHeightForWidth())
+    {
+        // A vertical box measures wrapping at the column width, ignoring the child's width limit.
+        container->setOrientation(Qt::Horizontal);
+        container->contentLayout()->setStretch(0, 1);
+        container->contentLayout()->addStretch();
     }
 }
 
@@ -169,6 +240,8 @@ void setTextFont(QWidget *widget, int pixels, QFont::Weight weight = QFont::Norm
     font.setPixelSize(pixels);
     font.setWeight(weight);
     widget->setFont(font);
+    if (auto *text = qobject_cast<EText *>(widget))
+        applyGalleryTextMetrics(text);
 }
 
 QIcon galleryIcon(int glyph, const QColor &color, int size)
@@ -505,6 +578,26 @@ protected:
     }
 };
 
+class GallerySourceView : public ECodeView
+{
+public:
+    explicit GallerySourceView(QWidget *parent);
+
+    QSize sizeHint() const override;
+};
+
+GallerySourceView::GallerySourceView(QWidget *parent) : ECodeView(parent)
+{
+    setObjectName("galleryCode");
+    setShowCopy(false);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    connect(this, &QPlainTextEdit::textChanged, this, &QWidget::updateGeometry);
+}
+QSize GallerySourceView::sizeHint() const
+{
+    return QSize(ECodeView::sizeHint().width(), qMin(360, qRound(contentHeight())));
+}
+
 class GalleryPanel : public EContainer
 {
 public:
@@ -813,7 +906,8 @@ void GalleryNavigationDelegate::paint(QPainter *painter,
     }
     painter->setPen(QColor(dark ? "#f3f3f3" : "#202124"));
     painter->setFont(option.font);
-    const auto top = EControlStyle::anchorCenter(box.height()) - EControlStyle::anchorCenter(option.fontMetrics.height());
+    const auto line = galleryLine(option.font);
+    const auto top  = EControlStyle::anchorCenter(box.height()) - EControlStyle::anchorCenter(line.height) + line.offset;
     EControlStyle::drawText(*painter,
                             QRectF(box.adjusted(40, 0, -12, 0)).translated(0, top),
                             Qt::AlignTop | Qt::AlignLeft,
@@ -1480,7 +1574,7 @@ void ExampleWindow::showComponent(const QString &name)
                 auto *text = new EText(example.introduction, group);
                 text->setProperty("galleryMuted", true);
                 text->setWordWrap(true);
-                text->setLineHeight(1.45);
+                applyGalleryTextMetrics(text, 1.45);
                 group->addWidget(text);
                 page->addWidget(group);
             }
@@ -1499,7 +1593,6 @@ void ExampleWindow::showComponent(const QString &name)
             {
                 header->setMinimumHeight(52);
                 header->contentLayout()->setContentsMargins(24, 18, 24, 18);
-                header->contentLayout()->setAlignment(Qt::AlignTop);
             }
             header->setSpacing(10);
             auto *codeIcon = new EIcon(header);
@@ -1513,6 +1606,7 @@ void ExampleWindow::showComponent(const QString &name)
                 header->contentLayout()->setAlignment(codeIcon, Qt::AlignTop);
             auto *label = new EText(example.title, header);
             label->setProperty("galleryText", true);
+            label->setWordWrap(!example.fixedHeader);
             label->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
             setTextFont(label, 16, QFont::DemiBold);
             if (example.description.isEmpty())
@@ -1531,7 +1625,7 @@ void ExampleWindow::showComponent(const QString &name)
                 auto *description = new EText(example.description, headingContent);
                 description->setProperty("galleryMuted", true);
                 description->setWordWrap(true);
-                description->setLineHeight(1.45);
+                applyGalleryTextMetrics(description, 1.45);
                 headingContent->addWidget(description);
                 header->addWidget(headingContent, 1);
             }
@@ -1543,7 +1637,7 @@ void ExampleWindow::showComponent(const QString &name)
             preview->setMinimumHeight(96);
             if (name == "EIcon" && i == 0)
                 if (auto *description = example.preview->findChild<EText *>("galleryIconDescription"))
-                    description->setLineHeight(1.45);
+                    applyGalleryTextMetrics(description, 1.45);
             example.preview->setObjectName(i == 0 ? entry.name : entry.name + QString::number(i));
             if (example.preview->property("gallerySpecimen").toBool())
             {
@@ -1598,12 +1692,9 @@ void ExampleWindow::showComponent(const QString &name)
             {
                 if (auto *view = panel->findChild<ECodeView *>("galleryCode", Qt::FindDirectChildrenOnly))
                     return view;
-                auto *view = new ECodeView(panel);
-                view->setObjectName("galleryCode");
+                ECodeView *view = new GallerySourceView(panel);
                 view->hide();
                 panel->addWidget(view);
-                const auto resize = [view] { view->setFixedHeight(qMin(qreal(360), view->contentHeight())); };
-                connect(view, &QPlainTextEdit::textChanged, view, resize);
                 view->setCode(code);
                 if (bind)
                     bind(view);

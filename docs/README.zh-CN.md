@@ -8,9 +8,9 @@ EUI-QtWidgets 是面向 Qt Widgets 桌面应用的组件库，提供表单、数
 
 ## 界面预览
 
-![EUI-QtWidgets Gallery 交互演示，展示按钮进度、明暗主题切换和 C++ 源码](screenshots/1.4.1/gallery-demo-zh.gif)
+![EUI-QtWidgets Gallery 交互演示，展示表格编辑、明暗主题切换和 C++ 源码](screenshots/1.4.1/gallery-demo-zh.gif)
 
-在按钮示例中启动任务，切换明暗主题，再展开示例的 C++ 源码。更多组件见[全部截图](screenshots/README.md)。
+编辑表格，切换明暗主题，再展开示例的 C++ 源码。更多组件见[全部截图](screenshots/README.md)。
 
 ## 体验 Gallery
 

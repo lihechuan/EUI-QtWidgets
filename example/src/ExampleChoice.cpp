@@ -182,7 +182,7 @@ template <typename T> QList<ExampleCase> selectionExamples(const QString &name, 
         column->addWidget(choice);
         column->addWidget(status);
         code += "column->addWidget(choice);\ncolumn->addWidget(status);\n";
-        cases.append({tr("TypedBusinessValues"), code, column});
+        cases.append({tr("TypedBusinessValues"), code, column, {}, {}, false});
     }
     if constexpr (std::is_same<T, ECheckBox>::value || std::is_same<T, ERadio>::value)
     {
@@ -200,7 +200,7 @@ template <typename T> QList<ExampleCase> selectionExamples(const QString &name, 
             choice->setIndicatorRadius(0);
             code += "choice->setIndicatorRadius(0);\n";
         }
-        cases.append({tr("CustomIndicators"), code, choice});
+        cases.append({tr("CustomIndicators"), code, choice, {}, {}, false});
     }
     return cases;
 }

@@ -1046,7 +1046,7 @@ colors();
             {
                 distanceLabel->setText(text("AnimationDistance").arg(distance->value()));
                 invocation->setText(
-                    QStringLiteral("EAnimation::play(animationCard, \"%1\", {{\"duration\", %2}, {\"distance\", %3}});")
+                    QStringLiteral("EAnimation::play(panel, \"%1\", {{\"duration\", %2}, {\"distance\", %3}});")
                         .arg(effects->value().toString())
                         .arg(duration->numberValue().toInt())
                         .arg(distance->value()));
@@ -1103,12 +1103,12 @@ colors();
                 return QString::fromUtf8(R"CPP(#include <EUI.h>
 
 using namespace EUI;
-auto *animationCard = new ERectangle(parent);
-animationCard->setFixedSize(220, 100);
-animationCard->setColor(QColor("#3267e8"));
-animationCard->setRadius(12);
+auto *panel = new ERectangle(parent);
+panel->setFixedSize(220, 100);
+panel->setColor(QColor("#3267e8"));
+panel->setRadius(12);
 auto *button = new EButton("Play", parent);
-QObject::connect(button, &EButton::clicked, animationCard, [animationCard] {
+QObject::connect(button, &EButton::clicked, panel, [panel] {
     %1
 });
 )CPP")

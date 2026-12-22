@@ -1,5 +1,6 @@
 #include <QAction>
 #include <QPixmap>
+#include <QHeaderView>
 #include <QVBoxLayout>
 #include <QGraphicsOpacityEffect>
 
@@ -600,6 +601,7 @@ QList<ExampleCase> configurationExamples(bool chinese, QWidget *parent)
         link->setText((chinese ? QStringLiteral("局部配置链接") : QString("Configured link")));
         auto *table = new ETable(preview);
         table->setFixedSize(320, 150);
+        table->horizontalHeader()->setStretchLastSection(false);
         table->setColumnDefinitions({QVariantMap{
             {"prop", "name"}, {"label", (chinese ? QStringLiteral("名称") : QString("Name"))}, {"width", 150}}});
         table->setRows(
@@ -616,14 +618,16 @@ QList<ExampleCase> configurationExamples(bool chinese, QWidget *parent)
         cases.append(
             {chinese ? QStringLiteral("链接与表格局部配置") : QString("Local link and table defaults"),
              QString::fromUtf8(
-                 "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\nauto *preview = new "
+                 "#include <EUI.h>\n#include <QHeaderView>\n\nusing namespace EUI;\nconst bool chinese = true;\n"
+                 "auto *preview = new "
                  "EConfigProvider(parent);\npreview->setLinkDefaults({{\"type\", \"primary\"}, {\"underline\", "
                  "\"always\"}});\npreview->setTableDefaults({{\"showOverflowTooltip\", true}, {\"tooltipEffect\", "
                  "\"light\"}, {\"tooltipOptions\", QVariantMap{{\"showAfter\", 150}, {\"placement\", "
                  "\"bottom\"}}}});\nauto *link = new ELink(preview);\nlink->setText((chinese ? "
                  "QStringLiteral(\"局部配置链接\") : QString(\"Configured link\")));\nauto *table = new "
                  "ETable(preview);\ntable->setFixedSize(320, "
-                 "150);\ntable->setColumnDefinitions({QVariantMap{{\"prop\", \"name\"}, {\"label\", (chinese ? "
+                 "150);\ntable->horizontalHeader()->setStretchLastSection(false);\n"
+                 "table->setColumnDefinitions({QVariantMap{{\"prop\", \"name\"}, {\"label\", (chinese ? "
                  "QStringLiteral(\"名称\") : QString(\"Name\"))}, {\"width\", "
                  "150}}});\ntable->setRows({QVariantMap{{\"name\", (chinese ? "
                  "QStringLiteral(\"将鼠标移到这段较长的文字上查看完整内容\") : QString(\"Hover over this long "

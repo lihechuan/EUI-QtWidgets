@@ -8,9 +8,9 @@ EUI-QtWidgets is a Qt Widgets component library for desktop applications, with f
 
 ## Preview
 
-![EUI-QtWidgets Gallery showing button progress, theme switching and C++ source](docs/screenshots/1.4.1/gallery-demo-en.gif)
+![EUI-QtWidgets Gallery showing table editing, theme switching and C++ source](docs/screenshots/1.4.1/gallery-demo-en.gif)
 
-Start a task in the button example, switch between light and dark themes, and open the example's C++ source. See [all screenshots](docs/screenshots/README.md) for more components.
+Edit a table, switch between light and dark themes, and open the example's C++ source. See [all screenshots](docs/screenshots/README.md) for more components.
 
 ## Try the Gallery
 

@@ -92,7 +92,9 @@ void ETheme::apply()
 #endif
     interfaceFont.setPixelSize(13);
     interfaceFont.setWeight(QFont::Normal);
-    qApp->setFont(interfaceFont);
+    // A temporary font change during stylesheet propagation can rebuild and destroy description cells.
+    const auto galleryFont = qApp->property("euiGalleryFont");
+    qApp->setFont(galleryFont.isValid() ? galleryFont.value<QFont>() : interfaceFont);
     const auto tokens = EControlStyle::tokens();
     QPalette palette;
     palette.setColor(QPalette::Window, background());
