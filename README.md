@@ -14,18 +14,18 @@ Edit a table, switch between light and dark themes, and open the example's C++ s
 
 ## Try the Gallery
 
-Download the installer or portable archive for your system and architecture from [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases) to explore 152 component pages and 872 interactive examples. Install the Gallery or extract the complete ZIP, keeping its libraries and subdirectories together. The packaged Gallery runs without a Qt SDK.
+Download the installer or portable archive for your system and architecture from [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases). Install the Gallery or extract the complete ZIP, keeping its libraries and subdirectories together. The packaged Gallery runs without a Qt SDK.
 
-Direct downloads for [v1.4.1](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.4.1)
+Direct downloads for [v1.5.0](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.5.0)
 
 | System | Architecture | Installer | Portable |
 | --- | --- | --- | --- |
-| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-portable.zip) |
-| Windows | x86 (32-bit) | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-portable.zip) |
-| macOS | Apple Silicon (arm64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6-portable.zip) |
-| macOS | Intel (x64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6-portable.zip) |
+| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x64-qt5-portable.zip) |
+| Windows | x86 (32-bit) | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x86-qt5-portable.zip) |
+| macOS | Apple Silicon (arm64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-arm64-qt6-portable.zip) |
+| macOS | Intel (x64) | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-x64-qt6-portable.zip) |
 
-Verify downloads against [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/SHA256SUMS.txt). This release does not include a Linux package.
+Verify downloads against [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/SHA256SUMS.txt). This release does not include a Linux package.
 
 Search for a component, try its examples, and select **Show source** or **Copy source**. The API section lists the component's public declarations. Use the controls at the top right to switch languages and themes.
 
@@ -96,7 +96,7 @@ To share an SDK between applications, follow the [installation guide](docs/guide
 
 ## More components
 
-Build the Gallery from source to explore 204 component pages. See [components in development](docs/guide.en.md#components-in-development) for dynamic forms, spreadsheets, documents and desktop tools.
+Gallery v1.5.0 includes 204 component pages and 1,136 interactive examples. Explore the [new components and examples](docs/guide.en.md#new-components-and-examples) for dynamic forms, spreadsheets, document editing and desktop tools.
 
 ![Task board with draggable cards](docs/screenshots/1.4.1/task-board-en.png)
 

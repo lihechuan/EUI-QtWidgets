@@ -260,7 +260,7 @@ button->setLoading(true);
 
 在 Gallery 中搜索 `EImage`，点击示例中的图片打开预览。
 
-![Qt Widgets Gallery 中的图片加载与预览示例](screenshots/1.4.1/image-zh.png)
+![Qt Widgets Gallery 中的图片加载与预览示例](screenshots/1.5.0/image-zh.png)
 
 `EImage` 和 `EImageViewer` 的 `downloadPreview(destination)` 接受本地路径或通过 `QUrl::fromLocalFile(path).toString()` 构造的地址。保存网络图片时，可用 `downloadBusy()` 查询状态。收到 `downloaded` 后即可读取文件。下载失败会发出 `downloadFailed`，保留原文件，允许重试。
 
@@ -294,14 +294,14 @@ app->modal()->confirm(QStringLiteral("继续操作？"), QStringLiteral("确认"
 
 在 `EMediaPlayer` 的错误示例中，点击“加载不存在的文件”查看错误，再清空地址。清空后时长归零，错误提示消失。输入可播放的媒体 URL 即可重新加载。
 
-源码构建的 Gallery 在 204 个组件页面中提供 1,136 组可运行的 C++ 示例。以按钮为例，按以下步骤将示例用到自己的应用中。
+Gallery v1.5.0 在 204 个组件页面中提供 1,136 组可运行的 C++ 示例。以按钮为例，按以下步骤将示例用到自己的应用中。
 
 1. 搜索 `EButton`，在“基础用法”中查看不同样式的按钮。
 2. 点击预览下方的“显示源代码”，对照按钮样式查看 C++ 调用。
 3. 点击“复制源码”，将代码放入自己的窗口，替换父控件和按钮文字。
 4. 对照页面下方的 API，将按钮的 `clicked` 信号连接到应用的处理函数。
 
-![按钮页展开的 C++ 源码面板和复制源码按钮](screenshots/1.4.1/source-zh.png)
+![按钮页展开的 C++ 源码面板和复制源码按钮](screenshots/1.5.0/source-zh.png)
 
 可在[功能截图](screenshots/README.md)中查看其他示例的明暗主题，验证范围见[迁移说明](migration.zh-CN.md)。
 
@@ -320,9 +320,9 @@ app->modal()->confirm(QStringLiteral("继续操作？"), QStringLiteral("确认"
 
 源码构建请同步仓库后重新编译。安装包与免安装包的文件结构见[发布流程](release-process.zh-CN.md)。
 
-### 1.5.0 开发版组件和示例
+### 新增组件和示例
 
-从 1.5.0 开发版源码构建 Gallery，可浏览 204 个组件页面。已发布的 v1.4.1 下载包不含本节介绍的 52 个新组件和 4 项增强。搜索下列类型名称即可打开示例，切换语言后可继续查看对应的接口和源码。
+Gallery v1.5.0 新增 52 个组件和 264 个交互示例，增强了 4 个已有组件。下载适合当前平台的安装包或免安装包，在 Gallery 中搜索下列类型名称即可查看示例、接口和源码。
 
 | 目标 | 组件 |
 | --- | --- |

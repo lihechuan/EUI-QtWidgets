@@ -2,7 +2,7 @@
 
 [English](migration.en.md) | 简体中文
 
-本仓库提供独立的 C++17 / Qt Widgets 实现。组件和 Gallery 均不加载 QML 或链接原 EUI 插件。用当前源码构建可浏览 204 个公开组件页面，运行 1,136 组示例并查看 C++ 用法和公开声明。新增控件的依赖和格式限制见[开发版组件和示例](guide.zh-CN.md#开发版组件和示例)。
+本仓库提供独立的 C++17 / Qt Widgets 实现。组件和 Gallery 均不加载 QML 或链接原 EUI 插件。Gallery v1.5.0 提供 204 个公开组件页面和 1,136 组交互示例，可查看 C++ 用法和公开声明。新增控件的依赖和格式限制见[新增组件和示例](guide.zh-CN.md#新增组件和示例)。
 
 本轮已补入全量核对中记录的功能与示例缺项，包括复杂表单、数据模型、导航弹层、反馈服务、特效及配置继承。Widgets 使用原生 C++ 方法、Qt 信号、QWidget 插槽和工厂表达原 QML 的属性、委托及组合能力。完整逐项记录见[全量核对报告](component-parity-audit.zh-CN.md)和[204 项清单](component-alignment.zh-CN.md)。
 

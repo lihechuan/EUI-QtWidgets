@@ -2,7 +2,7 @@
 
 English | [简体中文](migration.zh-CN.md)
 
-This independent C++17 / Qt Widgets library and Gallery run without QML or the EUI plugin. A source build provides 204 component pages with 1,136 runnable examples, C++ snippets and public declarations. See [components in development](guide.en.md#components-in-development) for dependencies and format support.
+This independent C++17 / Qt Widgets library and Gallery run without QML or the EUI plugin. Gallery v1.5.0 provides 204 component pages with 1,136 runnable examples, C++ snippets and public declarations. See [new components and examples](guide.en.md#new-components-and-examples) for dependencies and format support.
 
 The feature and example gaps recorded by the full audit have been implemented, including complex forms, data models, navigation overlays, feedback services, effects, and configuration inheritance. Native C++ methods, Qt signals, QWidget slots, and factories express the original QML properties, delegates, and composition. See the [full audit](component-parity-audit.zh-CN.md) and [204-entry inventory](component-alignment.en.md) for individual records.
 

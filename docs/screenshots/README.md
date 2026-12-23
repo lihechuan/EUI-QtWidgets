@@ -2,9 +2,9 @@
 
 [中文首页](../README.zh-CN.md) · [English project page](../../README.md)
 
-以下截图来自 EUI-QtWidgets 1.4.1 的原生 Gallery。每个示例均可查看中英文和明暗主题。
+图片组件和源码面板展示 EUI-QtWidgets v1.5.0，其余截图和交互演示来自 v1.4.1。每个示例均可查看中英文和明暗主题。
 
-These screenshots show the native Qt Widgets Gallery 1.4.1 in both languages and themes.
+The image component and source panel show EUI-QtWidgets v1.5.0. The other screenshots and the interactive demo show v1.4.1. Each example is available in both languages and themes.
 
 **15 秒交互演示 / 15-second interaction demo**　[中文](1.4.1/gallery-demo-zh.gif) · [English](1.4.1/gallery-demo-en.gif)
 
@@ -19,7 +19,7 @@ These screenshots show the native Qt Widgets Gallery 1.4.1 in both languages and
 | 表格 / Table | [中文](1.4.1/table-zh.png) · [English](1.4.1/table-en.png) | [中文](1.4.1/table-dark-zh.png) · [English](1.4.1/table-dark-en.png) | 业务数据、头像、排序与分页 / Business data, avatars, sorting, and pagination |
 | 任务看板 / Task board | [中文](1.4.1/task-board-zh.png) · [English](1.4.1/task-board-en.png) | [中文](1.4.1/task-board-dark-zh.png) · [English](1.4.1/task-board-dark-en.png) | 任务分列与卡片拖动 / Columns and draggable cards |
 | 排程 / Scheduler | [中文](1.4.1/scheduler-zh.png) · [English](1.4.1/scheduler-en.png) | [中文](1.4.1/scheduler-dark-zh.png) · [English](1.4.1/scheduler-dark-en.png) | 月视图和日程安排 / Calendar and scheduled events |
-| 图片 / Image | [中文](1.4.1/image-zh.png) · [English](1.4.1/image-en.png) | [中文](1.4.1/image-dark-zh.png) · [English](1.4.1/image-dark-en.png) | 本地图片和预览 / Local images and previews |
+| 图片 / Image | [中文](1.5.0/image-zh.png) · [English](1.5.0/image-en.png) | [中文](1.5.0/image-dark-zh.png) · [English](1.5.0/image-dark-en.png) | 本地图片和预览 / Local images and previews |
 | 图片对比 / Image comparison | [中文](1.4.1/compare-zh.png) · [English](1.4.1/compare-en.png) | [中文](1.4.1/compare-dark-zh.png) · [English](1.4.1/compare-dark-en.png) | 拖动分隔线对比两张图片 / Adjustable image divider |
 | 原生图表 / Native charts | [中文](1.4.1/chart-zh.png) · [English](1.4.1/chart-en.png) | [中文](1.4.1/chart-dark-zh.png) · [English](1.4.1/chart-dark-en.png) | 折线图、柱状图与面积图 / Line, bar, and area charts |
 | Apache ECharts | [中文](1.4.1/echarts-zh.png) · [English](1.4.1/echarts-en.png) | [中文](1.4.1/echarts-dark-zh.png) · [English](1.4.1/echarts-dark-en.png) | 图表选择和实时数据 / Chart picker and live data |
@@ -31,7 +31,7 @@ These screenshots show the native Qt Widgets Gallery 1.4.1 in both languages and
 | 命令面板 / Command palette | [中文](1.4.1/command-palette-zh.png) · [English](1.4.1/command-palette-en.png) | [中文](1.4.1/command-palette-dark-zh.png) · [English](1.4.1/command-palette-dark-en.png) | 命令选择与快捷操作 / Command selection and shortcuts |
 | 向导 / Wizard | [中文](1.4.1/wizard-zh.png) · [English](1.4.1/wizard-en.png) | [中文](1.4.1/wizard-dark-zh.png) · [English](1.4.1/wizard-dark-en.png) | 步骤导航和内容切换 / Steps and content navigation |
 | 图标 / Icons | [中文](1.4.1/icons-zh.png) · [English](1.4.1/icons-en.png) | [中文](1.4.1/icons-dark-zh.png) · [English](1.4.1/icons-dark-en.png) | 搜索与复制图标名称 / Find and copy icon names |
-| 源码面板 / Source panel | [中文](1.4.1/source-zh.png) · [English](1.4.1/source-en.png) | [中文](1.4.1/source-dark-zh.png) · [English](1.4.1/source-dark-en.png) | 展开示例并复制 C++ 代码 / Inspect and copy C++ examples |
+| 源码面板 / Source panel | [中文](1.5.0/source-zh.png) · [English](1.5.0/source-en.png) | [中文](1.5.0/source-dark-zh.png) · [English](1.5.0/source-dark-en.png) | 展开示例并复制 C++ 代码 / Inspect and copy C++ examples |
 
 原生图表使用 `EChart`，Apache ECharts 使用 `EECharts`。查看[中文指南](../guide.zh-CN.md#45-图表选择)或 [English guide](../guide.en.md#45-choosing-a-chart)了解两者的依赖和接入方式。
 

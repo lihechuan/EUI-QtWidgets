@@ -14,18 +14,18 @@ EUI-QtWidgets 是面向 Qt Widgets 桌面应用的组件库，提供表单、数
 
 ## 体验 Gallery
 
-从 [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases) 下载匹配系统和架构的安装包或免安装包，即可浏览 152 个组件页面、872 组交互示例。安装后启动 Gallery，或完整解压 ZIP 并保留所有运行库和子目录。运行打包版无需安装 Qt SDK。
+从 [GitHub Releases](https://github.com/lihechuan/EUI-QtWidgets/releases) 下载匹配系统和架构的安装包或免安装包。安装后启动 Gallery，或完整解压 ZIP 并保留所有运行库和子目录。运行打包版无需安装 Qt SDK。
 
-[v1.4.1](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.4.1) 直接下载
+[v1.5.0](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v1.5.0) 直接下载
 
 | 系统 | 架构 | 安装包 | 免安装包 |
 | --- | --- | --- | --- |
-| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x64-qt5-portable.zip) |
-| Windows | x86（32 位） | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-windows-x86-qt5-portable.zip) |
-| macOS | Apple Silicon（arm64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-arm64-qt6-portable.zip) |
-| macOS | Intel（x64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/EUI-QtWidgets-Gallery-1.4.1-macos-x64-qt6-portable.zip) |
+| Windows | x64 | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x64-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x64-qt5-portable.zip) |
+| Windows | x86（32 位） | [EXE](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x86-qt5-setup.exe) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-windows-x86-qt5-portable.zip) |
+| macOS | Apple Silicon（arm64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-arm64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-arm64-qt6-portable.zip) |
+| macOS | Intel（x64） | [DMG](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-x64-qt6.dmg) | [ZIP](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/EUI-QtWidgets-Gallery-1.5.0-macos-x64-qt6-portable.zip) |
 
-下载后可对照 [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.4.1/SHA256SUMS.txt) 校验文件。本版本未提供 Linux 安装包。
+下载后可对照 [SHA256SUMS.txt](https://github.com/lihechuan/EUI-QtWidgets/releases/download/v1.5.0/SHA256SUMS.txt) 校验文件。本版本未提供 Linux 安装包。
 
 搜索组件并操作示例，点击“显示源代码”或“复制源码”。页面下方的 API 列出组件的公开接口，右上角可以切换中英文和明暗主题。
 
@@ -96,7 +96,7 @@ int main(int argc, char **argv)
 
 ## 更多组件
 
-[开发版组件和示例](guide.zh-CN.md#开发版组件和示例)包含动态表单、电子表格、文档和桌面工具。请从当前源码构建 Gallery，查看 204 个组件页面。
+Gallery v1.5.0 提供 204 个组件页面和 1,136 个交互示例。查看[新增组件和示例](guide.zh-CN.md#新增组件和示例)，了解动态表单、电子表格、文档编辑和桌面工具。
 
 ![支持任务分列和拖动的任务看板](screenshots/1.4.1/task-board-zh.png)
 

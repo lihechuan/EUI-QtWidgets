@@ -260,7 +260,7 @@ Loading blocks pointer and keyboard activation; `setLoading(false)` restores cus
 
 Search for `EImage` in the Gallery and click an image in the example to open its preview.
 
-![Image loading and preview examples in the Qt Widgets Gallery](screenshots/1.4.1/image-en.png)
+![Image loading and preview examples in the Qt Widgets Gallery](screenshots/1.5.0/image-en.png)
 
 For `EImage` and `EImageViewer`, pass a local path or `QUrl::fromLocalFile(path).toString()` to `downloadPreview(destination)`. Check `downloadBusy()` during a network download. The file is ready to read when `downloaded` is emitted. A failed download emits `downloadFailed`, preserves the existing file, and allows a retry.
 
@@ -294,14 +294,14 @@ In the `EBacktop` example, switch to list B and click the back-to-top button. Li
 
 In the `EMediaPlayer` error example, select **Load a missing file**, then clear the address. The duration returns to zero and the error disappears. Enter a playable media URL to load a new source.
 
-The Gallery built from source includes 1,136 interactive C++ examples across 204 component pages. To use a button example in your own application, follow these steps.
+Gallery v1.5.0 includes 1,136 interactive C++ examples across 204 component pages. To use a button example in your own application, follow these steps.
 
 1. Search for `EButton` and compare the button styles under **Basic usage**.
 2. Select **Show source** below the preview to see the C++ calls for each style.
 3. Select **Copy source**, paste the code into your window, and replace the parent widget and button labels.
 4. Check the API at the bottom of the page and connect the button's `clicked` signal to your handler.
 
-![Expanded C++ source panel and Copy source action on the Button page](screenshots/1.4.1/source-en.png)
+![Expanded C++ source panel and Copy source action on the Button page](screenshots/1.5.0/source-en.png)
 
 See the [feature screenshots](screenshots/README.md) for other examples in both themes and the [migration notes](migration.en.md) for verification coverage.
 
@@ -320,9 +320,9 @@ Select **Check for updates** at the top right. The Gallery checks [EUI-QtWidgets
 
 For a source build, update the checkout and rebuild. See the [release process](release-process.en.md) for installer and ZIP layouts.
 
-### Components in development for 1.5.0
+### New components and examples
 
-Build the Gallery from the 1.5.0 development source to browse 204 component pages. The 52 new components and four updates below are not in the v1.4.1 downloads. Search for a type name to open its examples, API and source in either language.
+Gallery v1.5.0 adds 52 components and 264 interactive examples and enhances four existing components. Download the installer or portable package for your platform, then search for a type name in the Gallery to see its examples, API and source.
 
 | Task | Components |
 | --- | --- |
