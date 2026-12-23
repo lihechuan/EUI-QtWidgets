@@ -310,7 +310,26 @@ int main(int argc, char **argv)
             QPointer<SlotWidget> other(new SlotWidget);
             spin->show();
             setSlot(previous);
-            if (name.contains("hide"))
+            if (name == "slot-move")
+            {
+                const auto width = spin->sizeHint().width();
+                spin->setSuffixWidget(previous);
+                matched = spin->sizeHint().width() == width;
+                spin->setPrefixWidget(nullptr);
+                matched = matched && previous && previous->parentWidget() == spin && !previous->isHidden();
+            }
+            else if (name.contains("property"))
+                previous->callback = [&](QEvent::Type type)
+                {
+                    if (type == QEvent::DynamicPropertyChange)
+                    {
+                        if (name.contains("self"))
+                            delete previous.data();
+                        else
+                            delete spin;
+                    }
+                };
+            else if (name.contains("hide"))
                 previous->callback = [&](QEvent::Type type)
                 {
                     if (type != QEvent::Hide)
@@ -336,20 +355,28 @@ int main(int argc, char **argv)
                         return;
                     if (name.contains("reenter"))
                         setSlot(other);
+                    else if (name.contains("later"))
+                    {
+                        if (name.contains("self"))
+                            replacement->deleteLater();
+                        else
+                            spin->deleteLater();
+                    }
                     else if (name.contains("self"))
                         delete replacement.data();
                     else
                         delete spin;
                 };
-            setSlot(replacement);
+            if (name != "slot-move")
+                setSlot(replacement);
             if (name.contains("later"))
                 QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
             if (name.contains("reenter"))
-                matched = guard && (name.contains("hide") ? replacement && replacement->parentWidget() == nullptr
-                                                          : other && other->parentWidget() == spin);
+                matched = guard && previous && !previous->parentWidget() && replacement &&
+                          !replacement->parentWidget() && (name.contains("hide") || (other && other->parentWidget() == spin));
             else if (name.contains("self"))
-                matched = guard && (name.contains("hide") ? !previous : !replacement);
-            else
+                matched = guard && (name.contains("hide") || name.contains("property") ? !previous : !replacement);
+            else if (name != "slot-move")
                 matched = !guard;
             if (previous)
                 previous->callback = {};

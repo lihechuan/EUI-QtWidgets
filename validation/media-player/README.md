@@ -4,7 +4,13 @@
 
 文中 `build/` 下的报告、截图和历史快照均为本地验证产物，未随仓库分发。
 
-## 本次修复
+## 当前版本复测
+
+将同一 Qt Kit 构建的新版 EUI 作为对照，在 Qt 5.15.2 和 Qt 6.8.3 上分别运行 DPR 1、1.25、1.5、2。每档 47 项行为和 24 组成对静态图像全部通过，合计 376 项行为、192 组图像。文件缺失时验证失败信号的非空消息和 `errorString` 一致，清空媒体时同时验证时长、绑定文本和通知次数。下方 368/376 是旧版对照的历史结果。
+
+视频显示另行验证。在 Windows 隔离桌面上，Qt 5 使用 Quick 窗口和隐藏的 Widgets 控件抓图，Qt 6 通过 `PrintWindow` 捕获两个测试窗口。四档缩放下两端的八色条中心采样均符合预期。Qt 6 解码帧逐像素相同，Qt 5 默认 DirectShow 后端未提供有效的 `QVideoProbe` 帧。仓库的 `offscreen` 视频探针仍无法验证完整画面。
+
+## 原始对照与修复
 
 - 控制栏改为底部覆盖，视频保留完整内容区域；使用原版 44px 按钮、48px 控制栏、8px 内边距、12px 间距和原版进度条宽度公式。保留原版音量条向右溢出，以及零宽进度条不占 Row 间距的行为。
 - 空画面使用原版 `#141414`，控制栏随主题使用 component surface。控制层跟随隐藏、显示、禁用、移动和换父容器，并在播放器销毁时移除。
@@ -14,7 +20,7 @@
 
 生产修改限于 `source/controls/data/EMedia.cpp` 的媒体播放器及其局部辅助类型，以及 `EMedia.h` 的 EMediaPlayer 声明段。EECharts 未改动。零高度、1.5 DPR 暴露的共享圆形绘制问题在 `EControlStyle.cpp` 中修复；本目录没有修改通用 ESlider。
 
-## 已完成的验证
+## 历史验证结果
 
 最终目标 `media_player_parity` **仅链接正式主库**；`media_player_candidate` 供修复过程中额外编译 EMedia.cpp，最终结论不依赖候选目标。
 
@@ -34,14 +40,14 @@
 
 基线保留在 `build/media-player-before-qt{5,6}-dpr1`；修复前两版默认图像均有 122153 个差异像素。已补齐字体路径后重新执行全部 8 轴，最终结论以 `build/media-player-font-verified-matrix.json` 为准；旧 `final` 阶段保留供审计。每轴报告包含实际 `Segoe UI` 13px、`C:/Windows/Fonts` 和非空字形验证。`duration.cpp` 另外分层记录外层属性、内部 QObject property、直接 getter、绑定 Text、Widgets QLabel、独立原生播放器和各层通知次数。
 
-## 实际媒体与显示限制
+## 历史版本的实际媒体与显示限制
 
 - 主矩阵运行时生成 8 秒、8000Hz、单声道、16-bit PCM 静音 WAV，真实验证加载、8000ms 时长、播放推进、暂停、停止和跳转。
 - `make-video.py` 仅使用 Python 标准库生成 160×90、10fps、2 秒、无压缩 RGB AVI 色条。文件 SHA256 为 `d0cd2887eedca55aabf939e1f99f08b9f7af4cdeb2d8ddd6f95034fe60591e68`。
 - `media_player_video` 也仅链接正式主库，在两套 Qt 的四档 DPR 分别运行。**Qt6 每档双方各收到 3 个真实视频帧，160×90 解码图像逐像素一致**；但 software/offscreen 的两边视频表面均为 `#141414`，未显示色条。
 - **Qt5 每档 Widgets 视频表面实际显示黄色色条 `#ffff00`，原版 software VideoOutput 为 `#141414`**；双方 QVideoProbe 连接成功但都没有输出帧，不能据此宣称解码帧对照通过。
 
-视频探针所有运行仍返回非零，黑图相同没有算作视频显示通过。当前环境无法完成原版实际视频表面成对视觉验收，需在支持 VideoOutput 的渲染后端继续验证；不能用空画面图像的 192/192 代替这项结果。原始图像、帧计数、颜色采样、时长/状态和退出码见 `build/media-player-font-verified-probes-matrix.json`。
+视频探针所有运行仍返回非零，黑图相同没有算作视频显示通过。原离屏环境未能完成实际视频表面成对视觉验收；不能用空画面图像的 192/192 代替这项结果。原始图像、帧计数、颜色采样、时长/状态和退出码见 `build/media-player-font-verified-probes-matrix.json`。
 
 ## 复现
 
@@ -68,6 +74,6 @@ cmake --build build/media-player-check --target media_player_parity media_player
 
 `run.ps1` 和 `run-probes.ps1` 用于双 Qt、四档缩放的批量对照。运行前请按本机环境调整脚本中的 Qt Kit、原版 QML 导入目录和验证程序路径。视频探针还需 Python 生成 AVI 文件，时长探针使用主矩阵生成的 `silence.wav`。
 
-脚本分别设置 Qt DLL/plugin 路径、`QT_QPA_PLATFORM=offscreen`、`QT_QUICK_BACKEND=software`、`QT_QUICK_CONTROLS_STYLE=Basic`、`QT_QPA_FONTDIR=$env:WINDIR/Fonts`、`QT_FONT_DPI=96` 和四档 `QT_SCALE_FACTOR`。所有实际探针均断言普通字体包含可用字形，并记录实际字体；当前保留差异使两个脚本预期返回 1，应阅读 JSON 和日志。
+脚本分别设置 Qt DLL/plugin 路径、`QT_QPA_PLATFORM=offscreen`、`QT_QUICK_BACKEND=software`、`QT_QUICK_CONTROLS_STYLE=Basic`、`QT_QPA_FONTDIR=$env:WINDIR/Fonts`、`QT_FONT_DPI=96` 和四档 `QT_SCALE_FACTOR`。所有实际探针均断言普通字体包含可用字形，并记录实际字体；使用当前 EUI 对照时，主矩阵应返回 0。`run-probes.ps1` 包含离屏视频探针，在上述 Windows 环境仍会返回 1，请分别核对时长、解码帧和显示采样。
 
 Qt5 高 DPR 截图使用仓库已有的 `QQuickRenderControl::grab()` 方式；`QQuickItem::grabToImage` 指定物理尺寸会二次缩放，早期错误捕获的记录没有用于最终结论。`clip.cpp` 是共享裁剪问题的最小诊断：普通 ESlider 的 direct/nested 两种层级均曾复现相同的 41/42 像素差异，最终主库矩阵已验证该问题消失。

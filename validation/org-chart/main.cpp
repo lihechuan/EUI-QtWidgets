@@ -107,6 +107,8 @@ QVariant modelFor(const QString &variant)
         return 17;
     if (variant == "single")
         return QVariantList{node("team", "Team")};
+    if (variant == "zero-label-width")
+        return QVariantList{node("team", "R")};
     if (variant == "forest")
         return QVariantList{node("a", "A", {node("a1", "A1"), node("a2", "A2")}), node("b", "B"), node("c", "C")};
     if (variant == "duplicate")
@@ -266,6 +268,7 @@ int main(int argc, char **argv)
                                       "pressed",
                                       "keyboard-node",
                                       "node-width",
+                                      "zero-label-width",
                                       "node-height",
                                       "horizontal-gap",
                                       "vertical-gap",
@@ -348,10 +351,11 @@ int main(int argc, char **argv)
                     extent.setHeight(110);
                 if (variant == "inertia-tiny-bound")
                     extent.setHeight(40);
-                qreal nodeWidth     = variant == "node-width"   ? 110
-                                      : variant == "zero-node"  ? 0
-                                      : variant == "fractional" ? 149.5
-                                                                : 150;
+                qreal nodeWidth     = variant == "node-width"         ? 110
+                                      : variant == "zero-label-width" ? 30
+                                      : variant == "zero-node"        ? 0
+                                      : variant == "fractional"       ? 149.5
+                                                                      : 150;
                 qreal nodeHeight    = variant == "node-height"  ? 72
                                       : variant == "zero-node"  ? 0
                                       : variant == "fractional" ? 55.5

@@ -1712,8 +1712,13 @@ private:
 class EColorPicker : public EButton
 {
     Q_OBJECT
+
+    Q_PROPERTY(int currentStop READ currentStop WRITE setCurrentStop)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
     Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)
+    Q_PROPERTY(qreal gradientAngle READ gradientAngle NOTIFY gradientChanged)
+    Q_PROPERTY(bool gradientEnabled READ gradientEnabled WRITE setGradientEnabled)
+    Q_PROPERTY(QVariantList gradientStops READ gradientStops NOTIFY gradientChanged)
 
 public:
     explicit EColorPicker(QWidget *parent = nullptr);
@@ -1726,27 +1731,37 @@ public:
     bool empty() const;
     QColor color() const;
     QVariant value() const;
+    int currentStop() const;
     bool popupVisible() const;
+    bool removeStop(int index);
+    qreal gradientAngle() const;
+    bool gradientEnabled() const;
+    void setCurrentStop(int index);
     void setClearable(bool enabled);
     void setShowAlpha(bool enabled);
     QSize sizeHint() const override;
     QVariantList emptyValues() const;
     EColorPickerPanel *panel() const;
     void setShowButtons(bool enabled);
+    QVariantList gradientStops() const;
     void setColor(const QColor &color);
     void setValidateEvent(bool enabled);
     void setValue(const QVariant &value);
     void setCommitOnConfirm(bool enabled);
+    void setGradientEnabled(bool enabled);
     void setColorFormat(const QString &format);
     void setPlacement(const QString &placement);
     void setValueOnClear(const QVariant &value);
     void setPredefine(const QStringList &colors);
     void setEmptyValues(const QVariantList &values);
     void setValueOnClear(std::function<QVariant()> factory);
+    bool setGradient(const QVariantList &stops, qreal angle);
+    bool setStop(int index, qreal position, const QColor &color);
 
 signals:
     void cleared();
     void canceled();
+    void gradientChanged();
     void picked(const QString &value);
     void changed(const QVariant &value);
     void confirmed(const QVariant &value);
@@ -1761,10 +1776,26 @@ protected:
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
+    void refreshGradient();
+    void restoreGradient();
+    void createGradientEditor();
+
+    int m_stop = 0;
     QFrame *m_popup;
+    qreal m_angle   = 0;
+    int m_savedStop = 0;
+    QVariantList m_stops;
+    qreal m_savedAngle = 0;
+    QVariantList m_savedStops;
     EColorPickerPanel *m_panel;
+    bool m_editGradient        = false;
     bool m_validateEvent       = true;
     QVariant m_value           = "#409eff";
+    bool m_gradientEnabled     = false;
+    QSpinBox *m_angleEditor    = nullptr;
+    QSpinBox *m_stopPosition   = nullptr;
+    QWidget *m_gradientEditor  = nullptr;
+    QComboBox *m_stopSelector  = nullptr;
     QString m_placement        = "bottom-start";
     QVariantList m_emptyValues = {QVariant(), QVariant("")};
 };
@@ -2323,6 +2354,8 @@ protected:
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
+    friend class ECascaderPanel;
+
     void refreshLabels();
     void rebuildColumns();
     QVariant pathValue(const QVariantList &path) const;

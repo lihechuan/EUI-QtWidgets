@@ -96,6 +96,8 @@ int main(int argc, char **argv)
 
 ## 更多组件
 
+[开发版组件和示例](guide.zh-CN.md#开发版组件和示例)包含动态表单、电子表格、文档和桌面工具。请从当前源码构建 Gallery，查看 204 个组件页面。
+
 ![支持任务分列和拖动的任务看板](screenshots/1.4.1/task-board-zh.png)
 
 ![拖动分隔线对比图片](screenshots/1.4.1/compare-zh.png)

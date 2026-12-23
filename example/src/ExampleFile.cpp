@@ -79,12 +79,16 @@ picker->setMaximumWidth(420);
             disabled->setEnabled(false);
             add("PickerDisabledExample", disabled, "picker->setEnabled(false);");
             auto *browse = new EFolderPicker(parent);
-            const auto title = chinese ? QStringLiteral("选择项目目录") : QStringLiteral("Select a project folder");
+            const auto title = tr("PickerProjectFolder");
+            browse->setClearable(false);
             browse->setDialogTitle(title);
-            add("PickerBrowse", browse, QStringLiteral("picker->setDialogTitle(QStringLiteral(\"%1\"));").arg(title));
+            add("PickerCustomFolderExample", browse,
+                QStringLiteral("picker->setClearable(false);\npicker->setDialogTitle(QStringLiteral(\"%1\"));").arg(title));
             auto *current = new EFolderPicker(parent);
+            current->setSize(ESize::Small);
             current->setFolder(QUrl::fromLocalFile(QDir::currentPath()));
-            add("PickerOpenExample", current, "picker->setFolder(QUrl::fromLocalFile(QDir::currentPath()));");
+            add("PickerCompactFolderExample", current,
+                "picker->setSize(ESize::Small);\npicker->setFolder(QUrl::fromLocalFile(QDir::currentPath()));");
         }
         return cases;
     }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(EUI-QtWidgets VERSION 1.4.1 LANGUAGES CXX)
+project(EUI-QtWidgets VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,6 +31,14 @@ if(EUI_WITH_MULTIMEDIA)
     find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS MultimediaWidgets)
 endif()
 
+include(cmake/FindEuiPdf.cmake)
+eui_find_pdf(${QT_VERSION_MAJOR})
+if(TARGET Qt${QT_VERSION_MAJOR}::Pdf)
+    set(EUI_HAS_PDF ON)
+else()
+    set(EUI_HAS_PDF OFF)
+endif()
+
 include(GNUInstallDirs)
 add_subdirectory(source)
 if(EUI_BUILD_EXAMPLES)
@@ -59,6 +67,7 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig
     COMPATIBILITY SameMajorVersion
 )
 install(FILES
+    cmake/FindEuiPdf.cmake
     "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/EUIQtWidgetsConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/EUIQtWidgets

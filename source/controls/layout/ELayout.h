@@ -145,18 +145,32 @@ private:
 class EFloatButtonGroup : public ESpace
 {
     Q_OBJECT
+
+    Q_PROPERTY(bool arc READ arc WRITE setArc)
+    Q_PROPERTY(int arcRadius READ arcRadius WRITE setArcRadius)
+    Q_PROPERTY(qreal spanAngle READ spanAngle WRITE setSpanAngle)
+    Q_PROPERTY(qreal startAngle READ startAngle WRITE setStartAngle)
+
 public:
     ~EFloatButtonGroup() override;
     explicit EFloatButtonGroup(QWidget *parent = nullptr);
 
+    bool arc() const;
     bool isOpen() const;
     void setGap(int gap);
+    int arcRadius() const;
     QString shape() const;
     void setOpen(bool open);
+    qreal spanAngle() const;
     QString trigger() const;
+    qreal startAngle() const;
     QString placement() const;
+    void setArc(bool enabled);
     void setButtonSize(int size);
+    void setArcRadius(int radius);
     void setIconSource(int source);
+    void setSpanAngle(qreal angle);
+    void setStartAngle(qreal angle);
     QSize sizeHint() const override;
     void setCloseIconSource(int source);
     void setShape(const QString &shape);
@@ -173,17 +187,22 @@ protected:
 
 private:
     void refresh();
+    void arrangeArc();
     bool menuMode() const;
 
     int m_gap = 8;
     int m_iconSource;
     QString m_trigger;
+    bool m_arc = false;
     QTimer m_hoverClose;
     bool m_open      = false;
+    int m_arcRadius  = 96;
     int m_buttonSize = 48;
     int m_closeIconSource;
     EFloatButton *m_button;
+    qreal m_spanAngle = 90;
     QPointer<ESpace> m_menu;
+    qreal m_startAngle = -180;
     QList<QPointer<QWidget>> m_actions;
     QString m_shape     = QStringLiteral("circle");
     QString m_placement = QStringLiteral("top");

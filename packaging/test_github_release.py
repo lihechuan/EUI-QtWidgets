@@ -12,12 +12,21 @@ import github_release as release
 class DistributionTests(unittest.TestCase):
     def test_both_readmes_link_to_the_complete_release(self):
         root = Path(__file__).resolve().parents[1]
-        version = release.read_version((root / 'CMakeLists.txt').read_text(encoding='utf-8'))
-        self.assertTrue(release.release_notes(root, version))
+        current = release.read_version((root / 'CMakeLists.txt').read_text(encoding='utf-8'))
+        self.assertTrue(release.release_notes(root, current))
+        changelog = (root / 'CHANGELOG.md').read_text(encoding='utf-8')
+        headings = re.findall(r'^## (.+)$', changelog, re.M)
+        if headings[0] == f'未发布 / Unreleased · {current}':
+            headings.pop(0)
+        else:
+            self.assertTrue(headings[0].endswith(' · ' + current))
+        self.assertRegex(headings[0], r'^\d{4}-\d{2}-\d{2} · \d+\.\d+\.\d+$')
+        version = headings[0].split(' · ')[1]
         prefix = f'https://github.com/lihechuan/EUI-QtWidgets/releases/download/v{version}/'
         expected = [prefix + name for name in release.package_names(version) + ['SHA256SUMS.txt']]
         for file in ('README.md', 'docs/README.zh-CN.md'):
             text = (root / file).read_text(encoding='utf-8')
+            self.assertIn(f'[v{version}](https://github.com/lihechuan/EUI-QtWidgets/releases/tag/v{version})', text)
             links = re.findall(r'https://github[.]com/[^) ]+/releases/download/[^) ]+', text)
             self.assertCountEqual(links, expected, file)
 

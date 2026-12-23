@@ -6,6 +6,7 @@
 #include <QApplication>
 
 #include "../../example/src/ExampleWindow.h"
+#include "../../example/src/ExampleCatalog.h"
 
 using namespace EUI;
 
@@ -38,7 +39,7 @@ int main(int argc, char **argv)
     auto *subtitle = window.findChild<EText *>("galleryBrandSubtitle");
     check(title && subtitle && subtitle->y() == title->sizeHint().height() + 3, "Sidebar title or spacing compressed");
     auto *summary = content->widget()->findChild<EText *>("galleryOverviewSummary");
-    check(summary && summary->text() == QStringLiteral("152 个组件 · 交互示例"), "Gallery component count");
+    check(summary && summary->text() == QStringLiteral("204 个组件 · 交互示例"), "Gallery component count");
     auto *tablePreview = content->widget()->findChild<ETable *>("galleryTablePreview");
     for (int width : {820, 1280})
     {
@@ -50,7 +51,7 @@ int main(int argc, char **argv)
     }
     window.setChinese(false);
     summary = content->widget()->findChild<EText *>("galleryOverviewSummary");
-    check(summary && summary->text() == QStringLiteral("152 components · Interactive examples"),
+    check(summary && summary->text() == QStringLiteral("204 components · Interactive examples"),
           "English gallery component count");
     window.setChinese(true);
     {
@@ -238,10 +239,16 @@ int main(int argc, char **argv)
     auto *row  = page->findChild<ERow *>("ERow");
     for (int width : {1280, 820, 1420, 1280})
     {
+        const int previousWidth = row->width();
+        const bool resizing     = width != window.width();
         window.resize(width, 840);
-        QTest::qWait(40);
-        const int lines = row->width() < 768 ? 3 : row->width() < 992 ? 2 : 1;
-        check(row->height() == 68 * lines - 12, "Grid breakpoint must follow the available preview width");
+        check(QTest::qWaitFor(
+                  [&]
+                  {
+                      const int lines = row->width() < 768 ? 3 : row->width() < 992 ? 2 : 1;
+                      return (!resizing || row->width() != previousWidth) && row->height() == 68 * lines - 12;
+                  }),
+              "Grid breakpoint must follow the available preview width");
     }
     for (const auto &name : {"ESlider", "ERangeSlider", "ETextArea", "EMegaMenu", "EProgress", "ECollapse"})
     {
@@ -320,8 +327,17 @@ int main(int argc, char **argv)
     auto *descriptions = page->findChild<EDescriptions *>();
     check(descriptions && descriptions->columns() == 2, "Narrow descriptions must use two columns");
     window.resize(1280, 840);
-    QTest::qWait(60);
-    check(descriptions && descriptions->columns() == 3, "Wide descriptions must restore three columns");
+    QSize previousSize;
+    check(descriptions && QTest::qWaitFor(
+                              [&]
+                              {
+                                  const auto size   = descriptions->size();
+                                  const bool stable = size == previousSize;
+                                  previousSize      = size;
+                                  return stable && descriptions->columns() == 3 &&
+                                         size.height() == descriptions->sizeHint().height();
+                              }),
+          "Wide descriptions must restore three columns");
     if (descriptions)
     {
         const auto initialFont = descriptions->font();
@@ -329,12 +345,13 @@ int main(int argc, char **argv)
         for (bool dark : {true, false})
         {
             ETheme::instance()->setDark(dark);
-            QTest::qWait(60);
-            check(descriptions->font() == initialFont && descriptions->size() == initialSize,
+            QCoreApplication::processEvents();
+            check(QTest::qWaitFor(
+                      [&] { return descriptions->font() == initialFont && descriptions->size() == initialSize; }),
                   "Changing theme must preserve description cell fonts and layout");
         }
     }
-    page = open("ETimeline");
+    page           = open("ETimeline");
     auto *timeline = page->findChild<ETimeline *>();
     check(timeline && timeline->width() == 600, "A wide timeline must reach its configured width limit");
     window.resize(820, 620);
@@ -456,6 +473,26 @@ int main(int argc, char **argv)
     }
     check(players.size() == 5 && errorPlaceholder == players[4]->height(),
           "Media error feedback must not shift the preview when loaded");
+    if (auto *stage = players.value(4))
+    {
+        auto *path    = stage->findChild<EInput *>();
+        auto *missing = path ? path->findChild<EButton *>() : nullptr;
+        auto *error   = stage->findChild<EText *>("mediaStatus");
+        auto *video   = stage->findChild<EMediaPlayer *>();
+        check(path && path->clearable() && missing && video && error, "Media error controls");
+        if (path && missing && video && video->available() && error)
+        {
+            const auto waiting = error->text();
+            missing->click();
+            check(QTest::qWaitFor([&] { return !video->errorString().isEmpty(); }, 5000) &&
+                      error->text() == video->errorString(),
+                  "Missing media must display the playback error");
+            QTest::mouseClick(path, Qt::LeftButton, Qt::NoModifier,
+                              QPoint(path->width() - path->textMargins().right(), path->height() / 2));
+            check(video->source().isEmpty() && video->errorString().isEmpty() && error->text() == waiting,
+                  "Clearing the path must restore the waiting state");
+        }
+    }
     page = open("EWizard");
     const auto wizards = page->findChildren<EWizard *>();
     auto *wizard       = wizards.value(0);
@@ -520,6 +557,32 @@ int main(int argc, char **argv)
         back->setDuration(0);
         back->click();
         check(!bar->value() && !back->isVisible(), "Backtop click did not return to the beginning");
+    }
+    auto *retarget    = showCase(page, 6);
+    const auto lists  = retarget->findChildren<EScrollbar *>();
+    auto *switcher    = retarget->findChild<EButton *>("galleryBacktopSwitch");
+    auto *targetLabel = retarget->findChild<EText *>("galleryBacktopTarget");
+    auto *returnTop   = retarget->findChild<EBacktop *>();
+    check(switcher && targetLabel && returnTop && lists.size() == 2, "Backtop retarget controls");
+    if (switcher && targetLabel && returnTop && lists.size() == 2)
+    {
+        auto *first  = lists.first()->verticalScrollBar();
+        auto *second = lists.last()->verticalScrollBar();
+        returnTop->setDuration(0);
+        check(switcher->text() == QStringLiteral("切换回顶目标") && targetLabel->text().endsWith("A") &&
+                  first->value() == 260 && second->value() == 260,
+              "Backtop should start on list A");
+        first->setValue(156);
+        switcher->click();
+        check(targetLabel->text().endsWith("B") && second->value() == 260, "Backtop did not switch to list B");
+        returnTop->click();
+        check(!second->value() && first->value() == 156, "Backtop should only scroll list B");
+        switcher->click();
+        check(targetLabel->text().endsWith("A") && returnTop->isVisible() && first->value() == 156,
+              "Backtop did not preserve list A when switching back");
+        returnTop->click();
+        switcher->click();
+        check(!first->value() && !second->value(), "Switching targets moved a list away from the beginning");
     }
     page = open("EForm");
     auto *validationPanel = showCase(page, 1);
@@ -871,6 +934,14 @@ int main(int argc, char **argv)
         auto *chooser = page->findChild<EFilePicker *>();
         check(chooser && chooser->width() == 420 && page->findChild<QWidget *>("galleryPreview")->height() == 96,
               "File picker width or empty status height");
+        if (name == "EFolderPicker")
+        {
+            auto *custom  = showCase(page, 3)->findChild<EFolderPicker *>();
+            auto *compact = showCase(page, 4)->findChild<EFolderPicker *>();
+            check(custom && !custom->clearable() && custom->dialogTitle() == QStringLiteral("选择项目目录"),
+                  "Folder picker title or clear button");
+            check(compact && chooser && compact->height() < chooser->height(), "Compact folder picker size");
+        }
     }
     page = open("EUpload");
     auto *upload = page->findChild<EUpload *>("webFormUpload");
@@ -1351,10 +1422,11 @@ int main(int argc, char **argv)
     if (sheet && paste)
     {
         paste->click();
-        QTest::qWait(20);
-        check(sheet->rows().first().toMap().value("name") == "Ada" &&
-                  sheet->rows().value(1).toMap().value("score").toInt() == 88 && sheet->undo() &&
-                  sheet->rows().first().toMap().value("name") == "Alice", "Paste and undo sample rows");
+        check(QTest::qWaitFor([sheet] { return !sheet->validating(); }), "Pasted rows did not finish validation");
+        check(sheet->rows().value(0).toMap().value("name") == "Ada" &&
+                  sheet->rows().value(1).toMap().value("score").toInt() == 88,
+              "Paste sample rows");
+        check(sheet->undo() && sheet->rows().value(0).toMap().value("name") == "Alice", "Undo pasted rows");
     }
     auto *grouped = openTable(2, "advancedGroupingTable");
     auto *pivot   = page->findChild<ETable *>("advancedPivotTable");
@@ -1446,5 +1518,57 @@ int main(int argc, char **argv)
     bar->setValue(bar->maximum());
     page = open("EText");
     check(!page->findChild<QWidget *>("galleryApiTable") && bar->value() == 0, "Deferred work survived navigation");
+    for (bool inChinese : {true, false})
+    {
+        window.setChinese(inChinese);
+        int examples = 0;
+        for (const auto &entry : exampleCatalog())
+        {
+            const auto prefix = "Demo" + entry.name.mid(1) + "Scene";
+            if (galleryText(prefix + "1", inChinese) == prefix + "1")
+                continue;
+            auto *workbench       = open(entry.name);
+            const auto cards      = workbench->findChildren<QWidget *>("galleryExamplePanel");
+            const int count       = galleryText(prefix + "2", inChinese) == prefix + "2" ? 1 : 5;
+            const auto *pageTitle = workbench->findChild<EText *>("galleryComponentTitle");
+            check(pageTitle && pageTitle->text() == (inChinese ? entry.chinese : entry.english),
+                  qPrintable(entry.name));
+            if (cards.size() < 5)
+            {
+                check(false, qPrintable(entry.name + " missing examples"));
+                continue;
+            }
+            for (int i = 0; i < count; ++i)
+            {
+                auto *examplePanel = cards.at(cards.size() - count + i);
+                auto *preview      = examplePanel->findChild<QWidget *>("galleryPreview");
+                auto *sourceToggle = examplePanel->findChild<ETextButton *>("gallerySourceToggle");
+                check(preview && preview->width() > 0 && preview->height() > 0, qPrintable(entry.name + " preview"));
+                if (!sourceToggle)
+                {
+                    check(false, qPrintable(entry.name + " missing source toggle"));
+                    continue;
+                }
+                sourceToggle->click();
+                const auto *snippet = examplePanel->findChild<ECodeView *>("galleryCode");
+                const auto call     = "make" + entry.name + "(parent, " + (inChinese ? "true" : "false") + ", " +
+                                  QString::number(i + 1) + ");";
+                check(snippet && snippet->isVisible() && snippet->code().contains("QWidget *make" + entry.name + "(") &&
+                          snippet->code().contains(call),
+                      qPrintable(entry.name + " source " + QString::number(i + 1)));
+                sourceToggle->click();
+                ++examples;
+            }
+            bar->setValue(bar->maximum());
+            ETextButton *api = nullptr;
+            if (QTest::qWaitFor(
+                    [&] { return (api = workbench->findChild<ETextButton *>("galleryApiToggle")) != nullptr; }, 1500))
+                api->click();
+            auto *apiView = workbench->findChild<ECodeView *>("galleryApi");
+            check(apiView && apiView->isVisible() && apiView->code().contains("class " + entry.name + " : public"),
+                  qPrintable(entry.name + " API"));
+        }
+        check(examples == 264, "Workbench examples and translations");
+    }
     return failures ? 1 : 0;
 }

@@ -42,7 +42,10 @@ private:
 class OrgChartToggle : public EButton
 {
 public:
-    explicit OrgChartToggle(QWidget *parent) : EButton(parent) {}
+    explicit OrgChartToggle(QWidget *parent) : EButton(parent)
+    {
+        setProperty("euiCustomButtonPainting", true);
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -62,7 +65,10 @@ protected:
 class OrgChartNode : public EButton
 {
 public:
-    OrgChartNode(bool selected, QWidget *parent) : EButton(parent), m_selected(selected) {}
+    OrgChartNode(bool selected, QWidget *parent) : EButton(parent), m_selected(selected)
+    {
+        setProperty("euiCustomButtonPainting", true);
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -79,12 +85,13 @@ protected:
                                 ? accent
                                 : tokens.border;
         EControlStyle::drawSurface(painter, area, 6, fill, border);
-        if (!findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly).isEmpty())
+        const int padding     = EControlStyle::padding(int(controlSize()));
+        const qreal available = area.width() - 2 * padding;
+        if (available <= 0 || text().isEmpty() || findChild<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
             return;
         painter.setFont(font());
         painter.setPen(!isEnabled() ? tokens.textDisabled : m_selected ? accent : tokens.textRegular);
         painter.setRenderHint(QPainter::Antialiasing, false);
-        const qreal available = qMax(qreal(0), area.width() - 30);
         QTextLayout layout(QFontMetricsF(font()).elidedText(text(), Qt::ElideRight, available), font());
         QTextOption option;
         option.setUseDesignMetrics(true);
@@ -98,7 +105,7 @@ protected:
         layout.endLayout();
         if (line.isValid())
             EControlStyle::drawTextLine(
-                painter, line, area.topLeft() + QPointF(15, (area.height() - qCeil(line.height())) / 2.));
+                painter, line, area.topLeft() + QPointF(padding, (area.height() - qCeil(line.height())) / 2.));
     }
 
 private:

@@ -13,6 +13,14 @@ target_link_libraries(EUIWidgets PUBLIC
     Qt${QT_VERSION_MAJOR}::PrintSupport
 )
 
+if(EUI_HAS_PDF)
+    target_link_libraries(EUIWidgets PRIVATE Qt${QT_VERSION_MAJOR}::Pdf)
+    target_compile_definitions(EUIWidgets PRIVATE EUI_HAS_PDF)
+endif()
+if(TARGET Qt${QT_VERSION_MAJOR}::GuiPrivate)
+    target_link_libraries(EUIWidgets PRIVATE "$<BUILD_INTERFACE:Qt${QT_VERSION_MAJOR}::GuiPrivate>")
+endif()
+
 if(EUI_WITH_WEBENGINE)
     target_link_libraries(EUIWidgets PUBLIC
         Qt${QT_VERSION_MAJOR}::WebEngineWidgets

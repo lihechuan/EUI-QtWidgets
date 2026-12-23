@@ -11189,6 +11189,7 @@ update(carousel->index());
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             preview->setSpacing(20);
             auto *source = new EInput(preview);
+            source->setClearable(true);
             source->setPlaceholderText(chinese ? QStringLiteral("file:///C:/media/video.mp4 或媒体网址")
                                                : QStringLiteral("file:///C:/media/video.mp4 or a media URL"));
             preview->addWidget(source);
@@ -11260,6 +11261,7 @@ preview->contentLayout()->setContentsMargins(0, 0, 0, 0);
 preview->contentLayout()->setAlignment(Qt::AlignTop);
 preview->setSpacing(20);
 auto *source = new EInput(preview);
+source->setClearable(true);
 source->setPlaceholderText(chinese ? QStringLiteral("file:///C:/media/video.mp4 或媒体网址")
                                    : QStringLiteral("file:///C:/media/video.mp4 or a media URL"));
 preview->addWidget(source);
@@ -11609,15 +11611,27 @@ QObject::connect(
                                  player,
                                  [player](const QString &text)
                                  { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-                const auto waiting = chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL");
-                auto *error = new EText(waiting, content);
-                error->setWordWrap(true);
-                content->addWidget(error);
-                QObject::connect(player,
-                                 &EMediaPlayer::errorStringChanged,
-                                 error,
-                                 [error, waiting](const QString &message)
-                                 { error->setText(message.isEmpty() ? waiting : message); });
+                source->setClearable(true);
+                auto *status = new EText(content);
+                status->setObjectName("mediaStatus");
+                status->setWordWrap(true);
+                content->addWidget(status);
+                const auto updateStatus = [chinese, player, status]
+                {
+                    if (!player->errorString().isEmpty())
+                        status->setText(player->errorString());
+                    else if (player->source().isEmpty())
+                        status->setText(chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL"));
+                    else if (player->duration() || player->playbackState())
+                        status->setText(chinese ? QStringLiteral("媒体已就绪") : QStringLiteral("Media ready"));
+                    else
+                        status->setText(chinese ? QStringLiteral("加载中…") : QStringLiteral("Loading…"));
+                };
+                QObject::connect(player, &EMediaPlayer::sourceChanged, status, updateStatus);
+                QObject::connect(player, &EMediaPlayer::durationChanged, status, updateStatus);
+                QObject::connect(player, &EMediaPlayer::errorStringChanged, status, updateStatus);
+                QObject::connect(player, &EMediaPlayer::playbackStateChanged, status, updateStatus);
+                updateStatus();
                 auto *missing = new EButton(chinese ? QStringLiteral("加载不存在的文件") : QStringLiteral("Load a missing file"), source);
                 source->setAppendWidget(missing);
                 QObject::connect(missing,
@@ -11655,15 +11669,27 @@ QObject::connect(source,
                  player,
                  [player](const QString &text)
                  { player->setSource(text.isEmpty() ? QUrl() : QUrl::fromUserInput(text)); });
-const auto waiting = chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL");
-auto *error = new EText(waiting, preview);
-error->setWordWrap(true);
-preview->addWidget(error);
-QObject::connect(player,
-                 &EMediaPlayer::errorStringChanged,
-                 error,
-                 [error, waiting](const QString &message)
-                 { error->setText(message.isEmpty() ? waiting : message); });
+source->setClearable(true);
+auto *status = new EText(preview);
+status->setObjectName("mediaStatus");
+status->setWordWrap(true);
+preview->addWidget(status);
+const auto updateStatus = [chinese, player, status]
+{
+    if (!player->errorString().isEmpty())
+        status->setText(player->errorString());
+    else if (player->source().isEmpty())
+        status->setText(chinese ? QStringLiteral("等待媒体地址") : QStringLiteral("Waiting for a media URL"));
+    else if (player->duration() || player->playbackState())
+        status->setText(chinese ? QStringLiteral("媒体已就绪") : QStringLiteral("Media ready"));
+    else
+        status->setText(chinese ? QStringLiteral("加载中…") : QStringLiteral("Loading…"));
+};
+QObject::connect(player, &EMediaPlayer::sourceChanged, status, updateStatus);
+QObject::connect(player, &EMediaPlayer::durationChanged, status, updateStatus);
+QObject::connect(player, &EMediaPlayer::errorStringChanged, status, updateStatus);
+QObject::connect(player, &EMediaPlayer::playbackStateChanged, status, updateStatus);
+updateStatus();
 auto *missing = new EButton(chinese ? QStringLiteral("加载不存在的文件") : QStringLiteral("Load a missing file"), source);
 source->setAppendWidget(missing);
 QObject::connect(missing,

@@ -368,6 +368,7 @@ QObject::connect(upload,
         const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
         auto *endpoint = new EInput(preview);
         endpoint->setMaximumWidth(520);
+        endpoint->setClearable(true);
         endpoint->setPlaceholderText(text("HttpOrHttpsUploadUrl"));
         preview->addWidget(endpoint);
         auto *upload = new EUpload(preview);
@@ -393,6 +394,7 @@ preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::Englis
 const auto text = [preview](const QString &key) { return EConfigProvider::textFor(preview, key); };
 auto *endpoint = new EInput(preview);
 endpoint->setMaximumWidth(520);
+endpoint->setClearable(true);
 endpoint->setPlaceholderText(text("HttpOrHttpsUploadUrl"));
 preview->addWidget(endpoint);
 auto *upload = new EUpload(preview);

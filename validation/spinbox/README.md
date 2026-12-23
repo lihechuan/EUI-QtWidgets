@@ -16,7 +16,7 @@ Qt5 对应使用 `D:/application/qt/5.15.2/msvc2019_64`、`build/qt5/source/EUIW
 
 - `spinbox_parity`、`spinbox_extensions` 只链接已构建的主库；两个 `_candidate` 目标单独编译当前 `ESpinBox.cpp`，再链接其余主库对象。改变 ESpinBox 成员布局后，必须先统一重建主库/moc。
 - `run.py` 固定遍历 DPR 1、1.25、1.5、2，运行完整输入、像素和常规生命周期矩阵；原生 Qt 限制另写入 `nativeLimitations`，没有并入通过数。
-- `--extension-executable` 加入公开 API、鼠标选区、表单校验开关及槽的排版图样；省略此参数仍运行第一轮的 500 项矩阵。正式库复核分别传入 `spinbox_parity.exe` 和 `spinbox_extensions.exe`。
+- `--extension-executable` 加入公开 API、鼠标选区、表单校验开关及槽的排版图样；省略此参数会跳过扩展行为和图样检查。正式库复核分别传入 `spinbox_parity.exe` 和 `spinbox_extensions.exe`。
 - `compare.py` 分别启动原版和 Widgets 的真实 QWindow 输入流程后严格比较值、显示、草稿、拒绝输入和信号顺序，避免两个窗口互相触发失焦提交。
 - 单独运行程序可用 `SPINBOX_CASES=case1,case2` 缩小复现；完整 `run.py` 会清除此过滤条件。
 
@@ -47,7 +47,13 @@ Qt6 使用 `QQuickWindow::grabWindow()`。Qt5 的 offscreen 平台没有实现 b
 - `build/spinbox-ordered-before-qt6/report.json`：步进发出 business/number 信号的顺序与原版相反。
 - 使用旧 `setSlot` 生成的独立基线位于 `build/spinbox-slot-before.cpp`。Qt6 的 Hide 删除 owner/self、Hide 重入清空、suffix Hide 删除 owner 均复现 `-1073741819`；日志为 `build/spinbox-slots-before-*-qt6.log`。
 
-## 结果与边界
+## 当前版本复测
+
+每档 DPR 新增 11 项常规生命周期检查，覆盖同一控件在前后缀间移动、清理布局属性时删除旧控件或数值框，以及前后缀的 `ParentChange` 和 `Show` 回调中使用 `deleteLater()`。重入清空和替换时也会确认旧控件已脱离父容器。Qt 5.15.2、Qt 6.8.3 各通过 796/796 项，包含每套 320 组图样。省略扩展验证程序时每套为 544 项。
+
+即使程序已经写出成功报告，若退出码非零，检查仍计为失败。13 个同步销毁诊断仍单列在 `nativeLimitations` 中。在 `ParentChange`、`Show` 或 `Hide` 事件内直接删除正在处理事件的控件或其父对象，原生 QWidget 对照也可能发生访问冲突。请调用 `deleteLater()`，不要依赖某次同步删除恰好成功。
+
+## 历史结果与边界
 
 第一轮最终候选结果位于 `build/spinbox-final-qt5/summary.json` 和 `build/spinbox-final-qt6/summary.json`。每套为 63 项行为、36 项图样和 26 项常规生命周期检查，四档 DPR 共 500 项。正式主库只链接复核结果另保存在 `build/spinbox-production-qt{5,6}`。
 

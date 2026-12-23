@@ -1,8 +1,12 @@
 #include <cmath>
 #include <QEvent>
+#include <QtMath>
 #include <QPainter>
 #include <QKeyEvent>
+#include <algorithm>
+#include <QGridLayout>
 #include <QMouseEvent>
+#include <QToolButton>
 #include <QSignalBlocker>
 #include <QRegularExpression>
 
@@ -602,12 +606,26 @@ EColorPicker::EColorPicker(QWidget *parent)
     m_panel->setShowButtons(true);
     m_panel->setClearable(true);
     connect(this, &EButton::clicked, this, &EColorPicker::open);
-    connect(m_panel, &EColorPickerPanel::activeChanged, this, &EColorPicker::activeChanged);
+    connect(m_panel,
+            &EColorPickerPanel::activeChanged,
+            this,
+            [this](const QVariant &value)
+            {
+                if (m_editGradient)
+                {
+                    if (m_panel->editing())
+                        setStop(m_stop, m_stops.value(m_stop).toMap().value("position").toDouble(), m_panel->color());
+                    return;
+                }
+                emit activeChanged(value);
+            });
     connect(m_panel,
             &EColorPickerPanel::picked,
             this,
             [this](const QString &text)
             {
+                if (m_gradientEnabled)
+                    return;
                 setValue(m_panel->value());
                 emit picked(text);
                 emit changed(m_value);
@@ -619,7 +637,8 @@ EColorPicker::EColorPicker(QWidget *parent)
             this,
             [this](const QVariant &value)
             {
-                emit confirmed(value);
+                m_editGradient = false;
+                emit confirmed(m_gradientEnabled ? QVariant(m_stops) : value);
                 close();
             });
     connect(m_panel,
@@ -635,6 +654,7 @@ EColorPicker::EColorPicker(QWidget *parent)
             this,
             [this]
             {
+                restoreGradient();
                 emit canceled();
                 close();
             });
@@ -735,12 +755,182 @@ void EColorPicker::setPlacement(const QString &placement)
 {
     m_placement = placement;
 }
+bool EColorPicker::gradientEnabled() const
+{
+    return m_gradientEnabled;
+}
+int EColorPicker::currentStop() const
+{
+    return m_stop;
+}
+qreal EColorPicker::gradientAngle() const
+{
+    return m_angle;
+}
+QVariantList EColorPicker::gradientStops() const
+{
+    return m_stops;
+}
+void EColorPicker::setGradientEnabled(bool enabled)
+{
+    if (m_gradientEnabled == enabled)
+        return;
+    if (popupVisible())
+        close();
+    m_gradientEnabled = enabled;
+    if (enabled && m_stops.isEmpty())
+        setGradient({QVariantMap{{"position", 0.}, {"color", QColor("#409eff")}},
+                     QVariantMap{{"position", 1.}, {"color", QColor("#a070ff")}}},
+                    0);
+    if (m_gradientEditor)
+        m_gradientEditor->setVisible(enabled);
+    if (!enabled)
+        m_panel->setValue(m_value);
+    update();
+}
+void EColorPicker::setCurrentStop(int index)
+{
+    if (index < 0 || index >= m_stops.size())
+        return;
+    m_stop = index;
+    refreshGradient();
+}
+bool EColorPicker::setGradient(const QVariantList &stops, qreal angle)
+{
+    if (stops.size() < 2 || !qIsFinite(angle))
+        return false;
+    QVariantList sorted;
+    for (const auto &entry : stops)
+    {
+        const auto stop     = entry.toMap();
+        const auto color    = stop.value("color").value<QColor>();
+        bool ok             = false;
+        const auto position = stop.value("position").toDouble(&ok);
+        if (!color.isValid() || !ok || !qIsFinite(position) || position < 0 || position > 1)
+            return false;
+        sorted.append(QVariantMap{{"position", position}, {"color", color}});
+    }
+    std::stable_sort(sorted.begin(),
+                     sorted.end(),
+                     [](const QVariant &a, const QVariant &b)
+                     { return a.toMap().value("position").toDouble() < b.toMap().value("position").toDouble(); });
+    m_stops = sorted;
+    m_angle = std::fmod(std::fmod(angle, 360.) + 360., 360.);
+    m_stop  = qBound(0, m_stop, int(m_stops.size()) - 1);
+    refreshGradient();
+    update();
+    emit gradientChanged();
+    return true;
+}
+bool EColorPicker::setStop(int index, qreal position, const QColor &color)
+{
+    if (index < 0 || index > m_stops.size() || !color.isValid() || !qIsFinite(position) || position < 0 || position > 1)
+        return false;
+    auto next = m_stops;
+    if (index < next.size())
+        next.removeAt(index);
+    int current = 0;
+    while (current < next.size() && next.at(current).toMap().value("position").toDouble() <= position)
+        ++current;
+    next.insert(current, QVariantMap{{"position", position}, {"color", color}});
+    if (next.size() < 2)
+        return false;
+    m_stop = current;
+    return setGradient(next, m_angle);
+}
+bool EColorPicker::removeStop(int index)
+{
+    if (m_stops.size() <= 2 || index < 0 || index >= m_stops.size())
+        return false;
+    auto next = m_stops;
+    next.removeAt(index);
+    return setGradient(next, m_angle);
+}
+void EColorPicker::restoreGradient()
+{
+    if (!m_editGradient)
+        return;
+    m_editGradient = false;
+    m_stop         = m_savedStop;
+    setGradient(m_savedStops, m_savedAngle);
+}
+void EColorPicker::createGradientEditor()
+{
+    if (m_gradientEditor)
+        return;
+    m_gradientEditor = new QWidget(m_popup);
+    auto *layout     = new QGridLayout(m_gradientEditor);
+    m_stopSelector   = new QComboBox(m_gradientEditor);
+    m_stopPosition   = new QSpinBox(m_gradientEditor);
+    m_stopPosition->setRange(0, 100);
+    m_stopPosition->setSuffix("%");
+    m_stopPosition->setToolTip(EConfigProvider::textFor(this, "StopPosition"));
+    m_angleEditor = new QSpinBox(m_gradientEditor);
+    m_angleEditor->setRange(0, 359);
+    m_angleEditor->setSuffix(QStringLiteral("°"));
+    m_angleEditor->setToolTip(EConfigProvider::textFor(this, "GradientAngle"));
+    auto *plus  = new QToolButton(m_gradientEditor);
+    auto *minus = new QToolButton(m_gradientEditor);
+    plus->setText("+");
+    minus->setText(QStringLiteral("−"));
+    plus->setToolTip(EConfigProvider::textFor(this, "AddStop"));
+    minus->setToolTip(EConfigProvider::textFor(this, "RemoveStop"));
+    layout->addWidget(m_stopSelector, 0, 0, 1, 2);
+    layout->addWidget(plus, 0, 2);
+    layout->addWidget(minus, 0, 3);
+    layout->addWidget(m_stopPosition, 1, 0);
+    layout->addWidget(m_angleEditor, 1, 1, 1, 3);
+    static_cast<QVBoxLayout *>(m_popup->layout())->insertWidget(0, m_gradientEditor);
+    connect(m_stopSelector, qOverload<int>(&QComboBox::activated), this, &EColorPicker::setCurrentStop);
+    connect(m_angleEditor,
+            qOverload<int>(&QSpinBox::valueChanged),
+            this,
+            [this](int angle) { setGradient(m_stops, angle); });
+    connect(m_stopPosition,
+            qOverload<int>(&QSpinBox::valueChanged),
+            this,
+            [this](int position) { setStop(m_stop, position / 100., m_panel->color()); });
+    connect(plus, &QToolButton::clicked, this, [this] { setStop(m_stops.size(), .5, m_panel->color()); });
+    connect(minus, &QToolButton::clicked, this, [this] { removeStop(m_stop); });
+}
+void EColorPicker::refreshGradient()
+{
+    if (!m_gradientEditor || !m_gradientEnabled || m_stops.isEmpty())
+        return;
+    const QSignalBlocker a(m_stopSelector), b(m_stopPosition), c(m_angleEditor);
+    m_stopSelector->clear();
+    for (const auto &entry : m_stops)
+    {
+        const auto stop  = entry.toMap();
+        const auto color = stop.value("color").value<QColor>();
+        m_stopSelector->addItem(QString::number(qRound(stop.value("position").toDouble() * 100)) + "%  " +
+                                color.name());
+    }
+    m_stopSelector->setCurrentIndex(m_stop);
+    const auto current = m_stops.at(m_stop).toMap();
+    m_angleEditor->setValue(qRound(m_angle) % 360);
+    m_stopPosition->setValue(qRound(current.value("position").toDouble() * 100));
+    const auto color = current.value("color").value<QColor>();
+    if (m_panel->color() != color)
+        m_panel->setColor(color);
+}
 void EColorPicker::open()
 {
     if (!isEnabled() || popupVisible())
         return;
     m_panel->setLocale(locale());
-    m_panel->begin(m_value);
+    m_savedStops   = m_stops;
+    m_savedAngle   = m_angle;
+    m_savedStop    = m_stop;
+    m_editGradient = m_gradientEnabled;
+    if (m_gradientEnabled)
+    {
+        createGradientEditor();
+        refreshGradient();
+        m_panel->begin(m_stops.at(m_stop).toMap().value("color"));
+    }
+    else
+        m_panel->begin(m_value);
     m_popup->adjustSize();
     EPickerFormats::position(this, m_popup, m_placement, {});
     m_popup->show();
@@ -775,6 +965,22 @@ void EColorPicker::paintEvent(QPaintEvent *event)
     if (swatch.isEmpty())
         return;
     painter.setOpacity(isEnabled() ? 1 : .4);
+    if (m_gradientEnabled)
+    {
+        const auto angle = m_angle * M_PI / 180;
+        const QPointF axis(std::cos(angle), std::sin(angle));
+        const auto delta = axis * ((qAbs(axis.x()) * swatch.width() + qAbs(axis.y()) * swatch.height()) / 2.);
+        QLinearGradient gradient(swatch.center() - delta, swatch.center() + delta);
+        for (const auto &entry : m_stops)
+        {
+            const auto stop = entry.toMap();
+            gradient.setColorAt(stop.value("position").toDouble(), stop.value("color").value<QColor>());
+        }
+        painter.setPen(EControlStyle::tokens().border);
+        painter.setBrush(gradient);
+        painter.drawRoundedRect(swatch, 2, 2);
+        return;
+    }
     EControlStyle::drawSurface(
         painter, swatch, 2, empty() ? QColor(Qt::transparent) : color(), EControlStyle::tokens().border);
 }
@@ -783,6 +989,7 @@ bool EColorPicker::eventFilter(QObject *object, QEvent *event)
     if (object == m_popup && event->type() == QEvent::Hide)
     {
         m_panel->cancel();
+        restoreGradient();
         emit popupVisibleChanged(false);
     }
     return EButton::eventFilter(object, event);

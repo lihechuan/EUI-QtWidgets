@@ -1501,7 +1501,8 @@ void ExampleWindow::showComponent(const QString &name)
             cases = fileExamples(name, m_chinese, page);
         if (cases.isEmpty())
             cases = uploadExamples(name, m_chinese, page);
-        if (cases.isEmpty())
+        const auto more = workbenchExamples(name, m_chinese, page);
+        if (cases.isEmpty() && more.isEmpty())
         {
             auto *widget = entry.create(page);
             widget->setProperty("componentName", entry.name);
@@ -1509,6 +1510,7 @@ void ExampleWindow::showComponent(const QString &name)
             cases.append({galleryText("BasicUsage", m_chinese), entry.source, widget});
         }
         alignExamples(name, m_chinese, cases);
+        cases.append(more);
         auto *headingRow = new ESpace(page);
         headingRow->setSpacing(20);
         headingRow->contentLayout()->setAlignment(Qt::AlignTop);

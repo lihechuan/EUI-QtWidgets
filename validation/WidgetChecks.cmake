@@ -3,6 +3,7 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS
     Widgets Network PrintSupport WebEngineWidgets WebChannel MultimediaWidgets Quick Test
 )
 
+include("${CMAKE_CURRENT_LIST_DIR}/WidgetLibrary.cmake")
 set(eui_check_libraries
     "${EUI_WIDGETS_LIBRARY}"
     Qt${QT_VERSION_MAJOR}::Widgets

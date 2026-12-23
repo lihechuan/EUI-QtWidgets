@@ -1916,6 +1916,29 @@ QSize EText::minimumSizeHint() const
     const auto margins = contentsMargins();
     return QSize(0, qRound(layoutText(nullptr, 1000000).height()) + margins.top() + margins.bottom() + 2 * margin());
 }
+qreal EText::gradientAngle() const
+{
+    return m_gradientAngle;
+}
+QVariantList EText::gradientColors() const
+{
+    return m_gradientColors;
+}
+void EText::setGradientAngle(qreal degrees)
+{
+    if (!qIsFinite(degrees))
+        return;
+    m_gradientAngle = std::fmod(degrees, 360.);
+    update();
+}
+void EText::setGradientColors(const QVariantList &colors)
+{
+    for (const auto &entry : colors)
+        if (!entry.value<QColor>().isValid())
+            return;
+    m_gradientColors = colors;
+    update();
+}
 void EText::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -1929,6 +1952,21 @@ void EText::paintEvent(QPaintEvent *)
     if (m_truncated || m_lineClamp > 0)
         painter.setClipRect(area);
     painter.translate(area.x() + property("euiTextOffsetX").toDouble(), top + property("euiTextOffsetY").toDouble());
+    if (m_gradientColors.size() < 2 || area.isEmpty() || wordWrap() || text().contains('\n') ||
+        textFormat() == Qt::RichText || (textFormat() == Qt::AutoText && Qt::mightBeRichText(text())))
+    {
+        layoutText(&painter, area.width(), area.height());
+        return;
+    }
+    const qreal rad = qDegreesToRadians(m_gradientAngle);
+    const qreal dx  = std::cos(rad);
+    const qreal dy  = std::sin(rad);
+    const QPointF center(area.width() * .5, textHeight * .5);
+    const auto delta = QPointF(dx, dy) * (qAbs(dx) * center.x() + qAbs(dy) * center.y());
+    QLinearGradient gradient(center - delta, center + delta);
+    for (int i = 0; i < m_gradientColors.size(); ++i)
+        gradient.setColorAt(qreal(i) / (m_gradientColors.size() - 1), m_gradientColors.at(i).value<QColor>());
+    painter.setPen(QPen(gradient, 1));
     layoutText(&painter, area.width(), area.height());
 }
 EIcon::EIcon(QWidget *parent) : EText(parent)

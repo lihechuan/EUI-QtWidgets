@@ -9,6 +9,7 @@ if(MSVC)
 endif()
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network PrintSupport WebEngineWidgets WebChannel MultimediaWidgets Quick Test)
+include(../WidgetLibrary.cmake)
 
 foreach(component space row flex splitter)
     add_executable(${component}_parity ${component}.cpp)

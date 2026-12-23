@@ -1320,105 +1320,179 @@ QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(120); }
             preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
             preview->contentLayout()->setAlignment(Qt::AlignTop);
             auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
+            area->setFixedHeight(180);
+            area->setMaximumWidth(500);
             auto *content = new EContainer;
             content->contentLayout()->setContentsMargins(0, 0, 0, 0);
             content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            for (int i = 1; i <= 4; ++i)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
+                auto *section = new EText(EConfigProvider::textFor(preview, "ProjectNumber").arg(i), content);
                 section->setFixedHeight(180);
                 content->addWidget(section);
-                sections.append(section);
             }
             area->setWidget(content);
             preview->addWidget(area);
             auto *button = new EBacktop(preview);
             button->setTarget(area);
-            button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
             button->setDuration(600);
+            button->setVisibilityHeight(100);
+            preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
             cases.append(
                 {tr("BacktopAnimation"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nbutton->"
-                     "setDuration(600);")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+#include <QScrollBar>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+auto *area = new EScrollbar(preview);
+area->setFixedHeight(180);
+area->setMaximumWidth(500);
+auto *content = new EContainer;
+content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+content->setSpacing(0);
+for (int i = 1; i <= 4; ++i)
+{
+    auto *section = new EText(EConfigProvider::textFor(preview, "ProjectNumber").arg(i), content);
+    section->setFixedHeight(180);
+    content->addWidget(section);
+}
+area->setWidget(content);
+preview->addWidget(area);
+auto *button = new EBacktop(preview);
+button->setTarget(area);
+button->setDuration(600);
+button->setVisibilityHeight(100);
+preview->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         {
             auto *preview = new EContainer(parent);
             preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+            preview->contentLayout()->setContentsMargins(8, 8, 8, 8);
             preview->contentLayout()->setAlignment(Qt::AlignTop);
-            auto *area = new EScrollbar(preview);
-            area->setFixedSize(500, 180);
-            auto *content = new EContainer;
-            content->contentLayout()->setContentsMargins(0, 0, 0, 0);
-            content->setSpacing(0);
-            QList<QWidget *> sections;
-            for (int i = 0; i < 4; ++i)
+            preview->setSpacing(8);
+            const auto makeList = [preview](const QString &prefix)
             {
-                auto *section = new EText(QString("Section %1").arg(i + 1), content);
-                section->setFixedHeight(180);
-                content->addWidget(section);
-                sections.append(section);
-            }
-            area->setWidget(content);
-            preview->addWidget(area);
-            auto *button = new EBacktop(preview);
-            button->setTarget(area);
+                auto *area = new EScrollbar(preview);
+                area->setFixedHeight(104);
+                area->setMaximumWidth(500);
+                auto *content = new EContainer;
+                content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+                content->setSpacing(0);
+                for (int i = 1; i <= 10; ++i)
+                {
+                    auto *line = new EText(prefix + EConfigProvider::textFor(preview, "ProjectNumber").arg(i), content);
+                    line->setFixedHeight(52);
+                    content->addWidget(line);
+                }
+                area->setWidget(content);
+                QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
+                return area;
+            };
+            auto *first  = makeList(QStringLiteral("A · "));
+            auto *second = makeList(QStringLiteral("B · "));
+            preview->addWidget(first);
+            auto *actions = new EContainer(preview);
+            actions->setOrientation(Qt::Horizontal);
+            actions->contentLayout()->setContentsMargins(0, 0, 0, 0);
+            actions->contentLayout()->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            actions->setFixedHeight(40);
+            auto *button = new EBacktop(actions);
+            button->setTarget(first);
             button->setVisibilityHeight(100);
-            preview->addWidget(button);
-            QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
-            auto *second = new EScrollbar(preview);
-            auto *text   = new EText("Alternate scroll target");
-            text->setMinimumHeight(700);
-            second->setWidget(text);
-            second->setFixedSize(500, 140);
+            auto policy = button->sizePolicy();
+            policy.setRetainSizeWhenHidden(true);
+            button->setSizePolicy(policy);
+            actions->addWidget(button);
+            const auto format = tr("BacktopTarget");
+            auto *label = new EText(format.arg("A"), actions);
+            label->setObjectName("galleryBacktopTarget");
+            actions->addWidget(label);
+            preview->addWidget(actions);
             preview->addWidget(second);
-            auto *switchTarget = new EButton("Switch target", preview);
-            preview->addWidget(switchTarget);
-            QObject::connect(switchTarget,
-                             &EButton::clicked,
-                             button,
-                             [button, second]
+            auto *switcher = new EButton(tr("BacktopRetarget"), preview);
+            switcher->setObjectName("galleryBacktopSwitch");
+            preview->contentLayout()->addWidget(switcher, 0, Qt::AlignLeft);
+            QObject::connect(switcher, &EButton::clicked, button,
+                             [button, first, second, label, format, useFirst = true]() mutable
                              {
-                                 button->setTarget(second);
-                                 second->verticalScrollBar()->setValue(260);
+                                 useFirst = !useFirst;
+                                 button->setTarget(useFirst ? first : second);
+                                 label->setText(format.arg(useFirst ? "A" : "B"));
                              });
             cases.append(
                 {tr("BacktopRetarget"),
-                 QString::fromUtf8(
-                     "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\nauto *preview=new "
-                     "EContainer(parent);\npreview->setLocale(chinese ? QLocale(QLocale::Chinese) : "
-                     "QLocale(QLocale::English));\npreview->contentLayout()->setAlignment(Qt::AlignTop);\nauto "
-                     "*area=new EScrollbar(preview);area->setFixedSize(500,180);auto *content=new "
-                     "EContainer;content->contentLayout()->setContentsMargins(0,0,0,0);content->setSpacing(0);QList<"
-                     "QWidget *> sections;for(int i=0;i<4;++i){auto *section=new EText(QString(\"Section "
-                     "%1\").arg(i+1),content);section->setFixedHeight(180);content->addWidget(section);sections.append("
-                     "section);}area->setWidget(content);preview->addWidget(area);\nauto *button=new "
-                     "EBacktop(preview);button->setTarget(area);button->setVisibilityHeight(100);preview->addWidget("
-                     "button);QTimer::singleShot(0,area,[area]{area->verticalScrollBar()->setValue(260);});\nauto "
-                     "*second=new EScrollbar(preview);auto *text=new EText(\"Alternate scroll "
-                     "target\");text->setMinimumHeight(700);second->setWidget(text);second->setFixedSize(500,140);"
-                     "preview->addWidget(second);auto *switchTarget=new EButton(\"Switch "
-                     "target\",preview);preview->addWidget(switchTarget);QObject::connect(switchTarget,&EButton::"
-                     "clicked,button,[button,second]{button->setTarget(second);second->verticalScrollBar()->setValue("
-                     "260);});")
-                     .replace("const bool chinese = true",
-                              chinese ? "const bool chinese = true" : "const bool chinese = false"),
+                 QString::fromUtf8(R"CPP(#include <EUI.h>
+#include <QTimer>
+#include <QScrollBar>
+
+using namespace EUI;
+const bool chinese = true;
+
+auto *preview = new EContainer(parent);
+preview->setLocale(chinese ? QLocale(QLocale::Chinese) : QLocale(QLocale::English));
+preview->contentLayout()->setContentsMargins(8, 8, 8, 8);
+preview->contentLayout()->setAlignment(Qt::AlignTop);
+preview->setSpacing(8);
+const auto makeList = [preview](const QString &prefix)
+{
+    auto *area = new EScrollbar(preview);
+    area->setFixedHeight(104);
+    area->setMaximumWidth(500);
+    auto *content = new EContainer;
+    content->contentLayout()->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(0);
+    for (int i = 1; i <= 10; ++i)
+    {
+        auto *line = new EText(prefix + EConfigProvider::textFor(preview, "ProjectNumber").arg(i), content);
+        line->setFixedHeight(52);
+        content->addWidget(line);
+    }
+    area->setWidget(content);
+    QTimer::singleShot(0, area, [area] { area->verticalScrollBar()->setValue(260); });
+    return area;
+};
+auto *first  = makeList(QStringLiteral("A · "));
+auto *second = makeList(QStringLiteral("B · "));
+preview->addWidget(first);
+auto *actions = new EContainer(preview);
+actions->setOrientation(Qt::Horizontal);
+actions->contentLayout()->setContentsMargins(0, 0, 0, 0);
+actions->contentLayout()->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+actions->setFixedHeight(40);
+auto *button = new EBacktop(actions);
+button->setTarget(first);
+button->setVisibilityHeight(100);
+auto policy = button->sizePolicy();
+policy.setRetainSizeWhenHidden(true);
+button->setSizePolicy(policy);
+actions->addWidget(button);
+const auto format = chinese ? QStringLiteral("当前目标 · 列表 %1") : QStringLiteral("Target · List %1");
+auto *label = new EText(format.arg("A"), actions);
+actions->addWidget(label);
+preview->addWidget(actions);
+preview->addWidget(second);
+auto *switcher = new EButton(chinese ? QStringLiteral("切换回顶目标") : QStringLiteral("Switch scroll target"), preview);
+preview->contentLayout()->addWidget(switcher, 0, Qt::AlignLeft);
+QObject::connect(switcher, &EButton::clicked, button,
+                 [button, first, second, label, format, useFirst = true]() mutable
+                 {
+                     useFirst = !useFirst;
+                     button->setTarget(useFirst ? first : second);
+                     label->setText(format.arg(useFirst ? "A" : "B"));
+                 });
+)CPP")
+                     .replace("const bool chinese = true;", chinese ? "const bool chinese = true;" : "const bool chinese = false;"),
                  preview});
         }
         return cases;

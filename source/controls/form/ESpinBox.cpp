@@ -612,19 +612,24 @@ void ESpinBox::setSlot(QPointer<QWidget> &slot, QWidget *widget)
     {
         previous->removeEventFilter(this);
         previous->hide();
-        if (!guard || slot != replacement)
-            return;
-        if (previous)
+        const auto shouldDetach = [&]
         {
+            return guard && previous && previous->parentWidget() == this && previous != m_prefix && previous != m_suffix;
+        };
+        if (shouldDetach())
             previous->setProperty("euiLayoutRect", QVariant());
+        if (shouldDetach())
             previous->setProperty("euiTextOffsetY", QVariant());
+        if (shouldDetach())
             previous->setParent(nullptr);
-        }
         if (!guard || slot != replacement)
             return;
     }
     if (replacement)
     {
+        auto &other = &slot == &m_prefix ? m_suffix : m_prefix;
+        if (other == replacement)
+            other.clear();
         replacement->setParent(this);
         if (!guard || slot != replacement)
             return;

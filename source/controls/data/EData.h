@@ -1388,14 +1388,29 @@ class EStatistic : public QWidget
 {
     Q_OBJECT
 
+    Q_PROPERTY(bool animating READ animating)
+    Q_PROPERTY(qreal displayNumber READ displayNumber)
+    Q_PROPERTY(int duration READ duration WRITE setDuration)
+    Q_PROPERTY(bool animated READ animated WRITE setAnimated)
+    Q_PROPERTY(qreal startValue READ startValue WRITE setStartValue)
+
 public:
     explicit EStatistic(QWidget *parent = nullptr);
 
     void stop();
     void tick();
+    void restart();
+    int duration() const;
+    bool animated() const;
+    bool animating() const;
     QVariant value() const;
     qreal remaining() const;
+    qreal startValue() const;
+    qreal displayNumber() const;
     QString displayValue() const;
+    void setAnimated(bool enabled);
+    void setDuration(int duration);
+    void setStartValue(qreal start);
     QSize sizeHint() const override;
     void setPrecision(int precision);
     void setCountdown(bool countdown);
@@ -1432,10 +1447,14 @@ private:
     QString m_suffix;
     int m_precision = 0;
     EText *m_valueLabel;
+    int m_duration     = 600;
     QVariant m_value   = 0;
     quint64 m_revision = 0;
+    qreal m_startValue = 0;
+    bool m_animated    = false;
     bool m_finished    = false;
     bool m_countdown   = false;
+    QVariantAnimation m_animation;
     QPointer<QWidget> m_titleWidget;
     QPointer<QWidget> m_prefixWidget;
     QPointer<QWidget> m_suffixWidget;

@@ -26,7 +26,9 @@
     "declaredProperties": [
       "type",
       "lineClamp",
+      "gradientAngle",
       "truncated",
+      "gradientColors",
       "size"
     ],
     "declaredSignals": [],
@@ -145,6 +147,7 @@
       "padding",
       "wrap",
       "reverse",
+      "autoLayout",
       "align",
       "justify",
       "alignContent",
@@ -469,6 +472,169 @@
     "completeEquivalenceVerified": false
   },
   {
+    "component": "EButtonGroup",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/form/EButtonGroup.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "spacing",
+      "exclusive",
+      "orientation",
+      "size",
+      "euiConfigProvider",
+      "contentChildren",
+      "checkedButton"
+    ],
+    "declaredSignals": [
+      "clicked"
+    ],
+    "declaredFunctions": [],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EHighlight",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/data/EHighlight.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "text",
+      "keywords",
+      "caseSensitive",
+      "highlightColor",
+      "highlightTextColor",
+      "result",
+      "matchCount",
+      "renderedText"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [
+      "escapeHtml",
+      "renderText"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EOverflowList",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/basic/EOverflowList.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "items",
+      "spacing",
+      "maxVisible",
+      "collapseStart",
+      "itemDelegate",
+      "overflowDelegate",
+      "visibleCount",
+      "hiddenCount",
+      "hiddenItems"
+    ],
+    "declaredSignals": [
+      "moreClicked",
+      "activated"
+    ],
+    "declaredFunctions": [
+      "label",
+      "fit"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EResizeBox",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/basic/EResizeBox.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "handleSize",
+      "minimumWidth",
+      "minimumHeight",
+      "maximumWidth",
+      "maximumHeight",
+      "edges"
+    ],
+    "declaredSignals": [
+      "resized",
+      "resizeFinished"
+    ],
+    "declaredFunctions": [
+      "resizeTo"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDragMove",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/basic/EDragMove.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "handle",
+      "bounded",
+      "vertical",
+      "horizontal",
+      "bounds",
+      "dragging"
+    ],
+    "declaredSignals": [
+      "dropped"
+    ],
+    "declaredFunctions": [
+      "moveTo"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EKbd",
+    "group": "basic",
+    "originalSource": "source/qt5/imports/eui/controls/basic/EKbd.qml",
+    "originalBase": "Row",
+    "declaredProperties": [
+      "sequence",
+      "macOS",
+      "keys"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [
+      "labels"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
     "component": "EApp",
     "group": "config",
     "originalSource": "source/qt5/imports/eui/controls/config/EApp.qml",
@@ -523,6 +689,34 @@
     "declaredSignals": [],
     "declaredFunctions": [],
     "widgetsHeader": "source/controls/effects/EEffects.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ESettingCard",
+    "group": "config",
+    "originalSource": "source/qt5/imports/eui/controls/form/ESettingCard.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "options",
+      "title",
+      "value",
+      "description",
+      "editorType",
+      "editorDelegate",
+      "editor"
+    ],
+    "declaredSignals": [
+      "edited"
+    ],
+    "declaredFunctions": [
+      "commit"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,
@@ -879,9 +1073,9 @@
       "isEmptyValue",
       "isSelected",
       "clear",
-      "labelFor",
       "valuesEqual",
       "chooseHighlighted",
+      "labelFor",
       "removeValue",
       "highlightOption",
       "requestRemote",
@@ -944,18 +1138,18 @@
       "succeeded"
     ],
     "declaredFunctions": [
+      "cancel",
       "handleStart",
       "handleRemove",
+      "updateFile",
       "open",
       "clearFiles",
       "submit",
-      "fileIndex",
       "uploadNext",
-      "updateProgress",
+      "fileIndex",
       "addDirectories",
       "abort",
-      "updateFile",
-      "cancel",
+      "updateProgress",
       "finishUpload",
       "acceptsFile",
       "removeFile",
@@ -1068,8 +1262,8 @@
       "leftTitle",
       "rightTitle",
       "selectedKeys",
-      "effectiveData",
-      "targetData"
+      "targetData",
+      "effectiveData"
     ],
     "declaredSignals": [
       "changed",
@@ -1078,11 +1272,11 @@
     ],
     "declaredFunctions": [
       "keyId",
-      "checkKey",
       "finishDrag",
+      "checkKey",
       "moveSelection",
-      "reorder",
-      "move"
+      "move",
+      "reorder"
     ],
     "widgetsHeader": "source/controls/form/EFormControls.h",
     "staticCases": 0,
@@ -1131,6 +1325,7 @@
     ],
     "declaredFunctions": [
       "open",
+      "preparePanel",
       "isChecked",
       "sameValue",
       "descendants",
@@ -1559,15 +1754,19 @@
     "declaredProperties": [
       "predefine",
       "clearable",
+      "gradientAngle",
       "showAlpha",
       "showButtons",
       "validateEvent",
       "colorFormat",
       "commitOnConfirm",
+      "gradientEnabled",
       "valueOnClear",
+      "gradientStops",
       "value",
       "emptyValues",
-      "popup"
+      "popup",
+      "currentStop"
     ],
     "declaredSignals": [
       "cleared",
@@ -1575,14 +1774,21 @@
       "confirmed",
       "picked",
       "activeChanged",
-      "popupVisibleChanged"
+      "popupVisibleChanged",
+      "gradientEdited",
+      "gradientConfirmed"
     ],
     "declaredFunctions": [
       "hide",
-      "clear",
       "cancel",
+      "show",
       "confirm",
-      "show"
+      "clear",
+      "stopAt",
+      "removeStop",
+      "selectStop",
+      "setStop",
+      "setGradient"
     ],
     "widgetsHeader": "source/controls/form/EFormControls.h",
     "staticCases": 0,
@@ -1706,8 +1912,8 @@
       "focusCalendar",
       "isSelectedDate",
       "setView",
-      "selectPeriod",
       "isInRange",
+      "selectPeriod",
       "shiftMonth",
       "parseDate",
       "valueFor",
@@ -1969,6 +2175,7 @@
       "showButtons",
       "colorFormat",
       "commitOnConfirm",
+      "headerDelegate",
       "valueOnClear",
       "value"
     ],
@@ -2007,6 +2214,433 @@
     "declaredSignals": [],
     "declaredFunctions": [],
     "widgetsHeader": "source/controls/form/EFormControls.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EFormList",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/EFormList.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "max",
+      "min",
+      "model",
+      "addable",
+      "movable",
+      "createItem",
+      "removable",
+      "modelValue",
+      "addText",
+      "itemDelegate",
+      "itemCount",
+      "canAdd",
+      "canRemove"
+    ],
+    "declaredSignals": [
+      "moved",
+      "added",
+      "edited",
+      "removed",
+      "modelChangedByUser"
+    ],
+    "declaredFunctions": [
+      "add",
+      "itemAt",
+      "validIndex",
+      "publish",
+      "remove",
+      "update",
+      "move",
+      "insert"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ERangeInput",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/ERangeInput.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "step",
+      "minimum",
+      "unit",
+      "precision",
+      "maximum",
+      "allowEmpty",
+      "separator",
+      "value",
+      "endPlaceholder",
+      "startPlaceholder",
+      "valid",
+      "endValue",
+      "startValue",
+      "validationMessage"
+    ],
+    "declaredSignals": [
+      "invalid",
+      "rangeChanged"
+    ],
+    "declaredFunctions": [
+      "clear",
+      "check",
+      "commit"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EChatInput",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/EChatInput.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "busy",
+      "attachments",
+      "clearOnSend",
+      "sendOnEnter",
+      "text",
+      "allowAttachments",
+      "placeholderText",
+      "input",
+      "canSend"
+    ],
+    "declaredSignals": [
+      "stopRequested",
+      "attachRequested",
+      "sent"
+    ],
+    "declaredFunctions": [
+      "attach",
+      "send",
+      "removeAttachment"
+    ],
+    "widgetsHeader": "source/controls/data/EConversation.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EFilterBuilder",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/data/EFilterBuilder.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "rules",
+      "fields",
+      "conjunction",
+      "rows",
+      "operators",
+      "fieldNames"
+    ],
+    "declaredSignals": [
+      "rulesEdited"
+    ],
+    "declaredFunctions": [
+      "toJSON",
+      "removeRule",
+      "addGroup",
+      "addRule",
+      "updateRule",
+      "restore",
+      "flatten",
+      "valid",
+      "edit",
+      "matches"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldSelectors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EMultiColumnSelect",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/EMultiColumnSelect.qml",
+    "originalBase": "EInput",
+    "declaredProperties": [
+      "value",
+      "rows",
+      "columns",
+      "query",
+      "maxVisibleRows",
+      "searchable",
+      "valueRole",
+      "labelRole",
+      "popup",
+      "filteredRows",
+      "highlightedIndex",
+      "fields",
+      "tableWidth",
+      "currentRow"
+    ],
+    "declaredSignals": [
+      "changed"
+    ],
+    "declaredFunctions": [
+      "cell",
+      "open",
+      "selectRow",
+      "step",
+      "filterRows"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldSelectors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ESignature",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/ESignature.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "penWidth",
+      "penColor",
+      "backgroundColor",
+      "strokeCount",
+      "drawing",
+      "empty"
+    ],
+    "declaredSignals": [
+      "changed",
+      "exported"
+    ],
+    "declaredFunctions": [
+      "clear",
+      "undo",
+      "endStroke",
+      "addPoint",
+      "exportImage",
+      "beginStroke",
+      "pointAt"
+    ],
+    "widgetsHeader": "source/controls/data/EGraphics.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EBlockEditor",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/data/EBlockEditor.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "blocks",
+      "currentIndex",
+      "readOnly",
+      "blockDelegate",
+      "types",
+      "typeLabels"
+    ],
+    "declaredSignals": [
+      "edited"
+    ],
+    "declaredFunctions": [
+      "serialize",
+      "publish",
+      "validIndex",
+      "remove",
+      "validBlock",
+      "update",
+      "move",
+      "insert",
+      "load"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EPropertyGrid",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/data/EPropertyGrid.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "fields",
+      "object",
+      "editable",
+      "labelWidth",
+      "collapsedGroups",
+      "rows"
+    ],
+    "declaredSignals": [
+      "valueEdited"
+    ],
+    "declaredFunctions": [
+      "valueFor",
+      "definition",
+      "modified",
+      "resetField",
+      "original",
+      "toggleGroup",
+      "editorFor",
+      "collect",
+      "setValue"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EFontPicker",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/EFontPicker.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "minimumSize",
+      "maximumSize",
+      "sample",
+      "families",
+      "value",
+      "preview",
+      "familyPicker",
+      "weights"
+    ],
+    "declaredSignals": [
+      "picked"
+    ],
+    "declaredFunctions": [
+      "choose"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldSelectors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ECascaderPanel",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/ECascaderPanel.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "lazy",
+      "query",
+      "value",
+      "options",
+      "emitPath",
+      "lazyLoad",
+      "multiple",
+      "labelRole",
+      "valueRole",
+      "filterable",
+      "childrenRole",
+      "filterMethod",
+      "nodeDelegate",
+      "checkStrictly",
+      "expandTrigger",
+      "nodePaths",
+      "selectedLabel"
+    ],
+    "declaredSignals": [
+      "selected",
+      "loadFailed"
+    ],
+    "declaredFunctions": [
+      "clearSelection",
+      "commitPath",
+      "checkedState",
+      "checkPath",
+      "selectLevel"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldSelectors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ESchemaForm",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/ESchemaForm.qml",
+    "originalBase": "EForm",
+    "declaredProperties": [
+      "schema",
+      "linkFields",
+      "fieldDelegate",
+      "definitions"
+    ],
+    "declaredSignals": [
+      "edited"
+    ],
+    "declaredFunctions": [
+      "editorFor",
+      "resolve",
+      "validFields",
+      "edit"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldEditors.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EWheelPicker",
+    "group": "form",
+    "originalSource": "source/qt5/imports/eui/controls/form/EWheelPicker.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "value",
+      "columns",
+      "rowHeight",
+      "visibleRows",
+      "selection",
+      "selectedValues"
+    ],
+    "declaredSignals": [
+      "changed"
+    ],
+    "declaredFunctions": [
+      "key",
+      "label",
+      "step",
+      "select",
+      "resolve"
+    ],
+    "widgetsHeader": "source/controls/form/EFieldSelectors.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,
@@ -2254,10 +2888,10 @@
       "currentEntry",
       "radioRow",
       "selectableRows",
+      "footerRows",
       "hasTree",
       "columnLayout",
       "selectedRows",
-      "footerRows",
       "renderColumnIndexes",
       "columnModel"
     ],
@@ -2303,8 +2937,8 @@
       "redo",
       "removeSelectedRows",
       "undo",
-      "doLayout",
       "getRecordset",
+      "doLayout",
       "remove",
       "insert",
       "moveRow",
@@ -2313,11 +2947,11 @@
       "exportText",
       "copyCellArea",
       "moveColumn",
-      "isRowSelected",
       "insertAt",
+      "isRowSelected",
       "fillCellArea",
-      "isExpanded",
       "findCells",
+      "isExpanded",
       "nativeRows",
       "importText",
       "openContextMenu",
@@ -2332,56 +2966,57 @@
       "keyForRow",
       "saveLayout",
       "clearPreservedExpansions",
-      "clearSelection",
+      "emitRowEvent",
+      "aggregate",
       "pivot",
       "columnLeft",
-      "cancelEdit",
-      "revertData",
+      "clearSelection",
       "readClipboard",
+      "revertData",
       "setCellValue",
       "rowHeightFor",
+      "cancelEdit",
       "writeClipboard",
       "toggleGroup",
-      "aggregate",
       "recordExpansionHeight",
       "setEditValue",
       "columnSortOrder",
-      "updateKeyChildren",
+      "chartData",
       "setCurrentRow",
       "isSelectable",
-      "printData",
       "valuesForFilter",
+      "printData",
       "rowEntry",
       "styleFor",
-      "chartData",
       "cacheSelection",
-      "selectRow",
       "scrollTo",
+      "selectRow",
       "spanHeight",
       "rowCheckState",
       "extendSelection",
-      "isCellSelected",
+      "updateKeyChildren",
       "exportData",
+      "importData",
       "sortIndicator",
       "clearFilter",
-      "importData",
+      "isCellSelected",
       "cellText",
       "runCellValidation",
       "cellError",
       "mergedRowsAtViewport",
       "setFilter",
       "tooltipPlacement",
-      "setRadioRow",
       "retainedExpansion",
-      "toggleAllSelection",
+      "setRadioRow",
       "nextSortOrder",
+      "toggleAllSelection",
       "columnX",
       "resizeColumn",
       "restoreLayout",
-      "editCell",
-      "setSorts",
       "sort",
+      "editCell",
       "cellSpan",
+      "setSorts",
       "commitEdit",
       "selectCell",
       "mergedRowGeometry",
@@ -2464,12 +3099,12 @@
       "getNode",
       "getHalfCheckedKeys",
       "toggle",
-      "isLoading",
       "isChecked",
       "isHalfChecked",
       "findEntry",
       "findNode",
       "remove",
+      "isLoading",
       "filter",
       "setCurrentNode",
       "isExpanded",
@@ -2815,10 +3450,10 @@
       "changed"
     ],
     "declaredFunctions": [
-      "normalizePage",
       "visiblePages",
       "next",
       "previous",
+      "normalizePage",
       "setPage",
       "setPageSize"
     ],
@@ -3136,10 +3771,10 @@
       "source",
       "volume",
       "autoPlay",
-      "duration",
       "position",
       "errorString",
-      "playbackState"
+      "playbackState",
+      "duration"
     ],
     "declaredSignals": [
       "failed"
@@ -3167,9 +3802,12 @@
       "value",
       "precision",
       "title",
+      "duration",
       "prefix",
       "suffix",
+      "startValue",
       "formatter",
+      "animated",
       "countdown",
       "format",
       "titleDelegate",
@@ -3177,8 +3815,10 @@
       "suffixDelegate",
       "groupSeparator",
       "decimalSeparator",
+      "animating",
       "displayValue",
-      "remaining"
+      "remaining",
+      "displayNumber"
     ],
     "declaredSignals": [
       "finished",
@@ -3186,6 +3826,7 @@
     ],
     "declaredFunctions": [
       "tick",
+      "restartAnimation",
       "formatValue",
       "formatCountdown"
     ],
@@ -3735,6 +4376,301 @@
       "fractionAt"
     ],
     "widgetsHeader": "source/controls/data/EData.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ELogViewer",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/ELogViewer.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "entries",
+      "level",
+      "follow",
+      "filterText",
+      "historyLimit",
+      "showToolbar",
+      "view",
+      "pendingCount",
+      "filteredEntries",
+      "levels"
+    ],
+    "declaredSignals": [
+      "entryAdded"
+    ],
+    "declaredFunctions": [
+      "clear",
+      "resume",
+      "copy",
+      "append",
+      "appendBatch",
+      "filterEntries"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EJsonViewer",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EJsonViewer.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "value",
+      "maxDepth",
+      "expanded",
+      "toggledPaths",
+      "filterText",
+      "sourceText",
+      "nodes",
+      "parsed",
+      "jsonText",
+      "parseError"
+    ],
+    "declaredSignals": [
+      "pathCopied"
+    ],
+    "declaredFunctions": [
+      "copyPath",
+      "toggle",
+      "parseValue",
+      "flatten"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EComment",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EComment.qml",
+    "originalBase": "Column",
+    "declaredProperties": [
+      "indent",
+      "replies",
+      "text",
+      "time",
+      "author",
+      "actionDelegate",
+      "actions",
+      "comments"
+    ],
+    "declaredSignals": [
+      "actionTriggered"
+    ],
+    "declaredFunctions": [
+      "flatten"
+    ],
+    "widgetsHeader": "source/controls/data/EConversation.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EChatView",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EChatView.qml",
+    "originalBase": "ListView",
+    "declaredProperties": [
+      "messages",
+      "ownRole",
+      "messageDelegate"
+    ],
+    "declaredSignals": [
+      "historyRequested",
+      "messageClicked"
+    ],
+    "declaredFunctions": [
+      "messageAt",
+      "grouped",
+      "append",
+      "prepend"
+    ],
+    "widgetsHeader": "source/controls/data/EConversation.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EEquation",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EEquation.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "pixelSize",
+      "formula",
+      "color",
+      "fontFamily",
+      "valid",
+      "result",
+      "errorString"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [
+      "parse"
+    ],
+    "widgetsHeader": "source/controls/data/EGraphics.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EBarcode",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EBarcode.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "value",
+      "barHeight",
+      "quietZone",
+      "moduleWidth",
+      "showText",
+      "barColor",
+      "backgroundColor",
+      "digits",
+      "valid",
+      "pixelWidth",
+      "marginModules",
+      "modules"
+    ],
+    "declaredSignals": [
+      "exported"
+    ],
+    "declaredFunctions": [
+      "exportImage",
+      "normalize",
+      "encode"
+    ],
+    "widgetsHeader": "source/controls/data/EGraphics.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EUndoView",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EUndoView.qml",
+    "originalBase": "ListView",
+    "declaredProperties": [
+      "limit",
+      "commands",
+      "initialText",
+      "position",
+      "canUndo",
+      "canRedo",
+      "currentValue"
+    ],
+    "declaredSignals": [
+      "restored"
+    ],
+    "declaredFunctions": [
+      "redo",
+      "undo",
+      "reset",
+      "goTo",
+      "push"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EMarkdown",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/EMarkdown.qml",
+    "originalBase": "ScrollView",
+    "declaredProperties": [
+      "text",
+      "follow",
+      "showCopy",
+      "blocks",
+      "view"
+    ],
+    "declaredSignals": [
+      "codeCopied",
+      "linkActivated"
+    ],
+    "declaredFunctions": [
+      "append",
+      "scrollToEnd",
+      "splitBlocks"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ERelativeTime",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/ERelativeTime.qml",
+    "originalBase": "EText",
+    "declaredProperties": [
+      "absoluteDays",
+      "timestamp",
+      "referenceTime",
+      "format"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [
+      "display"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ETagGroup",
+    "group": "data",
+    "originalSource": "source/qt5/imports/eui/controls/data/ETagGroup.qml",
+    "originalBase": "EOverflowList",
+    "declaredProperties": [
+      "closable",
+      "styleType"
+    ],
+    "declaredSignals": [
+      "removed"
+    ],
+    "declaredFunctions": [
+      "remove"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,
@@ -4303,6 +5239,62 @@
     "completeEquivalenceVerified": false
   },
   {
+    "component": "ERibbon",
+    "group": "navigation",
+    "originalSource": "source/qt5/imports/eui/controls/navigation/ERibbon.qml",
+    "originalBase": "Column",
+    "declaredProperties": [
+      "pages",
+      "context",
+      "currentIndex",
+      "quickActions",
+      "collapsed",
+      "currentPage",
+      "visiblePages"
+    ],
+    "declaredSignals": [
+      "pageSelected",
+      "triggered"
+    ],
+    "declaredFunctions": [
+      "invoke",
+      "select"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EBottomNavigation",
+    "group": "navigation",
+    "originalSource": "source/qt5/imports/eui/controls/navigation/EBottomNavigation.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "items",
+      "currentIndex",
+      "currentItem"
+    ],
+    "declaredSignals": [
+      "activated"
+    ],
+    "declaredFunctions": [
+      "itemAt",
+      "select",
+      "step"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
     "component": "EAlert",
     "group": "feedback",
     "originalSource": "source/qt5/imports/eui/controls/indicator/EAlert.qml",
@@ -4581,8 +5573,8 @@
       "option",
       "contentFor",
       "colorString",
-      "notifyClick",
       "scheduleRemoval",
+      "notifyClick",
       "close",
       "clear",
       "removeNotification",
@@ -4839,10 +5831,103 @@
     ],
     "declaredFunctions": [
       "resolve",
-      "finish",
-      "openComponent"
+      "openComponent",
+      "finish"
     ],
     "widgetsHeader": "source/controls/feedback/EFeedback.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EMarquee",
+    "group": "feedback",
+    "originalSource": "source/qt5/imports/eui/controls/data/EMarquee.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "gap",
+      "speed",
+      "text",
+      "paused",
+      "pauseOnHover",
+      "running",
+      "overflowing"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EStatusBar",
+    "group": "feedback",
+    "originalSource": "source/qt5/imports/eui/controls/layout/EStatusBar.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "text",
+      "timeout",
+      "message",
+      "displayText"
+    ],
+    "declaredSignals": [
+      "messageExpired"
+    ],
+    "declaredFunctions": [
+      "clearMessage",
+      "showMessage"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ELoadingBar",
+    "group": "feedback",
+    "originalSource": "source/qt5/imports/eui/controls/indicator/ELoadingBar.qml",
+    "originalBase": "EProgress",
+    "declaredProperties": [
+      "failed",
+      "pendingCount"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [
+      "fail",
+      "reset",
+      "start",
+      "finish"
+    ],
+    "widgetsHeader": "source/controls/layout/EAdaptive.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ETrigger",
+    "group": "feedback",
+    "originalSource": "source/qt5/imports/eui/controls/indicator/ETrigger.qml",
+    "originalBase": "EPopover",
+    "declaredProperties": [
+      "target",
+      "popupDelegate"
+    ],
+    "declaredSignals": [],
+    "declaredFunctions": [],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,
@@ -5099,6 +6184,80 @@
       "animate"
     ],
     "widgetsHeader": "source/controls/effects/EEffects.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EImageCropper",
+    "group": "visual",
+    "originalSource": "source/qt5/imports/eui/controls/data/EImageCropper.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "source",
+      "movable",
+      "aspectRatio",
+      "cropRect",
+      "rotationAngle",
+      "ready",
+      "sourceRect"
+    ],
+    "declaredSignals": [
+      "cropChanged",
+      "cropped",
+      "exported"
+    ],
+    "declaredFunctions": [
+      "reset",
+      "rotate",
+      "zoom",
+      "exportImage",
+      "setCrop"
+    ],
+    "widgetsHeader": "source/controls/data/EGraphics.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ELottie",
+    "group": "visual",
+    "originalSource": "source/qt5/imports/eui/controls/data/ELottie.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "loops",
+      "speed",
+      "source",
+      "autoPlay",
+      "animationData",
+      "playing",
+      "errorString",
+      "progress",
+      "ready",
+      "duration",
+      "frame"
+    ],
+    "declaredSignals": [
+      "finished",
+      "failed"
+    ],
+    "declaredFunctions": [
+      "pause",
+      "stop",
+      "reject",
+      "seek",
+      "play",
+      "validateShapes",
+      "reload",
+      "sample"
+    ],
+    "widgetsHeader": "source/controls/data/EGraphics.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,
@@ -5617,10 +6776,14 @@
     "originalBase": "Item",
     "declaredProperties": [
       "gap",
+      "arc",
       "open",
+      "arcRadius",
+      "spanAngle",
       "tooltip",
       "trigger",
       "buttonSize",
+      "startAngle",
       "shape",
       "placement",
       "closeIcon",
@@ -5634,9 +6797,564 @@
     ],
     "declaredFunctions": [
       "close",
-      "toggle"
+      "toggle",
+      "arcPosition"
     ],
     "widgetsHeader": "source/controls/layout/ELayout.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDashboardLayout",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/layout/EDashboardLayout.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "gap",
+      "panels",
+      "columns",
+      "rowHeight",
+      "editable",
+      "panelDelegate",
+      "valid",
+      "stride",
+      "rowCount"
+    ],
+    "declaredSignals": [
+      "conflict",
+      "moved",
+      "resized"
+    ],
+    "declaredFunctions": [
+      "saveLayout",
+      "movePanel",
+      "resizePanel",
+      "restoreLayout",
+      "change",
+      "validate"
+    ],
+    "widgetsHeader": "source/controls/data/EBusiness.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EPivotPanel",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EPivotPanel.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "rows",
+      "fields",
+      "filters",
+      "rowFields",
+      "method",
+      "showTable",
+      "valueField",
+      "columnField",
+      "result",
+      "methods",
+      "available"
+    ],
+    "declaredSignals": [
+      "configured"
+    ],
+    "declaredFunctions": [
+      "filter",
+      "assign",
+      "compute"
+    ],
+    "widgetsHeader": "source/controls/data/EBusiness.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EGantt",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EGantt.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "tasks",
+      "dayCount",
+      "dayWidth",
+      "collapsed",
+      "rowHeight",
+      "editable",
+      "labelWidth",
+      "startDate",
+      "rows",
+      "step",
+      "stride",
+      "days"
+    ],
+    "declaredSignals": [
+      "taskChanged",
+      "scheduleRejected"
+    ],
+    "declaredFunctions": [
+      "end",
+      "dependencies",
+      "dayAt",
+      "toggle",
+      "visibleTasks",
+      "schedule"
+    ],
+    "widgetsHeader": "source/controls/data/EVisualPlanning.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDiagram",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EDiagram.qml",
+    "originalBase": "Rectangle",
+    "declaredProperties": [
+      "zoom",
+      "edges",
+      "nodes",
+      "gridSize",
+      "selection",
+      "nodeHeight",
+      "nodeWidth",
+      "editable",
+      "nodeDelegate",
+      "canUndo",
+      "scaleFactor",
+      "items"
+    ],
+    "declaredSignals": [
+      "connected",
+      "edited"
+    ],
+    "declaredFunctions": [
+      "save",
+      "nodeFor",
+      "commit",
+      "undo",
+      "selectRect",
+      "addNode",
+      "connectNodes",
+      "moveNode",
+      "removeSelected"
+    ],
+    "widgetsHeader": "source/controls/data/EVisualPlanning.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ESpreadsheet",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/ESpreadsheet.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "rowCount",
+      "cellHeight",
+      "cellWidth",
+      "columnCount",
+      "currentSheet",
+      "readOnly",
+      "currentCell",
+      "sheets",
+      "rows",
+      "formula",
+      "columns",
+      "sheet"
+    ],
+    "declaredSignals": [
+      "edited"
+    ],
+    "declaredFunctions": [
+      "address",
+      "select",
+      "rawValue",
+      "coordinates",
+      "addSheet",
+      "setCell",
+      "cellValue"
+    ],
+    "widgetsHeader": "source/controls/data/EBusiness.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EMapView",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EMapView.qml",
+    "originalBase": "Rectangle",
+    "declaredProperties": [
+      "zoom",
+      "layers",
+      "markers",
+      "latitude",
+      "longitude",
+      "hiddenLayers",
+      "showControls",
+      "markerDelegate",
+      "center",
+      "worldSize",
+      "visibleLayers",
+      "visibleMarkers"
+    ],
+    "declaredSignals": [
+      "markerClicked",
+      "viewChanged"
+    ],
+    "declaredFunctions": [
+      "layerVisible",
+      "validCoordinate",
+      "toScreen",
+      "project",
+      "fromScreen",
+      "setView",
+      "setLayerVisible"
+    ],
+    "widgetsHeader": "source/controls/data/EVisualPlanning.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDocumentEditor",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EDocumentEditor.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "readOnly",
+      "header",
+      "html",
+      "previewOnly",
+      "footer",
+      "splitView",
+      "editor",
+      "preview",
+      "fileUrl",
+      "errorString",
+      "partialImport",
+      "pageCount"
+    ],
+    "declaredSignals": [
+      "saved",
+      "loaded",
+      "failed"
+    ],
+    "declaredFunctions": [
+      "exportPdf",
+      "reject",
+      "openDocx",
+      "saveDocx"
+    ],
+    "widgetsHeader": "source/controls/data/EDocuments.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDockManager",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/layout/EDockManager.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "panels",
+      "sideWidth",
+      "bottomHeight",
+      "panelDelegate",
+      "workspace",
+      "floatingArea",
+      "floating",
+      "areas"
+    ],
+    "declaredSignals": [
+      "layoutEdited",
+      "docked"
+    ],
+    "declaredFunctions": [
+      "floatPanel",
+      "inArea",
+      "saveLayout",
+      "areaAt",
+      "dock",
+      "restoreLayout"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EFileExplorer",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EFileExplorer.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "rootFolder",
+      "showTree",
+      "showPreview",
+      "path",
+      "entries",
+      "errorString",
+      "previewText",
+      "selectedUrl",
+      "currentFolder"
+    ],
+    "declaredSignals": [
+      "selected",
+      "navigated",
+      "rejected"
+    ],
+    "declaredFunctions": [
+      "refresh",
+      "up",
+      "folders",
+      "reset",
+      "open"
+    ],
+    "widgetsHeader": "source/controls/data/EDocuments.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ECodeEditor",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/ECodeEditor.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "diagnostics",
+      "highlight",
+      "showToolbar",
+      "text",
+      "query",
+      "caseSensitive",
+      "readOnly",
+      "replacement",
+      "editor",
+      "lineCount",
+      "line",
+      "column",
+      "syntaxColors"
+    ],
+    "declaredSignals": [
+      "diagnosticActivated"
+    ],
+    "declaredFunctions": [
+      "expression",
+      "diagnosticAt",
+      "findNext",
+      "replaceAll",
+      "goTo"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EDiffViewer",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EDiffViewer.qml",
+    "originalBase": "Control",
+    "declaredProperties": [
+      "after",
+      "before",
+      "showToolbar",
+      "ignoreWhitespace",
+      "view",
+      "rows",
+      "changeCount",
+      "currentChange",
+      "changes"
+    ],
+    "declaredSignals": [
+      "navigated"
+    ],
+    "declaredFunctions": [
+      "nextChange",
+      "previousChange",
+      "goToChange",
+      "compareLines"
+    ],
+    "widgetsHeader": "source/controls/data/ETextTools.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EPdfViewer",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EPdfViewer.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "page",
+      "zoom",
+      "source",
+      "showToolbar",
+      "valid",
+      "viewer",
+      "pageCount",
+      "matchedPages",
+      "nativeReader",
+      "ready",
+      "errorString"
+    ],
+    "declaredSignals": [
+      "loaded",
+      "failed"
+    ],
+    "declaredFunctions": [
+      "localSource",
+      "setZoom",
+      "reveal",
+      "goToPage",
+      "reload",
+      "find"
+    ],
+    "widgetsHeader": "source/controls/data/EDocuments.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EPrintPreview",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/data/EPrintPreview.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "page",
+      "zoom",
+      "html",
+      "footer",
+      "header",
+      "showToolbar",
+      "pageImage",
+      "pageCount",
+      "errorString",
+      "content"
+    ],
+    "declaredSignals": [
+      "failed",
+      "exported"
+    ],
+    "declaredFunctions": [
+      "setZoom",
+      "goToPage",
+      "printTo",
+      "exportPdf",
+      "refresh"
+    ],
+    "widgetsHeader": "source/controls/data/EDocuments.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "ESystemTrayIcon",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/others/ESystemTrayIcon.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "actions",
+      "active",
+      "iconSource",
+      "toolTip",
+      "shown",
+      "available",
+      "supportsMessages"
+    ],
+    "declaredSignals": [
+      "messageClicked",
+      "triggered",
+      "activated"
+    ],
+    "declaredFunctions": [
+      "invoke",
+      "showMessage"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
+    "staticCases": 0,
+    "staticPassed": 0,
+    "staticQt6Cases": 0,
+    "staticQt6Passed": 0,
+    "staticStatus": "not-covered",
+    "completeEquivalenceVerified": false
+  },
+  {
+    "component": "EMdiArea",
+    "group": "extensions",
+    "originalSource": "source/qt5/imports/eui/controls/layout/EMdiArea.qml",
+    "originalBase": "Item",
+    "declaredProperties": [
+      "documents",
+      "activeId",
+      "closable",
+      "minimumHeight",
+      "minimumWidth",
+      "documentDelegate",
+      "count"
+    ],
+    "declaredSignals": [
+      "closed",
+      "activated",
+      "moved",
+      "resized",
+      "dropped"
+    ],
+    "declaredFunctions": [
+      "activate",
+      "indexOf",
+      "add",
+      "close",
+      "setGeometry",
+      "geometry",
+      "arrange"
+    ],
+    "widgetsHeader": "source/controls/layout/EDesktop.h",
     "staticCases": 0,
     "staticPassed": 0,
     "staticQt6Cases": 0,

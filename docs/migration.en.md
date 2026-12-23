@@ -2,9 +2,9 @@
 
 English | [简体中文](migration.zh-CN.md)
 
-This is an independent C++17 / Qt Widgets implementation. Production components and the Gallery do not load QML or link the original EUI plugin. All 152 public Gallery entries have pages with 872 runnable grouped examples, copyable C++ source, and public declarations. The Qt Quick Gallery shows 840 example cards across the same 152 pages.
+This independent C++17 / Qt Widgets library and Gallery run without QML or the EUI plugin. A source build provides 204 component pages with 1,136 runnable examples, C++ snippets and public declarations. See [components in development](guide.en.md#components-in-development) for dependencies and format support.
 
-The feature and example gaps recorded by the full audit have been implemented, including complex forms, data models, navigation overlays, feedback services, effects, and configuration inheritance. Native C++ methods, Qt signals, QWidget slots, and factories express the original QML properties, delegates, and composition. See the [full audit](component-parity-audit.zh-CN.md) and [152-entry inventory](component-alignment.en.md) for individual records.
+The feature and example gaps recorded by the full audit have been implemented, including complex forms, data models, navigation overlays, feedback services, effects, and configuration inheritance. Native C++ methods, Qt signals, QWidget slots, and factories express the original QML properties, delegates, and composition. See the [full audit](component-parity-audit.zh-CN.md) and [204-entry inventory](component-alignment.en.md) for individual records.
 
 ## Implemented and checked
 
@@ -16,7 +16,7 @@ The feature and example gaps recorded by the full audit have been implemented, i
 - Feedback: configurable dialogs/drawers, close guards, delays/focus/masks, positioned arrows and triggers for popovers/tooltips/popconfirm, message/notification queues and grouping, MessageBox, DialogService, and DynamicDialog.
 - Effects: 83 animation presets, border beams, ripple, rounded clipping, shadow, captured/blurred acrylic, image/text watermarks, parallax, and scroll triggers.
 - Configuration: nested size, disabled state, locale/texts, button/card/link/table/dialog/message defaults, empty/clear policies, overlay ordering, and persistent EApp message/notification/modal/dialog services.
-- Gallery: grouped examples on all 152 pages, Chinese/English, light/dark themes, source expansion/copying, and API browsing; updater with version checks, download, SHA-256, staging, restart acknowledgement, and rollback.
+- Gallery: grouped examples on all 204 pages, Chinese/English, light/dark themes, source expansion/copying, and API browsing; updater with version checks, download, SHA-256, staging, restart acknowledgement, and rollback.
 
 ## Verification and limits
 

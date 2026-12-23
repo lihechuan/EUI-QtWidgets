@@ -174,7 +174,9 @@ When you configure a row key with `ETable::setRowKey()`, `insertRows()` and impo
 
 For table imports, exports, and PDF output, build the local file URL with `QUrl::fromLocalFile(path)`. This encodes a literal `#` in the file name. A `file:` URL with a query or fragment is rejected, leaving the file and table data unchanged.
 
-### 4.3 Time selection, switches, and transfers
+### 4.3 Spin boxes, time selection, switches, and transfers
+
+Moving an `ESpinBox` prefix widget to the suffix slot, or back again, reserves space only at its new position. To remove the widget or spin box during a `ParentChange`, `Show` or `Hide` callback, use `deleteLater()` so Qt can finish dispatching the event.
 
 Call `ETimeSelect::setEditable(true)` to allow typing. Press Enter or move focus away to confirm a time in `timeOptions()`. An unavailable time restores the previous value and leaves the list unchanged. Use `setFormat()` to change the label. Selected values from `value()` use `HH:mm`.
 
@@ -288,7 +290,11 @@ Open **EUI Qt Widgets Gallery** from the Start menu or Applications. For the Win
 
 Search by Chinese, English, or type name. The top right controls switch language and theme. Examples include C++ usage and the component's public declarations; inherited QWidget APIs are documented by Qt.
 
-The Gallery includes 872 examples across 152 component pages, covering the original static and dynamic examples in C++. To use a button example in your own application, follow these steps.
+In the `EBacktop` example, switch to list B and click the back-to-top button. List A keeps its scroll position. Switch again to control list A.
+
+In the `EMediaPlayer` error example, select **Load a missing file**, then clear the address. The duration returns to zero and the error disappears. Enter a playable media URL to load a new source.
+
+The Gallery built from source includes 1,136 interactive C++ examples across 204 component pages. To use a button example in your own application, follow these steps.
 
 1. Search for `EButton` and compare the button styles under **Basic usage**.
 2. Select **Show source** below the preview to see the C++ calls for each style.
@@ -313,6 +319,56 @@ Use `--screenshot <file.png>` or `--render-all <directory>` for hidden-window re
 Select **Check for updates** at the top right. The Gallery checks [EUI-QtWidgets releases](https://github.com/lihechuan/EUI-QtWidgets/releases) for a portable package matching the system, architecture, and Qt major version. It verifies the download against `SHA256SUMS.txt` and stages the files in a temporary folder. Keep the parent directory writable. If the new process fails to confirm startup, the updater rolls back.
 
 For a source build, update the checkout and rebuild. See the [release process](release-process.en.md) for installer and ZIP layouts.
+
+### Components in development for 1.5.0
+
+Build the Gallery from the 1.5.0 development source to browse 204 component pages. The 52 new components and four updates below are not in the v1.4.1 downloads. Search for a type name to open its examples, API and source in either language.
+
+| Task | Components |
+| --- | --- |
+| Entry and validation | `EFormList` `ESchemaForm` `ERangeInput` `EFilterBuilder` `EPropertyGrid` `ESettingCard` |
+| Hierarchies and table selections | `ECascaderPanel` `EWheelPicker` `EMultiColumnSelect` `EFontPicker` |
+| Actions, popups and navigation | `EButtonGroup` `ETrigger` `EOverflowList` `ETagGroup` `EBottomNavigation` `ELoadingBar` |
+| Content and typography | `EHighlight` `EKbd` `ERelativeTime` `EMarquee` `EMarkdown` `EEquation` `ELottie` |
+| Comments and messaging | `EComment` `EChatView` `EChatInput` |
+| Images and labels | `EImageCropper` `ESignature` `EBarcode` |
+| Workspace layout | `EResizeBox` `EDragMove` `EDockManager` `EMdiArea` `ERibbon` `EStatusBar` `ESystemTrayIcon` `EUndoView` |
+| Code and files | `EFileExplorer` `ECodeEditor` `EDiffViewer` `ELogViewer` `EJsonViewer` |
+| Documents | `EBlockEditor` `EDocumentEditor` `EPrintPreview` `EPdfViewer` |
+| Analysis and planning | `EDashboardLayout` `EPivotPanel` `ESpreadsheet` `EGantt` `EDiagram` `EMapView` |
+
+**Enable new behavior on existing controls**
+
+- Call `EColorPicker::setGradientEnabled(true)`, then pass at least two stops to `setGradient(stops, angle)`. Each stop has a `color` and a `position` between 0 and 1.
+- Call `setAnimated(true)`, `setStartValue(0)` and `setDuration(600)` on `EStatistic` before changing its value. Durations are in milliseconds.
+- Use `setArc(true)` on `EFloatButtonGroup`. Adjust the radius, starting angle and sweep with `setArcRadius`, `setStartAngle` and `setSpanAngle`.
+- Use `setGradientColors({"#409eff", "#67c23a"})` for a single-line `EText` heading. An empty list restores the original color.
+
+**Try cell recalculation**
+
+Create a sheet with an existing QWidget parent. B1 initially displays 42. Change A1 to 8 to see B1 update to 56.
+
+```cpp
+#include <EUI.h>
+
+auto *sheet = new EUI::ESpreadsheet(parent);
+sheet->setCell("A1", 6);
+sheet->setCell("A2", 7);
+sheet->setCell("B1", "=A1*A2");
+const double total = sheet->cellValue("B1").toDouble();
+```
+
+Use A1 cell addresses. To read a cell on another sheet, enter `=Sheet1!B1`. To sum a range, enter `=SUM(Sheet1!A1:A3)`. Enclose a sheet name containing spaces in single quotes, as in `=SUM('Q1 Orders'!B2:B8)`. Double any single quote within a sheet name. Formulas support arithmetic, parentheses, `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT`, `MEDIAN`, `ABS`, `SQRT` and `ROUND`. References also accept `$A$1`, `A$1` and `$A1`. For example, `=ROUND(MEDIAN(A1:A5), 2)` rounds the median to two decimal places. The second argument of `ROUND` must be an integer from -15 to 15. Negative values round to tens, hundreds and higher places. Circular references produce `#CYCLE!` and the evaluation budget produces `#LIMIT!` when exceeded.
+
+**Format and platform support**
+
+- `EDocumentEditor` reads and writes DOCX paragraphs, basic text styles, headers, footers and rectangular tables. Cells can span rows and columns and hold multiple paragraphs and line breaks. Export uses equal columns and a uniform border. Tables share a limit of 10,000 grid cells per document, with up to 63 columns per table. Nested tables, irregular spans, images and numbering can lose detail. Check `partialImport` and save a separate copy if warned. Saving an unsupported table structure fails without replacing the existing file. Check pagination in `EPrintPreview` before exporting PDF.
+- `EFileExplorer` provides read-only access under a root selected by the application. Use local file URLs. `ESystemTrayIcon` requires a desktop with a system tray.
+- `EBarcode` defaults to EAN-13. Use `setFormat()` to choose `EAN-13`, `EAN-8` or `UPC-A`. Enter 12, 7 or 11 digits respectively to compute the check digit, or supply the full code to validate it. Use a string to keep leading zeros. `ESignature` exports an image of handwritten strokes.
+- `EEquation` supports scripts, fractions, indexed roots, Greek letters, common functions and relations. Try `\sqrt[3]{x}`, `\bar{y}`, `\underline{z}` and `\text{m/s}`. Write each backslash as `\\` in QML or C++ string literals. The contents of `\text` must be plain text without braces or backslashes. Check `errorString` for unsupported TeX commands.
+- `ELottie` plays solid, shape and null layers with keyframes and up to 32 parent transforms. Each layer can use one closed, opaque, non-inverted static additive mask. Animated masks, track mattes and effects are unsupported. Loading fails for a missing parent or reference cycle.
+- `EMapView` displays local GeoJSON points, lines, polygons, their multi-geometries, `FeatureCollection` and `GeometryCollection`. Coordinates are longitude first. Point labels use `properties.label` and fall back to `properties.name`. Read the properties via `markerClicked`. Hiding a layer also hides its markers. No online tiles are requested.
+- `EPdfViewer::supported()` reports whether a Qt PDF backend is available. Install matching Qt PDF development files and configure CMake again. DOCX read and write support requires the matching private Qt ZIP headers.
 
 ## 6. Troubleshooting
 

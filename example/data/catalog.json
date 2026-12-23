@@ -15,7 +15,7 @@
     "english": "Text",
     "header": "controls/basic/EBasic.h",
     "source": "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\n\nauto *widget = new EText(parent);\nif (auto *label = qobject_cast<EText *>(widget))\n        if (label->text().isEmpty())\n            label->setText(chinese ? QStringLiteral(\"轻松构建桌面应用\")\n                                   : QString(\"Build desktop applications with ease\"));",
-    "api": "class EText : public QLabel\n{\n    Q_OBJECT\n    Q_PROPERTY(QString type READ type WRITE setType)\n    Q_PROPERTY(QColor color READ color WRITE setColor)\n    Q_PROPERTY(ESize size READ controlSize WRITE setSize)\n    Q_PROPERTY(int lineClamp READ lineClamp WRITE setLineClamp)\n    Q_PROPERTY(bool truncated READ truncated WRITE setTruncated)\n    Q_PROPERTY(qreal lineHeight READ lineHeight WRITE setLineHeight)\n\npublic:\n    explicit EText(QWidget *parent = nullptr);\n    explicit EText(const QString &text, QWidget *parent = nullptr);\n\n    QColor color() const;\n    QString type() const;\n    int lineClamp() const;\n    bool truncated() const;\n    qreal lineHeight() const;\n    void setSize(ESize size);\n    ESize controlSize() const;\n    QSize sizeHint() const override;\n    void setLineClamp(int lineClamp);\n    void setTruncated(bool truncated);\n    void setType(const QString &type);\n    void setColor(const QColor &color);\n    void setLineHeight(qreal lineHeight);\n    QSize minimumSizeHint() const override;\n    bool hasHeightForWidth() const override;\n    int heightForWidth(int width) const override;\n};"
+    "api": "class EText : public QLabel\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString type READ type WRITE setType)\n    Q_PROPERTY(QColor color READ color WRITE setColor)\n    Q_PROPERTY(ESize size READ controlSize WRITE setSize)\n    Q_PROPERTY(int lineClamp READ lineClamp WRITE setLineClamp)\n    Q_PROPERTY(bool truncated READ truncated WRITE setTruncated)\n    Q_PROPERTY(qreal lineHeight READ lineHeight WRITE setLineHeight)\n    Q_PROPERTY(qreal gradientAngle READ gradientAngle WRITE setGradientAngle)\n    Q_PROPERTY(QVariantList gradientColors READ gradientColors WRITE setGradientColors)\n\npublic:\n    explicit EText(QWidget *parent = nullptr);\n    explicit EText(const QString &text, QWidget *parent = nullptr);\n\n    QColor color() const;\n    QString type() const;\n    int lineClamp() const;\n    bool truncated() const;\n    qreal lineHeight() const;\n    void setSize(ESize size);\n    ESize controlSize() const;\n    qreal gradientAngle() const;\n    QSize sizeHint() const override;\n    void setLineClamp(int lineClamp);\n    void setTruncated(bool truncated);\n    void setType(const QString &type);\n    void setColor(const QColor &color);\n    QVariantList gradientColors() const;\n    void setGradientAngle(qreal degrees);\n    void setLineHeight(qreal lineHeight);\n    QSize minimumSizeHint() const override;\n    bool hasHeightForWidth() const override;\n    int heightForWidth(int width) const override;\n    void setGradientColors(const QVariantList &colors);\n};"
   },
   {
     "name": "ELink",
@@ -162,6 +162,60 @@
     "api": "class EFocusTrap : public EContainer\n{\n    Q_OBJECT\npublic:\n    explicit EFocusTrap(QWidget *parent = nullptr);\n\n    bool active() const;\n    void setActive(bool active);\n    QSize sizeHint() const override;\n    bool focusNext(bool reverse = false);\n};"
   },
   {
+    "name": "EButtonGroup",
+    "group": "basic",
+    "chinese": "按钮组",
+    "english": "Button group",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EButtonGroup(parent);",
+    "api": "class EButtonGroup : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool exclusive READ exclusive WRITE setExclusive)\n    Q_PROPERTY(Qt::Orientation orientation READ orientation WRITE setOrientation)\n\npublic:\n    explicit EButtonGroup(QWidget *parent = nullptr);\n\n    bool exclusive() const;\n    void setSize(ESize size);\n    QButtonGroup *group() const;\n    void setExclusive(bool value);\n    EButton *checkedButton() const;\n    Qt::Orientation orientation() const;\n    void setOrientation(Qt::Orientation value);\n    void addButton(EButton *button, int id = -1);\n\nsignals:\n    void clicked(int id);\n};"
+  },
+  {
+    "name": "EHighlight",
+    "group": "basic",
+    "chinese": "关键词高亮",
+    "english": "Highlight",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EHighlight(parent);",
+    "api": "class EHighlight : public QLabel\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString text READ text WRITE setText)\n    Q_PROPERTY(QStringList keywords READ keywords WRITE setKeywords)\n    Q_PROPERTY(bool caseSensitive READ caseSensitive WRITE setCaseSensitive)\n\npublic:\n    explicit EHighlight(QWidget *parent = nullptr);\n\n    QString text() const;\n    int matchCount() const;\n    bool caseSensitive() const;\n    QStringList keywords() const;\n    QString renderedText() const;\n    void setText(const QString &text);\n    void setCaseSensitive(bool sensitive);\n    void setKeywords(const QStringList &keywords);\n};"
+  },
+  {
+    "name": "EOverflowList",
+    "group": "basic",
+    "chinese": "溢出列表",
+    "english": "Overflow list",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EOverflowList(parent);",
+    "api": "class EOverflowList : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int maxVisible READ maxVisible WRITE setMaxVisible)\n    Q_PROPERTY(int visibleCount READ visibleCount NOTIFY overflowChanged)\n    Q_PROPERTY(bool collapseStart READ collapseStart WRITE setCollapseStart)\n    Q_PROPERTY(QVariantList items READ items WRITE setItems NOTIFY itemsChanged)\n\npublic:\n    explicit EOverflowList(QWidget *parent = nullptr);\n\n    int maxVisible() const;\n    int visibleCount() const;\n    bool collapseStart() const;\n    QVariantList items() const;\n    void setMaxVisible(int count);\n    QSize sizeHint() const override;\n    QVariantList hiddenItems() const;\n    void setCollapseStart(bool start);\n    QToolButton *overflowButton() const;\n    void setItems(const QVariantList &items);\n    void setItemFactory(std::function<QWidget *(const QVariant &, int)> factory);\n\nsignals:\n    void itemsChanged();\n    void overflowChanged();\n    void overflowClicked(const QVariantList &items);\n};"
+  },
+  {
+    "name": "EResizeBox",
+    "group": "basic",
+    "chinese": "尺寸调节",
+    "english": "Resize box",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EResizeBox(parent);",
+    "api": "class EResizeBox : public QFrame\n{\n    Q_OBJECT\n\npublic:\n    explicit EResizeBox(QWidget *parent = nullptr);\n\n    void setHandleSize(int size);\n    void setEdges(Qt::Edges edges);\n    bool resizeTo(int width, int height);\n\nsignals:\n    void resizeFinished(const QSize &size);\n};"
+  },
+  {
+    "name": "EDragMove",
+    "group": "basic",
+    "chinese": "可拖动容器",
+    "english": "Draggable container",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDragMove(parent);",
+    "api": "class EDragMove : public QFrame\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool bounded READ bounded WRITE setBounded)\n    Q_PROPERTY(QWidget *handle READ handle WRITE setHandle)\n\npublic:\n    explicit EDragMove(QWidget *parent = nullptr);\n\n    bool bounded() const;\n    QWidget *handle() const;\n    void setBounded(bool enabled);\n    bool moveTo(int left, int top);\n    void setHandle(QWidget *target);\n    void setAxes(Qt::Orientations axes);\n\nsignals:\n    void moved(const QPoint &position);\n    void dragFinished(const QPoint &position);\n};"
+  },
+  {
+    "name": "EKbd",
+    "group": "basic",
+    "chinese": "快捷键展示",
+    "english": "Keyboard shortcut",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EKbd(parent);",
+    "api": "class EKbd : public QLabel\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QKeySequence sequence READ sequence WRITE setSequence)\n\npublic:\n    explicit EKbd(QWidget *parent = nullptr);\n\n    QKeySequence sequence() const;\n    void setSequence(const QKeySequence &sequence);\n};"
+  },
+  {
     "name": "EApp",
     "group": "config",
     "chinese": "应用上下文",
@@ -178,6 +232,15 @@
     "header": "controls/effects/EEffects.h",
     "source": "#include <EConfigProvider.h>\n\nauto *control = new EUI::EConfigProvider(parent);",
     "api": "class EConfigProvider : public EContainer\n{\n    Q_OBJECT\npublic:\n    explicit EConfigProvider(QWidget *parent = nullptr);\n\n    int zIndex() const;\n    QVariant locale() const;\n    QString language() const;\n    void setZIndex(int index);\n    void setControlSize(int size);\n    QVariant valueOnClear() const;\n    void setControlSize(ESize size);\n    void setDisabled(bool disabled);\n    QVariant effectiveLocale() const;\n    QVariantList emptyValues() const;\n    QVariantMap localizedTexts() const;\n    void setLocale(const QVariant &locale);\n    void setValueOnClear(const QVariant &value);\n    void setValueOnClear(EValueOnClear factory);\n    void setEmptyValues(const QVariantList &values);\n    QVariantMap defaults(const QString &group) const;\n    void setCardDefaults(const QVariantMap &defaults);\n    void setLinkDefaults(const QVariantMap &defaults);\n    void setTableDefaults(const QVariantMap &defaults);\n    void setButtonDefaults(const QVariantMap &defaults);\n    void setDialogDefaults(const QVariantMap &defaults);\n    void setMessageDefaults(const QVariantMap &defaults);\n    static void stackOverlay(QWidget *widget, int zIndex);\n    static QString textFor(const QObject *control, const QString &key);\n    static bool resolveValueOnClear(const QVariant &value, QVariant &resolved);\n    static QVariant valueFor(const QObject *control, const QString &key, const QVariant &fallback = {});\n    static QVariant\n    optionFor(const QObject *control, const QString &group, const QString &key, const QVariant &fallback = {});\n};"
+  },
+  {
+    "name": "ESettingCard",
+    "group": "config",
+    "chinese": "设置卡片",
+    "english": "Settings card",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ESettingCard(parent);",
+    "api": "class ESettingCard : public QFrame\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit ESettingCard(QWidget *parent = nullptr);\n\n    QVariant value() const;\n    QWidget *editor() const;\n    void setTitle(const QString &title);\n    void setValue(const QVariant &value);\n    void setDescription(const QString &text);\n    void setEditorType(const QString &type, const QVariantList &options = QVariantList());\n\nsignals:\n    void valueChanged(const QVariant &value);\n};"
   },
   {
     "name": "EForm",
@@ -384,7 +447,7 @@
     "english": "Color picker",
     "header": "controls/form/EFormControls.h",
     "source": "#include <EUI.h>\n\nauto *picker = new EUI::EColorPicker(parent);\npicker->setShowAlpha(true);\npicker->setColorFormat(\"rgb\");\npicker->setValue(\"#80409eff\");",
-    "api": "class EColorPicker : public EButton\n{\n    Q_OBJECT\n    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)\n    Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit EColorPicker(QWidget *parent = nullptr);\n\n    void open();\n    bool clear();\n    void close();\n    bool cancel();\n    bool confirm();\n    bool empty() const;\n    QColor color() const;\n    QVariant value() const;\n    bool popupVisible() const;\n    void setClearable(bool enabled);\n    void setShowAlpha(bool enabled);\n    QSize sizeHint() const override;\n    QVariantList emptyValues() const;\n    EColorPickerPanel *panel() const;\n    void setShowButtons(bool enabled);\n    void setColor(const QColor &color);\n    void setValidateEvent(bool enabled);\n    void setValue(const QVariant &value);\n    void setCommitOnConfirm(bool enabled);\n    void setColorFormat(const QString &format);\n    void setPlacement(const QString &placement);\n    void setValueOnClear(const QVariant &value);\n    void setPredefine(const QStringList &colors);\n    void setEmptyValues(const QVariantList &values);\n    void setValueOnClear(std::function<QVariant()> factory);\n\nsignals:\n    void cleared();\n    void canceled();\n    void picked(const QString &value);\n    void changed(const QVariant &value);\n    void confirmed(const QVariant &value);\n    void colorChanged(const QColor &color);\n    void popupVisibleChanged(bool visible);\n    void valueChanged(const QVariant &value);\n    void activeChanged(const QVariant &value);\n};"
+    "api": "class EColorPicker : public EButton\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int currentStop READ currentStop WRITE setCurrentStop)\n    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)\n    Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)\n    Q_PROPERTY(qreal gradientAngle READ gradientAngle NOTIFY gradientChanged)\n    Q_PROPERTY(bool gradientEnabled READ gradientEnabled WRITE setGradientEnabled)\n    Q_PROPERTY(QVariantList gradientStops READ gradientStops NOTIFY gradientChanged)\n\npublic:\n    explicit EColorPicker(QWidget *parent = nullptr);\n\n    void open();\n    bool clear();\n    void close();\n    bool cancel();\n    bool confirm();\n    bool empty() const;\n    QColor color() const;\n    QVariant value() const;\n    int currentStop() const;\n    bool popupVisible() const;\n    bool removeStop(int index);\n    qreal gradientAngle() const;\n    bool gradientEnabled() const;\n    void setCurrentStop(int index);\n    void setClearable(bool enabled);\n    void setShowAlpha(bool enabled);\n    QSize sizeHint() const override;\n    QVariantList emptyValues() const;\n    EColorPickerPanel *panel() const;\n    void setShowButtons(bool enabled);\n    QVariantList gradientStops() const;\n    void setColor(const QColor &color);\n    void setValidateEvent(bool enabled);\n    void setValue(const QVariant &value);\n    void setCommitOnConfirm(bool enabled);\n    void setGradientEnabled(bool enabled);\n    void setColorFormat(const QString &format);\n    void setPlacement(const QString &placement);\n    void setValueOnClear(const QVariant &value);\n    void setPredefine(const QStringList &colors);\n    void setEmptyValues(const QVariantList &values);\n    void setValueOnClear(std::function<QVariant()> factory);\n    bool setGradient(const QVariantList &stops, qreal angle);\n    bool setStop(int index, qreal position, const QColor &color);\n\nsignals:\n    void cleared();\n    void canceled();\n    void gradientChanged();\n    void picked(const QString &value);\n    void changed(const QVariant &value);\n    void confirmed(const QVariant &value);\n    void colorChanged(const QColor &color);\n    void popupVisibleChanged(bool visible);\n    void valueChanged(const QVariant &value);\n    void activeChanged(const QVariant &value);\n};"
   },
   {
     "name": "ERangeSlider",
@@ -493,6 +556,114 @@
     "header": "controls/form/EFormControls.h",
     "source": "#include <EFolderPicker.h>\n\nauto *control = new EUI::EFolderPicker(parent);",
     "api": "class EFolderPicker : public EFilePicker\n{\n    Q_OBJECT\n\npublic:\n    explicit EFolderPicker(QWidget *parent = nullptr);\n};"
+  },
+  {
+    "name": "EFormList",
+    "group": "form",
+    "chinese": "动态表单行",
+    "english": "Dynamic form rows",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EFormList(parent);",
+    "api": "class EFormList : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int itemCount READ itemCount NOTIFY modelChanged)\n    Q_PROPERTY(QVariantList model READ model WRITE setModel NOTIFY modelChanged)\n\npublic:\n    explicit EFormList(QWidget *parent = nullptr);\n\n    bool remove(int row);\n    int itemCount() const;\n    QVariantList model() const;\n    bool move(int from, int to);\n    ESchemaForm *itemAt(int row) const;\n    void setLimits(int minimum, int maximum);\n    void setModel(const QVariantList &model);\n    void setFields(const QVariantList &fields);\n    bool insert(int row, const QVariantMap &record);\n    bool update(int row, const QVariantMap &record);\n    bool add(const QVariantMap &record = QVariantMap());\n\nsignals:\n    void modelChanged();\n};"
+  },
+  {
+    "name": "ERangeInput",
+    "group": "form",
+    "chinese": "双端范围输入",
+    "english": "Range input",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ERangeInput(parent);",
+    "api": "class ERangeInput : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool valid READ valid NOTIFY validationChanged)\n    Q_PROPERTY(bool allowEmpty READ allowEmpty WRITE setAllowEmpty)\n    Q_PROPERTY(QVariant endValue READ endValue NOTIFY valueChanged)\n    Q_PROPERTY(QVariant startValue READ startValue NOTIFY valueChanged)\n\npublic:\n    explicit ERangeInput(QWidget *parent = nullptr);\n\n    bool clear();\n    bool valid() const;\n    bool allowEmpty() const;\n    QVariant endValue() const;\n    QVariant startValue() const;\n    void setAllowEmpty(bool allow);\n    void setUnit(const QString &unit);\n    QString validationMessage() const;\n    bool setRange(double minimum, double maximum);\n    bool commit(const QVariant &start, const QVariant &end);\n\nsignals:\n    void valueChanged();\n    void validationChanged();\n};"
+  },
+  {
+    "name": "EChatInput",
+    "group": "form",
+    "chinese": "消息输入",
+    "english": "Chat input",
+    "header": "controls/data/EConversation.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EChatInput(parent);",
+    "api": "class EChatInput : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool busy READ busy WRITE setBusy)\n    Q_PROPERTY(QString text READ text WRITE setText)\n    Q_PROPERTY(bool sendOnEnter READ sendOnEnter WRITE setSendOnEnter)\n\npublic:\n    explicit EChatInput(QWidget *parent = nullptr);\n\n    bool send();\n    bool busy() const;\n    bool canSend() const;\n    QString text() const;\n    bool sendOnEnter() const;\n    void setBusy(bool value);\n    QPlainTextEdit *input() const;\n    QVariantList attachments() const;\n    bool removeAttachment(int index);\n    bool attach(const QVariant &file);\n    void setClearOnSend(bool enabled);\n    void setSendOnEnter(bool enabled);\n    void setText(const QString &text);\n\nsignals:\n    void stopped();\n    void attachmentRequested();\n    void submitted(const QString &text, const QVariantList &attachments);\n};"
+  },
+  {
+    "name": "EFilterBuilder",
+    "group": "form",
+    "chinese": "条件构建器",
+    "english": "Filter builder",
+    "header": "controls/form/EFieldSelectors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EFilterBuilder(parent);",
+    "api": "class EFilterBuilder : public QTreeWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantMap rules READ rules NOTIFY rulesEdited)\n\npublic:\n    explicit EFilterBuilder(QWidget *parent = nullptr);\n\n    QVariantMap rules() const;\n    QByteArray toJSON() const;\n    bool restore(const QByteArray &json);\n    bool removeRule(const QList<int> &path);\n    void setFields(const QStringList &fields);\n    bool matches(const QVariantMap &record) const;\n    bool addGroup(const QString &mode, const QList<int> &parent = QList<int>());\n    bool updateRule(const QList<int> &path, const QString &key, const QVariant &value);\n    bool\n    addRule(const QString &field, const QString &op, const QVariant &value, const QList<int> &parent = QList<int>());\n\nsignals:\n    void rulesEdited(const QVariantMap &tree);\n};"
+  },
+  {
+    "name": "EMultiColumnSelect",
+    "group": "form",
+    "chinese": "多列下拉选择",
+    "english": "Multi-column select",
+    "header": "controls/form/EFieldSelectors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EMultiColumnSelect(parent);",
+    "api": "class EMultiColumnSelect : public QComboBox\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList rows READ rows WRITE setRows)\n    Q_PROPERTY(QVariantList columns READ columns WRITE setColumns)\n    Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit EMultiColumnSelect(QWidget *parent = nullptr);\n\n    QVariant value() const;\n    QVariantList rows() const;\n    bool selectRow(int index);\n    void showPopup() override;\n    QVariantList columns() const;\n    QVariantMap currentRow() const;\n    void setQuery(const QString &query);\n    void setValue(const QVariant &value);\n    void setLabelRole(const QString &role);\n    void setRows(const QVariantList &rows);\n    void setValueRole(const QString &role);\n    void setColumns(const QVariantList &columns);\n\nsignals:\n    void valueChanged(const QVariant &value);\n};"
+  },
+  {
+    "name": "ESignature",
+    "group": "form",
+    "chinese": "手写签名板",
+    "english": "Signature pad",
+    "header": "controls/data/EGraphics.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ESignature(parent);",
+    "api": "class ESignature : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(qreal penWidth READ penWidth WRITE setPenWidth)\n    Q_PROPERTY(QColor penColor READ penColor WRITE setPenColor)\n    Q_PROPERTY(int strokeCount READ strokeCount NOTIFY strokesChanged)\n\npublic:\n    explicit ESignature(QWidget *parent = nullptr);\n\n    bool undo();\n    bool clear();\n    bool endStroke();\n    QImage image() const;\n    qreal penWidth() const;\n    QColor penColor() const;\n    int strokeCount() const;\n    void setPenWidth(qreal width);\n    bool addPoint(qreal x, qreal y);\n    QSize sizeHint() const override;\n    bool beginStroke(qreal x, qreal y);\n    void setPenColor(const QColor &color);\n    bool exportImage(const QString &path) const;\n\nsignals:\n    void strokesChanged();\n};"
+  },
+  {
+    "name": "EBlockEditor",
+    "group": "form",
+    "chinese": "块级文档编辑器",
+    "english": "Block editor",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EBlockEditor(parent);",
+    "api": "class EBlockEditor : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList blocks READ blocks NOTIFY edited)\n    Q_PROPERTY(bool readOnly READ isReadOnly WRITE setReadOnly)\n\npublic:\n    explicit EBlockEditor(QWidget *parent = nullptr);\n\n    bool remove(int index);\n    bool isReadOnly() const;\n    QVariantList blocks() const;\n    bool move(int from, int to);\n    QByteArray serialize() const;\n    void setReadOnly(bool readOnly);\n    bool load(const QByteArray &json);\n    bool insert(int index, const QVariantMap &block);\n    bool updateBlock(int index, const QVariantMap &block);\n\nsignals:\n    void edited(const QVariantList &blocks);\n};"
+  },
+  {
+    "name": "EPropertyGrid",
+    "group": "form",
+    "chinese": "属性检查器",
+    "english": "Property grid",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EPropertyGrid(parent);",
+    "api": "class EPropertyGrid : public QTreeWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList fields READ fields WRITE setFields)\n    Q_PROPERTY(QVariantMap object READ object WRITE setObject NOTIFY objectChanged)\n\npublic:\n    explicit EPropertyGrid(QWidget *parent = nullptr);\n\n    QVariantMap object() const;\n    QVariantList fields() const;\n    bool resetField(const QString &name);\n    bool modified(const QString &name) const;\n    void setObject(const QVariantMap &object);\n    void setFields(const QVariantList &fields);\n    QVariant valueFor(const QString &name) const;\n    QWidget *editorFor(const QString &name) const;\n    bool setValue(const QString &name, const QVariant &value);\n\nsignals:\n    void objectChanged();\n    void edited(const QString &name, const QVariant &value);\n};"
+  },
+  {
+    "name": "EFontPicker",
+    "group": "form",
+    "chinese": "字体选择器",
+    "english": "Font picker",
+    "header": "controls/form/EFieldSelectors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EFontPicker(parent);",
+    "api": "class EFontPicker : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QFont value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit EFontPicker(QWidget *parent = nullptr);\n\n    QFont value() const;\n    QLabel *preview() const;\n    void setValue(const QFont &font);\n    void setSample(const QString &text);\n    bool choose(const QString &family, int points, int weight, bool italic = false);\n\nsignals:\n    void valueChanged(const QFont &font);\n};"
+  },
+  {
+    "name": "ECascaderPanel",
+    "group": "form",
+    "chinese": "级联面板",
+    "english": "Cascader panel",
+    "header": "controls/form/EFieldSelectors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ECascaderPanel(parent);",
+    "api": "class ECascaderPanel : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariant value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit ECascaderPanel(QWidget *parent = nullptr);\n\n    void clearSelection();\n    QVariant value() const;\n    ECascader *controller() const;\n    void setMultiple(bool multiple);\n    void setValue(const QVariant &value);\n    bool selectLevel(int level, int index);\n    bool commitPath(const QVariantList &path);\n    void setOptions(const QVariantList &options);\n    int checkedState(const QVariantList &path) const;\n    bool checkPath(const QVariantList &path, bool checked);\n\nsignals:\n    void valueChanged(const QVariant &value);\n};"
+  },
+  {
+    "name": "ESchemaForm",
+    "group": "form",
+    "chinese": "配置表单",
+    "english": "Schema form",
+    "header": "controls/form/EFieldEditors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ESchemaForm(parent);",
+    "api": "class ESchemaForm : public EForm\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList schema READ schema WRITE setSchema)\n\npublic:\n    explicit ESchemaForm(QWidget *parent = nullptr);\n\n    QVariantList schema() const;\n    void setSchema(const QVariantList &schema);\n    QWidget *editorFor(const QString &key) const;\n    bool edit(const QString &key, const QVariant &value);\n    void setLinkFields(std::function<QVariantMap(const QString &, const QVariant &)> link);\n    void setVisibleWhen(const QString &key, std::function<bool(const QVariantMap &)> condition);\n\nsignals:\n    void edited(const QString &key, const QVariant &value);\n};"
+  },
+  {
+    "name": "EWheelPicker",
+    "group": "form",
+    "chinese": "多列滚轮选择",
+    "english": "Wheel picker",
+    "header": "controls/form/EFieldSelectors.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EWheelPicker(parent);",
+    "api": "class EWheelPicker : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList value READ value WRITE setValue NOTIFY valueChanged)\n\npublic:\n    explicit EWheelPicker(QWidget *parent = nullptr);\n\n    QVariantList value() const;\n    bool select(int column, int row);\n    bool step(int column, int delta);\n    void setValue(const QVariantList &value);\n    void setColumns(const QVariantList &columns);\n    void setColumnSource(int column, std::function<QVariantList(const QVariantList &)> source);\n\nsignals:\n    void valueChanged(const QVariantList &value);\n};"
   },
   {
     "name": "ETag",
@@ -717,7 +888,7 @@
     "english": "Statistic",
     "header": "controls/data/EData.h",
     "source": "#include <EUI.h>\n\nauto *control = new EUI::EStatistic(parent);\ncontrol->setTitle(QObject::tr(\"Active users\"));\ncontrol->setValue(12345);",
-    "api": "class EStatistic : public QWidget\n{\n    Q_OBJECT\n\npublic:\n    explicit EStatistic(QWidget *parent = nullptr);\n\n    void stop();\n    void tick();\n    QVariant value() const;\n    qreal remaining() const;\n    QString displayValue() const;\n    QSize sizeHint() const override;\n    void setPrecision(int precision);\n    void setCountdown(bool countdown);\n    void setTitle(const QString &title);\n    void setTitleWidget(QWidget *widget);\n    void setValue(const QVariant &value);\n    void setFormat(const QString &format);\n    void setPrefix(const QString &prefix);\n    void setPrefixWidget(QWidget *widget);\n    void setSuffix(const QString &suffix);\n    void setSuffixWidget(QWidget *widget);\n    void setSeparators(const QString &group, const QString &decimal);\n    void setFormatter(std::function<QString(const QVariant &)> formatter);\n\nsignals:\n    void finished();\n    void changed(qreal remaining);\n};"
+    "api": "class EStatistic : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool animating READ animating)\n    Q_PROPERTY(qreal displayNumber READ displayNumber)\n    Q_PROPERTY(int duration READ duration WRITE setDuration)\n    Q_PROPERTY(bool animated READ animated WRITE setAnimated)\n    Q_PROPERTY(qreal startValue READ startValue WRITE setStartValue)\n\npublic:\n    explicit EStatistic(QWidget *parent = nullptr);\n\n    void stop();\n    void tick();\n    void restart();\n    int duration() const;\n    bool animated() const;\n    bool animating() const;\n    QVariant value() const;\n    qreal remaining() const;\n    qreal startValue() const;\n    qreal displayNumber() const;\n    QString displayValue() const;\n    void setAnimated(bool enabled);\n    void setDuration(int duration);\n    void setStartValue(qreal start);\n    QSize sizeHint() const override;\n    void setPrecision(int precision);\n    void setCountdown(bool countdown);\n    void setTitle(const QString &title);\n    void setTitleWidget(QWidget *widget);\n    void setValue(const QVariant &value);\n    void setFormat(const QString &format);\n    void setPrefix(const QString &prefix);\n    void setPrefixWidget(QWidget *widget);\n    void setSuffix(const QString &suffix);\n    void setSuffixWidget(QWidget *widget);\n    void setSeparators(const QString &group, const QString &decimal);\n    void setFormatter(std::function<QString(const QVariant &)> formatter);\n\nsignals:\n    void finished();\n    void changed(qreal remaining);\n};"
   },
   {
     "name": "ECountdown",
@@ -882,6 +1053,96 @@
     "api": "class EMeterGroup : public QWidget\n{\n    Q_OBJECT\n    Q_PROPERTY(qreal total READ total)\n    Q_PROPERTY(qreal maximum READ maximum WRITE setMaximum)\n    Q_PROPERTY(bool circular READ circular WRITE setCircular)\n    Q_PROPERTY(bool vertical READ vertical WRITE setVertical)\n    Q_PROPERTY(QVariantList values READ values WRITE setValues)\n\npublic:\n    explicit EMeterGroup(QWidget *parent = nullptr);\n\n    qreal total() const;\n    bool circular() const;\n    qreal maximum() const;\n    bool vertical() const;\n    void setBarSize(int size);\n    QVariantList values() const;\n    void setDiameter(int diameter);\n    void setMaximum(qreal maximum);\n    void setCircular(bool circular);\n    void setLabelsOnTop(bool onTop);\n    void setVertical(bool vertical);\n    QSize sizeHint() const override;\n    qreal fractionAt(int index) const;\n    bool setValues(const QVariantList &values);\n};"
   },
   {
+    "name": "ELogViewer",
+    "group": "data",
+    "chinese": "日志查看器",
+    "english": "Log viewer",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ELogViewer(parent);",
+    "api": "class ELogViewer : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int pendingCount READ pendingCount)\n    Q_PROPERTY(bool follow READ follow WRITE setFollow)\n    Q_PROPERTY(int historyLimit READ historyLimit WRITE setHistoryLimit)\n\npublic:\n    explicit ELogViewer(QWidget *parent = nullptr);\n\n    void clear();\n    void resume();\n    void copy() const;\n    bool follow() const;\n    int historyLimit() const;\n    int pendingCount() const;\n    QVariantList entries() const;\n    void setFollow(bool enabled);\n    QPlainTextEdit *view() const;\n    void setHistoryLimit(int count);\n    void setLevel(const QString &level);\n    QVariantList filteredEntries() const;\n    void setFilterText(const QString &text);\n    void appendBatch(const QVariantList &entries);\n    void append(const QString &text, const QString &level = QStringLiteral(\"info\"));\n};"
+  },
+  {
+    "name": "EJsonViewer",
+    "group": "data",
+    "chinese": "JSON 查看器",
+    "english": "JSON viewer",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EJsonViewer(parent);",
+    "api": "class EJsonViewer : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString parseError READ parseError)\n    Q_PROPERTY(QString sourceText READ sourceText WRITE setSourceText)\n\npublic:\n    explicit EJsonViewer(QWidget *parent = nullptr);\n\n    bool copyPath() const;\n    QTreeWidget *tree() const;\n    QString parseError() const;\n    QString sourceText() const;\n    QString currentPath() const;\n    bool toggle(const QString &path);\n    void setValue(const QVariant &json);\n    void setFilterText(const QString &text);\n    void setSourceText(const QString &text);\n};"
+  },
+  {
+    "name": "EComment",
+    "group": "data",
+    "chinese": "评论",
+    "english": "Comment",
+    "header": "controls/data/EConversation.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EComment(parent);",
+    "api": "class EComment : public QTreeWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString text READ text WRITE setText)\n    Q_PROPERTY(QString author READ author WRITE setAuthor)\n    Q_PROPERTY(QVariantList replies READ replies WRITE setReplies)\n\npublic:\n    explicit EComment(QWidget *parent = nullptr);\n\n    QString text() const;\n    QString author() const;\n    QVariantList replies() const;\n    void setText(const QString &text);\n    void setTime(const QString &time);\n    void setAuthor(const QString &author);\n    void setActions(const QStringList &actions);\n    void setReplies(const QVariantList &replies);\n\nsignals:\n    void actionTriggered(const QVariantList &path, const QString &action);\n};"
+  },
+  {
+    "name": "EChatView",
+    "group": "data",
+    "chinese": "会话列表",
+    "english": "Chat view",
+    "header": "controls/data/EConversation.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EChatView(parent);",
+    "api": "class EChatView : public QListWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString ownRole READ ownRole WRITE setOwnRole)\n    Q_PROPERTY(QVariantList messages READ messages WRITE setMessages)\n\npublic:\n    explicit EChatView(QWidget *parent = nullptr);\n\n    QString ownRole() const;\n    bool grouped(int index) const;\n    QVariantList messages() const;\n    QVariantMap messageAt(int row) const;\n    void setOwnRole(const QString &role);\n    bool append(const QVariantMap &message);\n    bool prepend(const QVariantList &older);\n    void setMessages(const QVariantList &messages);\n\nsignals:\n    void historyRequested();\n    void messageClicked(int row, const QVariantMap &message);\n};"
+  },
+  {
+    "name": "EEquation",
+    "group": "data",
+    "chinese": "数学公式",
+    "english": "Equation",
+    "header": "controls/data/EGraphics.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EEquation(parent);",
+    "api": "class EEquation : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool valid READ valid)\n    Q_PROPERTY(QString errorString READ errorString)\n    Q_PROPERTY(QString formula READ formula WRITE setFormula)\n    Q_PROPERTY(int pixelSize READ pixelSize WRITE setPixelSize)\n\npublic:\n    explicit EEquation(QWidget *parent = nullptr);\n\n    bool valid() const;\n    int pixelSize() const;\n    QString formula() const;\n    QString errorString() const;\n    void setPixelSize(int size);\n    QSize sizeHint() const override;\n    void setFormula(const QString &text);\n};"
+  },
+  {
+    "name": "EBarcode",
+    "group": "data",
+    "chinese": "一维条码",
+    "english": "Barcode",
+    "header": "controls/data/EGraphics.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EBarcode(parent);",
+    "api": "class EBarcode : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool valid READ valid)\n    Q_PROPERTY(QString digits READ digits)\n    Q_PROPERTY(QString value READ value WRITE setValue)\n    Q_PROPERTY(QString format READ format WRITE setFormat)\n    Q_PROPERTY(int moduleWidth READ moduleWidth WRITE setModuleWidth)\n\npublic:\n    explicit EBarcode(QWidget *parent = nullptr);\n\n    bool valid() const;\n    QImage image() const;\n    QString value() const;\n    QString digits() const;\n    QString format() const;\n    int moduleWidth() const;\n    QString modules() const;\n    void setShowText(bool show);\n    void setBarHeight(int height);\n    void setModuleWidth(int width);\n    void setQuietZone(int modules);\n    QSize sizeHint() const override;\n    void setValue(const QString &value);\n    void setFormat(const QString &format);\n    bool exportImage(const QString &path) const;\n};"
+  },
+  {
+    "name": "EUndoView",
+    "group": "data",
+    "chinese": "撤销历史",
+    "english": "Undo history",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EUndoView(parent);",
+    "api": "class EUndoView : public QUndoView\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int position READ position)\n    Q_PROPERTY(QVariant currentValue READ currentValue NOTIFY valueChanged)\n\npublic:\n    ~EUndoView() override;\n    explicit EUndoView(QWidget *parent = nullptr);\n\n    bool redo();\n    bool undo();\n    bool goTo(int step);\n    int position() const;\n    bool setLimit(int limit);\n    QVariant currentValue() const;\n    void reset(const QVariant &initial = QVariant());\n    bool push(const QString &name, const QVariant &value);\n\nsignals:\n    void valueChanged(const QVariant &value);\n};"
+  },
+  {
+    "name": "EMarkdown",
+    "group": "data",
+    "chinese": "Markdown 阅读器",
+    "english": "Markdown reader",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EMarkdown(parent);",
+    "api": "class EMarkdown : public QTextBrowser\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString text READ text WRITE setText)\n    Q_PROPERTY(bool follow READ follow WRITE setFollow)\n\npublic:\n    explicit EMarkdown(QWidget *parent = nullptr);\n\n    bool follow() const;\n    QString text() const;\n    void setFollow(bool enabled);\n    QStringList codeBlocks() const;\n    bool copyCode(int index) const;\n    void append(const QString &chunk);\n    void setText(const QString &markdown);\n};"
+  },
+  {
+    "name": "ERelativeTime",
+    "group": "data",
+    "chinese": "相对时间",
+    "english": "Relative time",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ERelativeTime(parent);",
+    "api": "class ERelativeTime : public QLabel\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QDateTime timestamp READ timestamp WRITE setTimestamp)\n\npublic:\n    explicit ERelativeTime(QWidget *parent = nullptr);\n\n    QDateTime timestamp() const;\n    void setAbsoluteDays(int days);\n    void setTimestamp(const QDateTime &value);\n    QString display(const QDateTime &value, const QDateTime &now) const;\n};"
+  },
+  {
+    "name": "ETagGroup",
+    "group": "data",
+    "chinese": "标签组",
+    "english": "Tag group",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ETagGroup(parent);",
+    "api": "class ETagGroup : public EOverflowList\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool closable READ closable WRITE setClosable)\n\npublic:\n    explicit ETagGroup(QWidget *parent = nullptr);\n\n    bool closable() const;\n    bool remove(int index);\n    void setClosable(bool enabled);\n    void setStyleType(EStyle style);\n\nsignals:\n    void removed(int index, const QVariant &item);\n};"
+  },
+  {
     "name": "EMenu",
     "group": "navigation",
     "chinese": "菜单",
@@ -1017,6 +1278,24 @@
     "api": "class ECommandPalette : public QDialog\n{\n    Q_OBJECT\n    Q_PROPERTY(QString query READ query WRITE setQuery)\n    Q_PROPERTY(int visibleRows READ visibleRows WRITE setVisibleRows)\n    Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex)\n    Q_PROPERTY(bool closeOnTrigger READ closeOnTrigger WRITE setCloseOnTrigger)\npublic:\n    ~ECommandPalette() override;\n    explicit ECommandPalette(QWidget *parent = nullptr);\n\n    QString query() const;\n    void resetSelection();\n    bool trigger(int index);\n    int visibleRows() const;\n    int currentIndex() const;\n    bool closeOnTrigger() const;\n    void setVisibleRows(int rows);\n    QKeySequence shortcut() const;\n    QLineEdit *searchInput() const;\n    void setCurrentIndex(int index);\n    bool moveSelection(int direction);\n    QVariantList filteredItems() const;\n    void setCloseOnTrigger(bool close);\n    void setQuery(const QString &query);\n    void setModel(const QVariantList &commands);\n    void setPlaceholderText(const QString &text);\n    void setCommands(const QVariantList &commands);\n    void setShortcut(const QKeySequence &shortcut);\n    void setCommandHandler(std::function<void(const QVariant &)> handler);\n\nsignals:\n    void selected(const QVariant &key);\n    void failed(const QString &message);\n    void command(const QVariant &value, const QVariant &item);\n};"
   },
   {
+    "name": "ERibbon",
+    "group": "navigation",
+    "chinese": "功能区",
+    "english": "Ribbon",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ERibbon(parent);",
+    "api": "class ERibbon : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList pages READ pages WRITE setPages)\n    Q_PROPERTY(QString context READ context WRITE setContext)\n    Q_PROPERTY(QVariantList quickActions READ quickActions WRITE setQuickActions)\n\npublic:\n    explicit ERibbon(QWidget *parent = nullptr);\n\n    bool select(int index);\n    QString context() const;\n    int currentIndex() const;\n    QVariantList pages() const;\n    QVariantMap currentPage() const;\n    QVariantList quickActions() const;\n    QVariantList visiblePages() const;\n    bool invoke(const QVariantMap &action);\n    void setContext(const QString &context);\n    void setPages(const QVariantList &pages);\n    void setQuickActions(const QVariantList &actions);\n\nsignals:\n    void pageChanged(int index);\n    void triggered(const QVariant &id);\n};"
+  },
+  {
+    "name": "EBottomNavigation",
+    "group": "navigation",
+    "chinese": "底部导航",
+    "english": "Bottom navigation",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EBottomNavigation(parent);",
+    "api": "class EBottomNavigation : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList items READ items WRITE setItems)\n    Q_PROPERTY(int currentIndex READ currentIndex NOTIFY currentChanged)\n\npublic:\n    explicit EBottomNavigation(QWidget *parent = nullptr);\n\n    bool step(int delta);\n    bool select(int index);\n    int currentIndex() const;\n    QVariantList items() const;\n    void setItems(const QVariantList &items);\n\nsignals:\n    void currentChanged(int index);\n};"
+  },
+  {
     "name": "EAlert",
     "group": "feedback",
     "chinese": "提示",
@@ -1125,6 +1404,42 @@
     "api": "class EDynamicDialog : public EDialog\n{\n    Q_OBJECT\npublic:\n    explicit EDynamicDialog(QWidget *parent = nullptr);\n};"
   },
   {
+    "name": "EMarquee",
+    "group": "feedback",
+    "chinese": "滚动公告",
+    "english": "Scrolling announcement",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EMarquee(parent);",
+    "api": "class EMarquee : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString text READ text WRITE setText)\n    Q_PROPERTY(qreal speed READ speed WRITE setSpeed)\n    Q_PROPERTY(bool paused READ paused WRITE setPaused)\n\npublic:\n    explicit EMarquee(QWidget *parent = nullptr);\n\n    bool paused() const;\n    qreal speed() const;\n    bool running() const;\n    QString text() const;\n    bool overflowing() const;\n    void setPaused(bool value);\n    void setSpeed(qreal speed);\n    QSize sizeHint() const override;\n    void setText(const QString &text);\n};"
+  },
+  {
+    "name": "EStatusBar",
+    "group": "feedback",
+    "chinese": "窗口状态栏",
+    "english": "Status bar",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EStatusBar(parent);",
+    "api": "class EStatusBar : public QStatusBar\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString text READ text WRITE setText)\n\npublic:\n    explicit EStatusBar(QWidget *parent = nullptr);\n\n    QString text() const;\n    QString displayText() const;\n    void setText(const QString &text);\n    bool showMessage(const QString &message, int timeout = 0);\n};"
+  },
+  {
+    "name": "ELoadingBar",
+    "group": "feedback",
+    "chinese": "加载进度条",
+    "english": "Loading bar",
+    "header": "controls/layout/EAdaptive.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ELoadingBar(parent);",
+    "api": "class ELoadingBar : public QProgressBar\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool failed READ failed)\n    Q_PROPERTY(int pendingCount READ pendingCount)\n\npublic:\n    explicit ELoadingBar(QWidget *parent = nullptr);\n\n    bool fail();\n    void reset();\n    void start();\n    bool failed() const;\n    int pendingCount() const;\n    bool finish(bool success = true);\n};"
+  },
+  {
+    "name": "ETrigger",
+    "group": "feedback",
+    "chinese": "弹层触发器",
+    "english": "Popup trigger",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ETrigger(parent);",
+    "api": "class ETrigger : public QFrame\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QWidget *target READ target WRITE setTarget)\n\npublic:\n    explicit ETrigger(QWidget *parent = nullptr);\n\n    bool open();\n    QWidget *target() const;\n    void setTarget(QWidget *target);\n    void setContent(QWidget *content);\n};"
+  },
+  {
     "name": "EDivider",
     "group": "other",
     "chinese": "分割线",
@@ -1213,6 +1528,24 @@
     "header": "controls/effects/EEffects.h",
     "source": "#include <EUI.h>\n\nusing namespace EUI;\n\nauto *panel = new EContainer(parent);\nauto *scroll = new EScrollbar(panel);\nauto *content = new EText(\"Scroll to reveal this content\", panel);\ncontent->setMinimumHeight(420);\nscroll->setWidget(content);\npanel->addWidget(scroll);\nauto *service = new EAnimateOnScroll(panel);\nservice->attach(content, scroll, \"fadeIn\");\nreturn panel;",
     "api": "class EAnimateOnScroll : public QObject\n{\n    Q_OBJECT\npublic:\n    ~EAnimateOnScroll() override;\n    explicit EAnimateOnScroll(QObject *parent = nullptr);\n\n    bool once() const;\n    int duration() const;\n    bool enabled() const;\n    qreal distance() const;\n    bool inViewport() const;\n    void setOnce(bool once);\n    QWidget *target() const;\n    bool animate(bool inside);\n    QWidget *viewport() const;\n    QString enterEffect() const;\n    QString leaveEffect() const;\n    void setEnabled(bool enabled);\n    void setDuration(int duration);\n    void setTarget(QWidget *target);\n    void setDistance(qreal distance);\n    void setViewport(QWidget *viewport);\n    void setEnterEffect(const QString &effect);\n    void setLeaveEffect(const QString &effect);\n    void attach(QWidget *target, QScrollArea *area, const QString &effect = \"fadeIn\");\n\nsignals:\n    void exited();\n    void entered();\n};"
+  },
+  {
+    "name": "EImageCropper",
+    "group": "visual",
+    "chinese": "图片裁剪",
+    "english": "Image cropper",
+    "header": "controls/data/EGraphics.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EImageCropper(parent);",
+    "api": "class EImageCropper : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QImage image READ image WRITE setImage)\n    Q_PROPERTY(QRectF cropRect READ cropRect NOTIFY cropChanged)\n    Q_PROPERTY(qreal aspectRatio READ aspectRatio WRITE setAspectRatio)\n\npublic:\n    explicit EImageCropper(QWidget *parent = nullptr);\n\n    void reset();\n    QImage image() const;\n    QImage cropped() const;\n    QRectF cropRect() const;\n    bool zoom(qreal factor);\n    bool rotate(int degrees);\n    QRect sourceRect() const;\n    qreal aspectRatio() const;\n    int rotationAngle() const;\n    bool load(const QString &path);\n    QSize sizeHint() const override;\n    void setAspectRatio(qreal ratio);\n    bool setCrop(const QRectF &area);\n    void setImage(const QImage &image);\n    bool exportImage(const QString &path) const;\n\nsignals:\n    void cropChanged();\n};"
+  },
+  {
+    "name": "ELottie",
+    "group": "visual",
+    "chinese": "Lottie 动画",
+    "english": "Lottie animation",
+    "header": "controls/data/EGraphics.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ELottie(parent);",
+    "api": "class ELottie : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool ready READ ready)\n    Q_PROPERTY(bool playing READ playing)\n    Q_PROPERTY(int loops READ loops WRITE setLoops)\n    Q_PROPERTY(qreal speed READ speed WRITE setSpeed)\n    Q_PROPERTY(bool autoPlay READ autoPlay WRITE setAutoPlay)\n    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged)\n\npublic:\n    explicit ELottie(QWidget *parent = nullptr);\n\n    bool play();\n    void stop();\n    void pause();\n    int loops() const;\n    bool ready() const;\n    qreal frame() const;\n    qreal speed() const;\n    bool playing() const;\n    bool autoPlay() const;\n    qreal duration() const;\n    qreal progress() const;\n    void setLoops(int loops);\n    bool seek(qreal progress);\n    void setSpeed(qreal speed);\n    QString errorString() const;\n    bool load(const QString &path);\n    void setAutoPlay(bool enabled);\n    QSize sizeHint() const override;\n    bool setAnimationData(const QByteArray &json);\n\nsignals:\n    void finished();\n    void progressChanged();\n    void failed(const QString &error);\n};"
   },
   {
     "name": "ESpinBox",
@@ -1365,6 +1698,141 @@
     "english": "Float button group",
     "header": "controls/layout/ELayout.h",
     "source": "#include <EUI.h>\n\nusing namespace EUI;\nconst bool chinese = true;\n\n\nauto *widget = new EFloatButtonGroup(parent);\nif (auto *group = qobject_cast<EFloatButtonGroup *>(widget))\n    {\n        group->addWidget(new EFloatButton(group));\n        group->addWidget(new EFloatButton(group));\n    }",
-    "api": "class EFloatButtonGroup : public ESpace\n{\n    Q_OBJECT\npublic:\n    ~EFloatButtonGroup() override;\n    explicit EFloatButtonGroup(QWidget *parent = nullptr);\n\n    bool isOpen() const;\n    void setGap(int gap);\n    QString shape() const;\n    void setOpen(bool open);\n    QString trigger() const;\n    QString placement() const;\n    void setButtonSize(int size);\n    void setIconSource(int source);\n    QSize sizeHint() const override;\n    void setCloseIconSource(int source);\n    void setShape(const QString &shape);\n    void setTrigger(const QString &trigger);\n    void setPlacement(const QString &placement);\n    void addWidget(QWidget *widget, int stretch = 0);\n\nsignals:\n    void changed(bool opened);\n};"
+    "api": "class EFloatButtonGroup : public ESpace\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool arc READ arc WRITE setArc)\n    Q_PROPERTY(int arcRadius READ arcRadius WRITE setArcRadius)\n    Q_PROPERTY(qreal spanAngle READ spanAngle WRITE setSpanAngle)\n    Q_PROPERTY(qreal startAngle READ startAngle WRITE setStartAngle)\n\npublic:\n    ~EFloatButtonGroup() override;\n    explicit EFloatButtonGroup(QWidget *parent = nullptr);\n\n    bool arc() const;\n    bool isOpen() const;\n    void setGap(int gap);\n    int arcRadius() const;\n    QString shape() const;\n    void setOpen(bool open);\n    qreal spanAngle() const;\n    QString trigger() const;\n    qreal startAngle() const;\n    QString placement() const;\n    void setArc(bool enabled);\n    void setButtonSize(int size);\n    void setArcRadius(int radius);\n    void setIconSource(int source);\n    void setSpanAngle(qreal angle);\n    void setStartAngle(qreal angle);\n    QSize sizeHint() const override;\n    void setCloseIconSource(int source);\n    void setShape(const QString &shape);\n    void setTrigger(const QString &trigger);\n    void setPlacement(const QString &placement);\n    void addWidget(QWidget *widget, int stretch = 0);\n\nsignals:\n    void changed(bool opened);\n};"
+  },
+  {
+    "name": "EDashboardLayout",
+    "group": "extensions",
+    "chinese": "仪表板布局",
+    "english": "Dashboard layout",
+    "header": "controls/data/EBusiness.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDashboardLayout(parent);",
+    "api": "class EDashboardLayout : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int columns READ columns WRITE setColumns)\n    Q_PROPERTY(bool editable READ editable WRITE setEditable)\n    Q_PROPERTY(QVariantList panels READ panels NOTIFY layoutChanged)\n\npublic:\n    explicit EDashboardLayout(QWidget *parent = nullptr);\n\n    int columns() const;\n    int rowCount() const;\n    bool editable() const;\n    QVariantList panels() const;\n    void setColumns(int columns);\n    QByteArray saveLayout() const;\n    void setRowHeight(int height);\n    void setEditable(bool enabled);\n    QSize sizeHint() const override;\n    bool restoreLayout(const QByteArray &json);\n    bool setPanels(const QVariantList &panels);\n    bool movePanel(const QVariant &id, int x, int y);\n    bool setContent(const QVariant &id, QWidget *widget);\n    bool resizePanel(const QVariant &id, int width, int height);\n\nsignals:\n    void layoutChanged();\n    void conflict(const QVariant &id);\n};"
+  },
+  {
+    "name": "EPivotPanel",
+    "group": "extensions",
+    "chinese": "透视表",
+    "english": "Pivot table",
+    "header": "controls/data/EBusiness.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EPivotPanel(parent);",
+    "api": "class EPivotPanel : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList rows READ rows WRITE setRows)\n    Q_PROPERTY(QString method READ method WRITE setMethod)\n    Q_PROPERTY(QStringList fields READ fields WRITE setFields)\n    Q_PROPERTY(QVariantMap result READ result NOTIFY configured)\n\npublic:\n    explicit EPivotPanel(QWidget *parent = nullptr);\n\n    ETable *table() const;\n    QString method() const;\n    QVariantList rows() const;\n    QStringList fields() const;\n    QVariantMap result() const;\n    void setMethod(const QString &method);\n    void setRows(const QVariantList &rows);\n    void setFields(const QStringList &fields);\n    bool assign(const QString &role, const QString &field);\n    bool filter(const QString &field, const QVariant &value = QVariant());\n\nsignals:\n    void configured();\n};"
+  },
+  {
+    "name": "EGantt",
+    "group": "extensions",
+    "chinese": "甘特图",
+    "english": "Gantt chart",
+    "header": "controls/data/EVisualPlanning.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EGantt(parent);",
+    "api": "class EGantt : public QAbstractScrollArea\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int dayCount READ dayCount WRITE setDayCount)\n    Q_PROPERTY(int dayWidth READ dayWidth WRITE setDayWidth)\n    Q_PROPERTY(QVariantList tasks READ tasks WRITE setTasks)\n    Q_PROPERTY(bool editable READ editable WRITE setEditable)\n    Q_PROPERTY(int rowHeight READ rowHeight WRITE setRowHeight)\n    Q_PROPERTY(QDate startDate READ startDate WRITE setStartDate)\n\npublic:\n    explicit EGantt(QWidget *parent = nullptr);\n\n    int dayCount() const;\n    int dayWidth() const;\n    bool editable() const;\n    int rowHeight() const;\n    QDate startDate() const;\n    QVariantList rows() const;\n    QVariantList tasks() const;\n    void setDayCount(int value);\n    void setDayWidth(int value);\n    void setEditable(bool value);\n    void setRowHeight(int value);\n    QSize sizeHint() const override;\n    bool toggle(const QVariant &id);\n    void setStartDate(const QDate &date);\n    void setTasks(const QVariantList &value);\n    bool schedule(const QVariant &id, int start, int duration);\n\nsignals:\n    void scheduleRejected(const QVariant &id);\n    void taskChanged(const QVariantMap &task);\n};"
+  },
+  {
+    "name": "EDiagram",
+    "group": "extensions",
+    "chinese": "流程图编辑器",
+    "english": "Diagram editor",
+    "header": "controls/data/EVisualPlanning.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDiagram(parent);",
+    "api": "class EDiagram : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QVariantList edges READ edges)\n    Q_PROPERTY(QVariantList nodes READ nodes)\n    Q_PROPERTY(bool editable READ editable WRITE setEditable)\n\npublic:\n    explicit EDiagram(QWidget *parent = nullptr);\n\n    bool undo();\n    qreal zoom() const;\n    bool editable() const;\n    bool removeSelected();\n    QByteArray save() const;\n    void setZoom(qreal value);\n    QVariantList edges() const;\n    QVariantList nodes() const;\n    void setEditable(bool value);\n    QVariantList selection() const;\n    QSize sizeHint() const override;\n    bool selectRect(const QRectF &rect);\n    bool addNode(const QVariantMap &node);\n    void setEdges(const QVariantList &value);\n    void setNodes(const QVariantList &value);\n    QVariantMap nodeFor(const QVariant &id) const;\n    bool moveNode(const QVariant &id, qreal x, qreal y);\n    bool connectNodes(const QVariant &from, const QVariant &to);\n    bool commit(const QVariantList &nodes, const QVariantList &edges);\n\nsignals:\n    void connected(const QVariant &from, const QVariant &to);\n    void edited(const QVariantList &nodes, const QVariantList &edges);\n};"
+  },
+  {
+    "name": "ESpreadsheet",
+    "group": "extensions",
+    "chinese": "电子表格",
+    "english": "Spreadsheet",
+    "header": "controls/data/EBusiness.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ESpreadsheet(parent);",
+    "api": "class ESpreadsheet : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int currentSheet READ currentSheet)\n    Q_PROPERTY(QString currentCell READ currentCell)\n    Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly)\n\npublic:\n    explicit ESpreadsheet(QWidget *parent = nullptr);\n\n    bool readOnly() const;\n    int currentSheet() const;\n    QString currentCell() const;\n    QStringList sheetNames() const;\n    void setReadOnly(bool readOnly);\n    bool addSheet(const QString &name);\n    bool setDimensions(int rows, int columns);\n    static QString address(int row, int column);\n    bool select(int sheet, const QString &address);\n    QString rawValue(const QString &key, int sheet = -1) const;\n    QVariant cellValue(const QString &key, int sheet = -1) const;\n    bool setCell(const QString &key, const QVariant &value, int sheet = -1);\n\nsignals:\n    void edited(int sheet, const QString &address, const QString &input);\n};"
+  },
+  {
+    "name": "EMapView",
+    "group": "extensions",
+    "chinese": "地图视图",
+    "english": "Map view",
+    "header": "controls/data/EVisualPlanning.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EMapView(parent);",
+    "api": "class EMapView : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(qreal zoom READ zoom)\n    Q_PROPERTY(qreal latitude READ latitude)\n    Q_PROPERTY(qreal longitude READ longitude)\n    Q_PROPERTY(QVariantList hiddenLayers READ hiddenLayers)\n    Q_PROPERTY(QVariantList layers READ layers WRITE setLayers)\n    Q_PROPERTY(QVariantList markers READ markers WRITE setMarkers)\n\npublic:\n    explicit EMapView(QWidget *parent = nullptr);\n\n    qreal zoom() const;\n    qreal latitude() const;\n    qreal longitude() const;\n    QVariantList layers() const;\n    QVariantList markers() const;\n    QSize sizeHint() const override;\n    QVariantList hiddenLayers() const;\n    QVariantList visibleLayers() const;\n    QVariantList visibleMarkers() const;\n    void setLayers(const QVariantList &value);\n    QPointF fromScreen(qreal x, qreal y) const;\n    void setMarkers(const QVariantList &value);\n    QPointF project(qreal longitude, qreal latitude) const;\n    bool setLayerVisible(const QVariant &id, bool visible);\n    QPointF toScreen(qreal longitude, qreal latitude) const;\n    bool setView(qreal longitude, qreal latitude, qreal zoom);\n    bool validCoordinate(qreal longitude, qreal latitude) const;\n\nsignals:\n    void markerClicked(const QVariantMap &marker);\n    void viewChanged(qreal longitude, qreal latitude, qreal zoom);\n};"
+  },
+  {
+    "name": "EDocumentEditor",
+    "group": "extensions",
+    "chinese": "分页文档编辑器",
+    "english": "Document editor",
+    "header": "controls/data/EDocuments.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDocumentEditor(parent);",
+    "api": "class EDocumentEditor : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool partialImport READ partialImport)\n    Q_PROPERTY(bool readOnly READ isReadOnly WRITE setReadOnly)\n    Q_PROPERTY(QString html READ html WRITE setHtml NOTIFY documentChanged)\n    Q_PROPERTY(QString footer READ footer WRITE setFooter NOTIFY documentChanged)\n    Q_PROPERTY(QString header READ header WRITE setHeader NOTIFY documentChanged)\n\npublic:\n    explicit EDocumentEditor(QWidget *parent = nullptr);\n\n    QString html() const;\n    QString footer() const;\n    QString header() const;\n    bool isReadOnly() const;\n    bool partialImport() const;\n    ETextEditor *editor() const;\n    EPrintPreview *preview() const;\n    bool openDocx(const QUrl &file);\n    void setReadOnly(bool readOnly);\n    void setHtml(const QString &html);\n    void setFooter(const QString &footer);\n    void setHeader(const QString &header);\n    bool saveDocx(const QUrl &file, bool overwrite = false);\n\nsignals:\n    void documentChanged();\n};"
+  },
+  {
+    "name": "EDockManager",
+    "group": "extensions",
+    "chinese": "可停靠工作区",
+    "english": "Dock manager",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDockManager(parent);",
+    "api": "class EDockManager : public QMainWindow\n{\n    Q_OBJECT\n\npublic:\n    explicit EDockManager(QWidget *parent = nullptr);\n\n    QByteArray saveLayout() const;\n    QDockWidget *panel(const QString &id) const;\n    bool restoreLayout(const QByteArray &layout);\n    bool dock(const QString &id, Qt::DockWidgetArea area);\n    bool merge(const QString &first, const QString &second);\n    bool floatPanel(const QString &id, const QPoint &position);\n    bool addPanel(const QString &id,\n                  const QString &title,\n                  QWidget *content,\n                  Qt::DockWidgetArea area = Qt::LeftDockWidgetArea);\n};"
+  },
+  {
+    "name": "EFileExplorer",
+    "group": "extensions",
+    "chinese": "嵌入式文件浏览器",
+    "english": "File explorer",
+    "header": "controls/data/EDocuments.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EFileExplorer(parent);",
+    "api": "class EFileExplorer : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString errorString READ errorString)\n    Q_PROPERTY(QUrl rootFolder READ rootFolder WRITE setRootFolder)\n    Q_PROPERTY(QString preview READ preview NOTIFY selectionChanged)\n    Q_PROPERTY(QUrl currentFolder READ currentFolder NOTIFY folderChanged)\n    Q_PROPERTY(QUrl selectedFile READ selectedFile NOTIFY selectionChanged)\n\npublic:\n    explicit EFileExplorer(QWidget *parent = nullptr);\n\n    bool up();\n    bool refresh();\n    QString preview() const;\n    QUrl rootFolder() const;\n    QUrl selectedFile() const;\n    QUrl currentFolder() const;\n    bool open(const QUrl &url);\n    QString errorString() const;\n    QVariantList entries() const;\n    void setRootFolder(const QUrl &root);\n\nsignals:\n    void folderChanged();\n    void selectionChanged();\n};"
+  },
+  {
+    "name": "ECodeEditor",
+    "group": "extensions",
+    "chinese": "代码编辑器",
+    "english": "Code editor",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::ECodeEditor(parent);",
+    "api": "class ECodeEditor : public QPlainTextEdit\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool highlight READ highlight WRITE setHighlight)\n    Q_PROPERTY(int lineCount READ blockCount NOTIFY textChanged)\n    Q_PROPERTY(QString text READ toPlainText WRITE setPlainText NOTIFY textChanged)\n\npublic:\n    explicit ECodeEditor(QWidget *parent = nullptr);\n\n    bool highlight() const;\n    void setHighlight(bool enabled);\n    bool goTo(int line, int column = 1);\n    QVariantMap diagnosticAt(int line) const;\n    void setDiagnostics(const QVariantList &items);\n    bool findNext(const QString &text, bool matchCase = false);\n    int replaceAll(const QString &text, const QString &replacement, bool matchCase = false);\n};"
+  },
+  {
+    "name": "EDiffViewer",
+    "group": "extensions",
+    "chinese": "文本差异查看器",
+    "english": "Diff viewer",
+    "header": "controls/data/ETextTools.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EDiffViewer(parent);",
+    "api": "class EDiffViewer : public QTableWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int changeCount READ changeCount)\n    Q_PROPERTY(QString after READ after WRITE setAfter)\n    Q_PROPERTY(QString before READ before WRITE setBefore)\n    Q_PROPERTY(bool ignoreWhitespace READ ignoreWhitespace WRITE setIgnoreWhitespace)\n\npublic:\n    explicit EDiffViewer(QWidget *parent = nullptr);\n\n    bool nextChange();\n    QString after() const;\n    bool previousChange();\n    QString before() const;\n    int changeCount() const;\n    int currentChange() const;\n    bool goToChange(int index);\n    bool ignoreWhitespace() const;\n    QString rowType(int row) const;\n    void setAfter(const QString &text);\n    void setBefore(const QString &text);\n    void setIgnoreWhitespace(bool enabled);\n    void compare(const QString &before, const QString &after);\n};"
+  },
+  {
+    "name": "EPdfViewer",
+    "group": "extensions",
+    "chinese": "PDF 阅读器",
+    "english": "PDF viewer",
+    "header": "controls/data/EDocuments.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EPdfViewer(parent);",
+    "api": "class EPdfViewer : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(int page READ page NOTIFY pageChanged)\n    Q_PROPERTY(bool supported READ supported CONSTANT)\n    Q_PROPERTY(qreal zoom READ zoom NOTIFY pageChanged)\n    Q_PROPERTY(int pageCount READ pageCount NOTIFY pageChanged)\n\npublic:\n    explicit EPdfViewer(QWidget *parent = nullptr);\n\n    bool findNext();\n    int page() const;\n    qreal zoom() const;\n    int pageCount() const;\n    bool supported() const;\n    bool goToPage(int page);\n    bool setZoom(qreal zoom);\n    bool open(const QUrl &source);\n    QVariantList search(const QString &text);\n\nsignals:\n    void pageChanged();\n};"
+  },
+  {
+    "name": "EPrintPreview",
+    "group": "extensions",
+    "chinese": "打印预览",
+    "english": "Print preview",
+    "header": "controls/data/EDocuments.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EPrintPreview(parent);",
+    "api": "class EPrintPreview : public QWidget\n{\n    Q_OBJECT\n\n    Q_PROPERTY(QString html READ html WRITE setHtml)\n    Q_PROPERTY(int page READ page NOTIFY previewChanged)\n    Q_PROPERTY(QString footer READ footer WRITE setFooter)\n    Q_PROPERTY(QString header READ header WRITE setHeader)\n    Q_PROPERTY(qreal zoom READ zoom NOTIFY previewChanged)\n    Q_PROPERTY(int pageCount READ pageCount NOTIFY previewChanged)\n\npublic:\n    explicit EPrintPreview(QWidget *parent = nullptr);\n\n    bool refresh();\n    int page() const;\n    qreal zoom() const;\n    QString html() const;\n    int pageCount() const;\n    QString footer() const;\n    QString header() const;\n    bool goToPage(int page);\n    QImage pageImage() const;\n    bool setZoom(qreal zoom);\n    void setHtml(const QString &html);\n    void setFooter(const QString &footer);\n    void setHeader(const QString &header);\n    bool exportPdf(const QUrl &output) const;\n    bool printTo(const QString &printer) const;\n\nsignals:\n    void previewChanged();\n};"
+  },
+  {
+    "name": "ESystemTrayIcon",
+    "group": "extensions",
+    "chinese": "系统托盘",
+    "english": "System tray icon",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *tray = new EUI::ESystemTrayIcon(parent);\ntray->setIcon(parent->windowIcon());",
+    "api": "class ESystemTrayIcon : public QSystemTrayIcon\n{\n    Q_OBJECT\n\n    Q_PROPERTY(bool available READ available CONSTANT)\n    Q_PROPERTY(QVariantList actions READ actions WRITE setActions)\n\npublic:\n    ~ESystemTrayIcon() override;\n    explicit ESystemTrayIcon(QObject *parent = nullptr);\n\n    bool shown() const;\n    bool available() const;\n    bool invoke(int index);\n    QVariantList actions() const;\n    void setActions(const QVariantList &actions);\n    bool notify(const QString &title, const QString &message, int duration = 5000);\n\nsignals:\n    void actionTriggered(const QVariant &id);\n};"
+  },
+  {
+    "name": "EMdiArea",
+    "group": "extensions",
+    "chinese": "多文档工作区",
+    "english": "Multiple document area",
+    "header": "controls/layout/EDesktop.h",
+    "source": "#include <EUI.h>\n\nauto *control = new EUI::EMdiArea(parent);",
+    "api": "class EMdiArea : public QMdiArea\n{\n    Q_OBJECT\n\npublic:\n    explicit EMdiArea(QWidget *parent = nullptr);\n\n    QString activeId() const;\n    bool activate(const QString &id);\n    bool arrange(const QString &mode);\n    bool closeDocument(const QString &id);\n    QMdiSubWindow *document(const QString &id) const;\n    bool setDocumentGeometry(const QString &id, const QRect &rect);\n    bool add(const QString &id, const QString &title, QWidget *content);\n};"
   }
 ]

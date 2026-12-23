@@ -37,7 +37,7 @@ foreach ($version in $QtVersions) {
             $total = $report.total
             $badSamples = @($report.samples | Where-Object { $_.matched -isnot [bool] -or -not $_.matched -or $_.differentPixels -ne 0 -or $_.maxDelta -ne 0 })
             $passed = $report.failures -eq 0 -and $total -gt 0 -and @($report.samples).Count -eq $total -and $badSamples.Count -eq 0
-            if (-not $Filter) { $passed = $passed -and $total -eq 456 }
+            if (-not $Filter) { $passed = $passed -and $total -eq 458 }
         }
         $failed = $failed -or -not $passed
         $entries += [pscustomobject]@{ qt = $version; dpr = $scale; target = $Target; exitCode = $result; total = $total; passed = $passed;

@@ -6,8 +6,8 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 catalog = json.loads((root / "example/data/catalog.json").read_text(encoding="utf-8"))
-assert len(catalog) == 152
-assert len({entry["name"] for entry in catalog}) == 152
+assert len(catalog) == 204
+assert len({entry["name"] for entry in catalog}) == 204
 for entry in catalog:
     header = root / "source" / entry["header"]
     assert header.is_file(), header

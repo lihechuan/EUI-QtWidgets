@@ -4,6 +4,7 @@ project(EUIEffectsCheck LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network PrintSupport WebEngineWidgets WebChannel MultimediaWidgets Quick Test)
+include(../WidgetLibrary.cmake)
 
 add_executable(ripple_parity ripple.cpp)
 add_executable(ripple_input ripple-input.cpp)

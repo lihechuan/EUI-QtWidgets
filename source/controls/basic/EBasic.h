@@ -238,12 +238,15 @@ private:
 class EText : public QLabel
 {
     Q_OBJECT
+
     Q_PROPERTY(QString type READ type WRITE setType)
     Q_PROPERTY(QColor color READ color WRITE setColor)
     Q_PROPERTY(ESize size READ controlSize WRITE setSize)
     Q_PROPERTY(int lineClamp READ lineClamp WRITE setLineClamp)
     Q_PROPERTY(bool truncated READ truncated WRITE setTruncated)
     Q_PROPERTY(qreal lineHeight READ lineHeight WRITE setLineHeight)
+    Q_PROPERTY(qreal gradientAngle READ gradientAngle WRITE setGradientAngle)
+    Q_PROPERTY(QVariantList gradientColors READ gradientColors WRITE setGradientColors)
 
 public:
     explicit EText(QWidget *parent = nullptr);
@@ -256,15 +259,19 @@ public:
     qreal lineHeight() const;
     void setSize(ESize size);
     ESize controlSize() const;
+    qreal gradientAngle() const;
     QSize sizeHint() const override;
     void setLineClamp(int lineClamp);
     void setTruncated(bool truncated);
     void setType(const QString &type);
     void setColor(const QColor &color);
+    QVariantList gradientColors() const;
+    void setGradientAngle(qreal degrees);
     void setLineHeight(qreal lineHeight);
     QSize minimumSizeHint() const override;
     bool hasHeightForWidth() const override;
     int heightForWidth(int width) const override;
+    void setGradientColors(const QVariantList &colors);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -282,10 +289,12 @@ private:
 
     QColor m_color;
     QString m_type;
-    int m_lineClamp    = 0;
-    qreal m_lineHeight = 1;
-    bool m_truncated   = false;
-    ESize m_size       = ESize::Medium;
+    int m_lineClamp       = 0;
+    qreal m_lineHeight    = 1;
+    bool m_truncated      = false;
+    qreal m_gradientAngle = 0;
+    ESize m_size          = ESize::Medium;
+    QVariantList m_gradientColors;
 };
 
 class EIcon : public EText

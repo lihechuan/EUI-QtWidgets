@@ -2267,6 +2267,72 @@ void EFloatButtonGroup::setPlacement(const QString &placement)
     m_placement = QStringList{"left", "right", "bottom", "top"}.contains(placement) ? placement : QStringLiteral("top");
     refresh();
 }
+bool EFloatButtonGroup::arc() const
+{
+    return m_arc;
+}
+int EFloatButtonGroup::arcRadius() const
+{
+    return m_arcRadius;
+}
+qreal EFloatButtonGroup::startAngle() const
+{
+    return m_startAngle;
+}
+qreal EFloatButtonGroup::spanAngle() const
+{
+    return m_spanAngle;
+}
+void EFloatButtonGroup::setArc(bool enabled)
+{
+    m_arc = enabled;
+    refresh();
+}
+void EFloatButtonGroup::setArcRadius(int radius)
+{
+    m_arcRadius = qBound(0, radius, 10000);
+    refresh();
+}
+void EFloatButtonGroup::setStartAngle(qreal angle)
+{
+    if (qIsFinite(angle))
+    {
+        m_startAngle = std::fmod(angle, 360.);
+        refresh();
+    }
+}
+void EFloatButtonGroup::setSpanAngle(qreal angle)
+{
+    if (qIsFinite(angle))
+    {
+        m_spanAngle = qBound(-360., angle, 360.);
+        refresh();
+    }
+}
+void EFloatButtonGroup::arrangeArc()
+{
+    int count = 0;
+    for (const auto &action : m_actions)
+        if (action)
+            ++count;
+    const int steps  = qAbs(m_spanAngle) == 360 ? count : count - 1;
+    const int extent = m_arcRadius * 2 + m_buttonSize;
+    m_menu->resize(extent, extent);
+    QRegion mask;
+    int index = 0;
+    for (const auto &action : m_actions)
+    {
+        if (!action)
+            continue;
+        const auto angle = qDegreesToRadians(m_startAngle + m_spanAngle * (steps > 0 ? qreal(index) / steps : .5));
+        const int x      = qRound(m_arcRadius * (1 + std::cos(angle)));
+        const int y      = qRound(m_arcRadius * (1 + std::sin(angle)));
+        action->setGeometry(x, y, m_buttonSize, m_buttonSize);
+        mask += action->geometry();
+        ++index;
+    }
+    m_menu->setMask(mask);
+}
 void EFloatButtonGroup::refresh()
 {
     if (!m_menu)
@@ -2276,6 +2342,10 @@ void EFloatButtonGroup::refresh()
     auto *host            = menu ? m_menu.data() : static_cast<ESpace *>(this);
     if (m_menu->parentWidget() != (parentWidget() ? parentWidget() : this))
         m_menu->setParent(parentWidget() ? parentWidget() : this);
+    const bool radial = menu && m_arc;
+    m_menu->contentLayout()->setEnabled(!radial);
+    if (!radial)
+        m_menu->clearMask();
     host->setOrientation(horizontal ? Qt::Horizontal : Qt::Vertical);
     host->setSize(m_gap);
     for (const auto &action : m_actions)
@@ -2296,9 +2366,13 @@ void EFloatButtonGroup::refresh()
     if (menu)
     {
         m_button->move(0, 0);
-        m_menu->adjustSize();
+        if (radial)
+            arrangeArc();
+        else
+            m_menu->adjustSize();
         position = parentWidget() ? pos() : QPoint();
-        position += m_placement == "left"     ? QPoint(-m_menu->width() - m_gap, 0)
+        position += radial                    ? QPoint(-m_arcRadius, -m_arcRadius)
+                    : m_placement == "left"   ? QPoint(-m_menu->width() - m_gap, 0)
                     : m_placement == "right"  ? QPoint(m_buttonSize + m_gap, 0)
                     : m_placement == "bottom" ? QPoint(0, m_buttonSize + m_gap)
                                               : QPoint(0, -m_menu->height() - m_gap);

@@ -2,7 +2,7 @@
 
 [English](component-alignment.en.md) · [使用指南](guide.zh-CN.md)
 
-点击组件名查看 C++ 声明。在 Gallery 中搜索同名组件即可运行示例。此表覆盖原 Gallery 的全部 152 个公开条目。属性清单记录本类型直接声明的属性；继承属性仍需沿原版基类核对。静态用例通过只表示列出的样本画面与尺寸通过，不能代替功能、动画、模型和全部高级属性验收。
+点击组件名查看 C++ 声明。在 Gallery 中搜索同名组件即可运行示例。此表覆盖 Gallery 的全部 204 个公开条目。属性清单记录本类型直接声明的属性，继承属性仍需沿原版基类核对。静态用例通过只表示列出的样本画面与尺寸通过，不能代替功能、动画、模型和全部高级属性验收。
 
 [JSON](../validation/component-coverage.json)
 
@@ -11,12 +11,12 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | Component | Group | Original declarations | Qt 5 cases | Qt 6 cases | Status |
 | --- | --- | ---: | ---: | ---: | --- |
 | [EIcon](../source/controls/basic/EBasic.h) | basic | 2 | 40/40 | 40/40 | 样本通过，完整等价待验收 |
-| [EText](../source/controls/basic/EBasic.h) | basic | 4 | 160/160 | 160/160 | 样本通过，完整等价待验收 |
+| [EText](../source/controls/basic/EBasic.h) | basic | 6 | 160/160 | 160/160 | 样本通过，完整等价待验收 |
 | [ELink](../source/controls/basic/EBasic.h) | basic | 2 | 88/88 | 88/88 | 样本通过，完整等价待验收 |
 | [ERow](../source/controls/layout/ELayout.h) | basic | 7 | 0/0 | 0/0 | 尚无专用对照 |
 | [ESpace](../source/controls/layout/ELayout.h) | basic | 14 | 0/0 | 0/0 | 尚无专用对照 |
 | [EButton](../source/controls/basic/EBasic.h) | basic | 0 | 160/160 | 160/160 | 样本通过，完整等价待验收 |
-| [EFlex](../source/controls/layout/ELayout.h) | basic | 16 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFlex](../source/controls/layout/ELayout.h) | basic | 17 | 0/0 | 0/0 | 尚无专用对照 |
 | [EAppBar](../source/controls/layout/ELayout.h) | basic | 10 | 0/0 | 0/0 | 尚无专用对照 |
 | [ESplitter](../source/controls/layout/ELayout.h) | basic | 10 | 0/0 | 0/0 | 尚无专用对照 |
 | [EScrollbar](../source/controls/layout/ELayout.h) | basic | 14 | 0/0 | 0/0 | 尚无专用对照 |
@@ -28,8 +28,15 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [EStaggeredLayout](../source/controls/layout/ELayout.h) | basic | 0 | 0/0 | 0/0 | 尚无专用对照 |
 | [EFieldset](../source/controls/layout/ELayout.h) | basic | 3 | 0/0 | 0/0 | 尚无专用对照 |
 | [EFocusTrap](../source/controls/layout/ELayout.h) | basic | 1 | 0/0 | 0/0 | 尚无专用对照 |
+| [EButtonGroup](../source/controls/form/EFieldEditors.h) | basic | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EHighlight](../source/controls/data/ETextTools.h) | basic | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [EOverflowList](../source/controls/layout/EAdaptive.h) | basic | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [EResizeBox](../source/controls/layout/EAdaptive.h) | basic | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDragMove](../source/controls/layout/EAdaptive.h) | basic | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EKbd](../source/controls/layout/EAdaptive.h) | basic | 3 | 0/0 | 0/0 | 尚无专用对照 |
 | [EApp](../source/controls/effects/EEffects.h) | config | 10 | 0/0 | 0/0 | 尚无专用对照 |
 | [EConfigProvider](../source/controls/effects/EEffects.h) | config | 16 | 0/0 | 0/0 | 尚无专用对照 |
+| [ESettingCard](../source/controls/form/EFieldEditors.h) | config | 7 | 0/0 | 0/0 | 尚无专用对照 |
 | [EForm](../source/controls/form/EFormControls.h) | form | 21 | 0/0 | 0/0 | 尚无专用对照 |
 | [EInput](../source/controls/form/EFormControls.h) | form | 26 | 40/40 | 40/40 | 样本通过，完整等价待验收 |
 | [ERadio](../source/controls/form/EFormControls.h) | form | 10 | 40/40 | 40/40 | 样本通过，完整等价待验收 |
@@ -52,7 +59,7 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [ETimeSelect](../source/controls/form/EFormControls.h) | form | 8 | 0/0 | 0/0 | 尚无专用对照 |
 | [ETreeSelect](../source/controls/form/EFormControls.h) | form | 16 | 0/0 | 0/0 | 尚无专用对照 |
 | [EAutocomplete](../source/controls/form/EFormControls.h) | form | 27 | 0/0 | 0/0 | 尚无专用对照 |
-| [EColorPicker](../source/controls/form/EFormControls.h) | form | 11 | 0/0 | 0/0 | 尚无专用对照 |
+| [EColorPicker](../source/controls/form/EFormControls.h) | form | 15 | 0/0 | 0/0 | 尚无专用对照 |
 | [ERangeSlider](../source/controls/form/EFormControls.h) | form | 13 | 0/0 | 0/0 | 尚无专用对照 |
 | [EListbox](../source/controls/form/EFormControls.h) | form | 12 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDatePickerPanel](../source/controls/form/EFormControls.h) | form | 24 | 0/0 | 0/0 | 尚无专用对照 |
@@ -63,8 +70,20 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [EFloatLabel](../source/controls/form/EFormControls.h) | form | 5 | 0/0 | 0/0 | 尚无专用对照 |
 | [EInputGroup](../source/controls/form/EFormControls.h) | form | 1 | 0/0 | 0/0 | 尚无专用对照 |
 | [ETextEditor](../source/controls/form/EFormControls.h) | form | 9 | 0/0 | 0/0 | 尚无专用对照 |
-| [EColorPickerPanel](../source/controls/form/EFormControls.h) | form | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EColorPickerPanel](../source/controls/form/EFormControls.h) | form | 13 | 0/0 | 0/0 | 尚无专用对照 |
 | [EFolderPicker](../source/controls/form/EFormControls.h) | form | 0 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFormList](../source/controls/form/EFieldEditors.h) | form | 13 | 0/0 | 0/0 | 尚无专用对照 |
+| [ERangeInput](../source/controls/form/EFieldEditors.h) | form | 14 | 0/0 | 0/0 | 尚无专用对照 |
+| [EChatInput](../source/controls/data/EConversation.h) | form | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFilterBuilder](../source/controls/form/EFieldSelectors.h) | form | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EMultiColumnSelect](../source/controls/form/EFieldSelectors.h) | form | 14 | 0/0 | 0/0 | 尚无专用对照 |
+| [ESignature](../source/controls/data/EGraphics.h) | form | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EBlockEditor](../source/controls/data/ETextTools.h) | form | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EPropertyGrid](../source/controls/form/EFieldEditors.h) | form | 6 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFontPicker](../source/controls/form/EFieldSelectors.h) | form | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [ECascaderPanel](../source/controls/form/EFieldSelectors.h) | form | 17 | 0/0 | 0/0 | 尚无专用对照 |
+| [ESchemaForm](../source/controls/form/EFieldEditors.h) | form | 4 | 0/0 | 0/0 | 尚无专用对照 |
+| [EWheelPicker](../source/controls/form/EFieldSelectors.h) | form | 6 | 0/0 | 0/0 | 尚无专用对照 |
 | [ETag](../source/controls/data/EData.h) | data | 13 | 80/80 | 80/80 | 样本通过，完整等价待验收 |
 | [ECard](../source/controls/data/EData.h) | data | 5 | 32/32 | 32/32 | 样本通过，完整等价待验收 |
 | [EBadge](../source/controls/data/EData.h) | data | 12 | 64/64 | 64/64 | 样本通过，完整等价待验收 |
@@ -89,7 +108,7 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [ETimeline](../source/controls/data/EData.h) | data | 6 | 112/112 | 112/112 | 样本通过，完整等价待验收 |
 | [ECollapse](../source/controls/data/EData.h) | data | 9 | 64/64 | 64/64 | 样本通过，完整等价待验收 |
 | [EMediaPlayer](../source/controls/data/EMedia.h) | data | 9 | 0/0 | 0/0 | 尚无专用对照 |
-| [EStatistic](../source/controls/data/EData.h) | data | 15 | 64/64 | 64/64 | 样本通过，完整等价待验收 |
+| [EStatistic](../source/controls/data/EData.h) | data | 20 | 64/64 | 64/64 | 样本通过，完整等价待验收 |
 | [ECountdown](../source/controls/data/EData.h) | data | 0 | 40/40 | 40/40 | 样本通过，完整等价待验收 |
 | [EChip](../source/controls/data/EData.h) | data | 0 | 56/56 | 56/56 | 样本通过，完整等价待验收 |
 | [ESegmented](../source/controls/data/EData.h) | data | 11 | 80/80 | 80/80 | 样本通过，完整等价待验收 |
@@ -108,6 +127,16 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [EOrderList](../source/controls/data/EData.h) | data | 7 | 0/0 | 0/0 | 尚无专用对照 |
 | [ETaskBoard](../source/controls/data/EData.h) | data | 13 | 0/0 | 0/0 | 尚无专用对照 |
 | [EMeterGroup](../source/controls/data/EData.h) | data | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [ELogViewer](../source/controls/data/ETextTools.h) | data | 10 | 0/0 | 0/0 | 尚无专用对照 |
+| [EJsonViewer](../source/controls/data/ETextTools.h) | data | 10 | 0/0 | 0/0 | 尚无专用对照 |
+| [EComment](../source/controls/data/EConversation.h) | data | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [EChatView](../source/controls/data/EConversation.h) | data | 3 | 0/0 | 0/0 | 尚无专用对照 |
+| [EEquation](../source/controls/data/EGraphics.h) | data | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EBarcode](../source/controls/data/EGraphics.h) | data | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EUndoView](../source/controls/layout/EDesktop.h) | data | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EMarkdown](../source/controls/data/ETextTools.h) | data | 5 | 0/0 | 0/0 | 尚无专用对照 |
+| [ERelativeTime](../source/controls/layout/EAdaptive.h) | data | 4 | 0/0 | 0/0 | 尚无专用对照 |
+| [ETagGroup](../source/controls/layout/EAdaptive.h) | data | 2 | 0/0 | 0/0 | 尚无专用对照 |
 | [EMenu](../source/controls/navigation/ENavigation.h) | navigation | 41 | 0/0 | 0/0 | 尚无专用对照 |
 | [ETabs](../source/controls/navigation/ENavigation.h) | navigation | 19 | 0/0 | 0/0 | 尚无专用对照 |
 | [ESteps](../source/controls/navigation/ENavigation.h) | navigation | 16 | 112/112 | 112/112 | 样本通过，完整等价待验收 |
@@ -123,6 +152,8 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [ESidebar](../source/controls/navigation/ENavigation.h) | navigation | 19 | 0/0 | 0/0 | 尚无专用对照 |
 | [EMegaMenu](../source/controls/navigation/ENavigation.h) | navigation | 5 | 0/0 | 0/0 | 尚无专用对照 |
 | [ECommandPalette](../source/controls/navigation/ENavigation.h) | navigation | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [ERibbon](../source/controls/layout/EDesktop.h) | navigation | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EBottomNavigation](../source/controls/layout/EDesktop.h) | navigation | 3 | 0/0 | 0/0 | 尚无专用对照 |
 | [EAlert](../source/controls/feedback/EFeedback.h) | feedback | 14 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDrawer](../source/controls/feedback/EFeedback.h) | feedback | 20 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDialog](../source/controls/feedback/EFeedback.h) | feedback | 37 | 0/0 | 0/0 | 尚无专用对照 |
@@ -135,6 +166,10 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [EMessageBox](../source/controls/feedback/EFeedback.h) | feedback | 20 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDialogService](../source/controls/feedback/EFeedback.h) | feedback | 1 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDynamicDialog](../source/controls/feedback/EFeedback.h) | feedback | 5 | 0/0 | 0/0 | 尚无专用对照 |
+| [EMarquee](../source/controls/layout/EAdaptive.h) | feedback | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EStatusBar](../source/controls/layout/EDesktop.h) | feedback | 4 | 0/0 | 0/0 | 尚无专用对照 |
+| [ELoadingBar](../source/controls/layout/EAdaptive.h) | feedback | 2 | 0/0 | 0/0 | 尚无专用对照 |
+| [ETrigger](../source/controls/layout/EDesktop.h) | feedback | 2 | 0/0 | 0/0 | 尚无专用对照 |
 | [EDivider](../source/controls/effects/EEffects.h) | other | 17 | 64/64 | 64/64 | 样本通过，完整等价待验收 |
 | [EWatermark](../source/controls/effects/EEffects.h) | other | 24 | 0/0 | 0/0 | 尚无专用对照 |
 | [EShadow](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | 尚无专用对照 |
@@ -145,6 +180,8 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [ERipple](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | 尚无专用对照 |
 | [EParallaxView](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | 尚无专用对照 |
 | [EAnimateOnScroll](../source/controls/effects/EEffects.h) | visual | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [EImageCropper](../source/controls/data/EGraphics.h) | visual | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [ELottie](../source/controls/data/EGraphics.h) | visual | 11 | 0/0 | 0/0 | 尚无专用对照 |
 | [ESpinBox](../source/controls/form/EFormControls.h) | extensions | 34 | 0/0 | 0/0 | 尚无专用对照 |
 | [EFormItem](../source/controls/form/EFormControls.h) | extensions | 37 | 0/0 | 0/0 | 尚无专用对照 |
 | [ERectangle](../source/controls/basic/EBasic.h) | extensions | 0 | 24/24 | 24/24 | 样本通过，完整等价待验收 |
@@ -161,4 +198,19 @@ Windows x64 / 软件渲染：Qt 5.15.2 使用 Microsoft YaHei UI；Qt 6.8.3（Ba
 | [ECircleProgress](../source/controls/data/EData.h) | extensions | 19 | 80/80 | 80/80 | 样本通过，完整等价待验收 |
 | [ECheckBoxGroup](../source/controls/form/EFormControls.h) | extensions | 10 | 0/0 | 0/0 | 尚无专用对照 |
 | [EAdvancedRectangle](../source/controls/basic/EBasic.h) | extensions | 3 | 24/24 | 24/24 | 样本通过，完整等价待验收 |
-| [EFloatButtonGroup](../source/controls/layout/ELayout.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFloatButtonGroup](../source/controls/layout/ELayout.h) | extensions | 16 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDashboardLayout](../source/controls/data/EBusiness.h) | extensions | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [EPivotPanel](../source/controls/data/EBusiness.h) | extensions | 11 | 0/0 | 0/0 | 尚无专用对照 |
+| [EGantt](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDiagram](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [ESpreadsheet](../source/controls/data/EBusiness.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EMapView](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDocumentEditor](../source/controls/data/EDocuments.h) | extensions | 12 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDockManager](../source/controls/layout/EDesktop.h) | extensions | 8 | 0/0 | 0/0 | 尚无专用对照 |
+| [EFileExplorer](../source/controls/data/EDocuments.h) | extensions | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [ECodeEditor](../source/controls/data/ETextTools.h) | extensions | 13 | 0/0 | 0/0 | 尚无专用对照 |
+| [EDiffViewer](../source/controls/data/ETextTools.h) | extensions | 9 | 0/0 | 0/0 | 尚无专用对照 |
+| [EPdfViewer](../source/controls/data/EDocuments.h) | extensions | 11 | 0/0 | 0/0 | 尚无专用对照 |
+| [EPrintPreview](../source/controls/data/EDocuments.h) | extensions | 10 | 0/0 | 0/0 | 尚无专用对照 |
+| [ESystemTrayIcon](../source/controls/layout/EDesktop.h) | extensions | 7 | 0/0 | 0/0 | 尚无专用对照 |
+| [EMdiArea](../source/controls/layout/EDesktop.h) | extensions | 7 | 0/0 | 0/0 | 尚无专用对照 |

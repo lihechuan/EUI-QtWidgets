@@ -27,6 +27,11 @@ safety_cases = (
     "rejected-reenter", "business-reenter",
     "slot-hide-delete-later-owner", "slot-hide-delete-later-self",
     "slot-hide-reenter-clear", "slot-show-reenter-other", "slot-suffix-hide-delete-later-owner",
+    "slot-move", "slot-property-delete-owner", "slot-property-delete-self",
+    "slot-parent-delete-later-owner", "slot-parent-delete-later-self",
+    "slot-show-delete-later-owner", "slot-show-delete-later-self",
+    "slot-suffix-parent-delete-later-owner", "slot-suffix-parent-delete-later-self",
+    "slot-suffix-show-delete-later-owner", "slot-suffix-show-delete-later-self",
 )
 limitation_cases = (
     "slot-parent-delete-owner", "slot-show-delete-owner", "slot-parent-delete-self", "slot-show-delete-self",
@@ -65,12 +70,15 @@ for scale in ("1", "1.25", "1.5", "2"):
         log = folder / (name.replace("/", "-") + ".log")
         log.write_bytes(result.stdout)
         report = json.loads(report_path.read_text()) if report_path.exists() else {}
+        # A process can crash during teardown after writing a successful report.
+        failures = max(report.get("failures", 1), int(result.returncode != 0))
         row = {"dpr": scale, "suite": name, "exitCode": result.returncode,
-                        "total": report.get("total", 0), "failures": report.get("failures", 1),
-                        "report": str(report_path),
-                        "failedCases": [row for row in report.get("samples", []) if not row["matched"]]}
+               "total": report.get("total", 0), "failures": failures,
+               "report": str(report_path),
+               "failedCases": [row for row in report.get("samples", []) if not row["matched"]]}
         (limitations if name.startswith("native-limitations/") else results).append(row)
-        print(f"DPR {scale} {name}: {report.get('failures', 'crash')}/{report.get('total', 0)} failed", flush=True)
+        outcome = f"{failures}/{row['total']} failed" if report else "no report"
+        print(f"DPR {scale} {name}: {outcome}, exit {result.returncode}", flush=True)
 reference = arguments.imports / "EUI/controls/form/ESpinBox.qml"
 summary = {"executable": str(arguments.executable), "reference": str(reference),
            "referenceSha256": hashlib.sha256(reference.read_bytes()).hexdigest(),

@@ -62,6 +62,7 @@ QList<ExampleCase> dataViewExamples(const QString &name, bool chinese, QWidget *
 QList<ExampleCase> feedbackExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> formExtraExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> formFieldExamples(const QString &name, bool chinese, QWidget *parent);
+QList<ExampleCase> workbenchExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> treeChoiceExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> choiceGroupExamples(const QString &name, bool chinese, QWidget *parent);
 QList<ExampleCase> navigationFlowExamples(const QString &name, bool chinese, QWidget *parent);

@@ -1,9 +1,9 @@
 #include <QDir>
 #include <QFile>
 #include <QTest>
-#include <QFontInfo>
 #include <QLabel>
 #include <QLocale>
+#include <QFontInfo>
 #include <QKeyEvent>
 #include <QJsonArray>
 #include <QQmlEngine>
@@ -376,7 +376,12 @@ int main(int argc, char **argv)
         auto errorDetails = state(reference, widget);
         errorDetails.insert("referenceFailureSignals", referenceErrors.count());
         errorDetails.insert("widgetsFailureSignals", widgetErrors.count());
-        check("missing-local-file-error", errorsReported && !reference->property("errorString").toString().isEmpty() && !widget.errorString().isEmpty(), errorDetails);
+        const auto message = reference->property("errorString").toString();
+        check("missing-local-file-error",
+              errorsReported && !message.isEmpty() && !widget.errorString().isEmpty() &&
+                  referenceErrors.first().first().toString() == message &&
+                  widgetErrors.first().first().toString() == widget.errorString(),
+              errorDetails);
         reference->setProperty("autoPlay", false);
         widget.setAutoPlay(false);
         reference->setProperty("source", source);
@@ -426,12 +431,15 @@ int main(int argc, char **argv)
             QObject::connect(&widget, &EUI::EMediaPlayer::durationChanged, &durationText,
                              [&](qint64 duration) { durationText.setText(QString::number(duration)); });
             QSignalSpy changed(&widget, &EUI::EMediaPlayer::durationChanged);
+            QSignalSpy referenceChanged(reference, propertySignal("duration"));
             reference->setProperty("source", QUrl());
             widget.setSource(QUrl());
             QTest::qWait(100);
             check("clear-source", reference->property("source").toUrl().isEmpty() && widget.source().isEmpty() && reference->property("playbackState").toInt() == 0 && widget.playbackState() == 0 && reference->property("duration").toInt() == 0 && widget.duration() == 0, state(reference, widget));
-            check("clear-source-notifies-subscriber", widget.duration() == 0 && durationText.text() == "0" && changed.count() == 1,
-                  {{"widgetsSignals", changed.count()}, {"widgetsTimeText", durationText.text()}});
+            check("clear-source-notifies-subscriber",
+                  widget.duration() == 0 && durationText.text() == "0" && changed.count() == 1 && referenceChanged.count() == 1,
+                  {{"widgetsSignals", changed.count()}, {"widgetsTimeText", durationText.text()},
+                   {"referenceSignals", referenceChanged.count()}});
         }
         reference->setProperty("controlsVisible", true);
         widget.setControlsVisible(true);

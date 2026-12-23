@@ -11,9 +11,11 @@
 #include <QApplication>
 #include <QFontDatabase>
 #include <QTextDocument>
+#include <QSyntaxHighlighter>
 #include <QAbstractTextDocumentLayout>
 
 #include "EData.h"
+#include "ETextTools.h"
 #include "../../EIcons.h"
 #include "../../style/ETheme.h"
 #include "../effects/EEffects.h"
@@ -229,7 +231,61 @@ codeFormats(const QString &code, const QVariantMap &colors, bool highlight, cons
     }
     return formats;
 }
+QVariantMap codeColors()
+{
+    const bool dark   = ETheme::instance()->dark();
+    const auto tokens = EControlStyle::tokens();
+    return {{"plain", tokens.textPrimary},
+            {"type", QColor(dark ? "#71ced1" : "#087f8c")},
+            {"property", QColor(dark ? "#89b4fa" : "#315eb5")},
+            {"keyword", QColor(dark ? "#c4a7e7" : "#8255ad")},
+            {"literal", QColor(dark ? "#c4a7e7" : "#8255ad")},
+            {"string", QColor(dark ? "#a6d3a0" : "#27775b")},
+            {"number", QColor(dark ? "#e6b673" : "#a15c21")},
+            {"member", QColor(dark ? "#89b4fa" : "#315eb5")},
+            {"comment", tokens.textSecondary},
+            {"punctuation", tokens.textSecondary}};
 }
+
+class CodeHighlighter : public QSyntaxHighlighter
+{
+public:
+    explicit CodeHighlighter(ECodeEditor *editor);
+
+protected:
+    void highlightBlock(const QString &text) override;
+
+private:
+    ECodeEditor *m_editor;
+};
+
+CodeHighlighter::CodeHighlighter(ECodeEditor *editor) : QSyntaxHighlighter(editor->document()), m_editor(editor)
+{
+    connect(ETheme::instance(), &ETheme::changed, this, &QSyntaxHighlighter::rehighlight);
+}
+
+void CodeHighlighter::highlightBlock(const QString &text)
+{
+    if (!m_editor->highlight())
+        return;
+    const auto ranges = codeFormats(text, codeColors(), true, "qml");
+    for (const auto &range : ranges)
+        setFormat(range.start, range.length, range.format);
+}
+
+}
+ECodeEditor::ECodeEditor(QWidget *parent) : QPlainTextEdit(parent)
+{
+    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    setLineWrapMode(NoWrap);
+    m_gutter = new QWidget(this);
+    m_gutter->installEventFilter(this);
+    m_syntax = new CodeHighlighter(this);
+    connect(this, &QPlainTextEdit::blockCountChanged, this, &ECodeEditor::updateGutter);
+    connect(this, &QPlainTextEdit::updateRequest, m_gutter, qOverload<>(&QWidget::update));
+    updateGutter();
+}
+
 ECodeView::ECodeView(QWidget *parent)
     : QPlainTextEdit(parent), m_gutter(new QWidget(this)), m_copy(new ETextButton(this))
 {
@@ -674,18 +730,7 @@ QVariantMap ECodeView::syntaxColors() const
 {
     if (m_syntaxColorsSet)
         return m_syntaxColors;
-    const bool dark   = ETheme::instance()->dark();
-    const auto tokens = EControlStyle::tokens();
-    return {{"plain", tokens.textPrimary},
-            {"type", QColor(dark ? "#71ced1" : "#087f8c")},
-            {"property", QColor(dark ? "#89b4fa" : "#315eb5")},
-            {"keyword", QColor(dark ? "#c4a7e7" : "#8255ad")},
-            {"literal", QColor(dark ? "#c4a7e7" : "#8255ad")},
-            {"string", QColor(dark ? "#a6d3a0" : "#27775b")},
-            {"number", QColor(dark ? "#e6b673" : "#a15c21")},
-            {"member", QColor(dark ? "#89b4fa" : "#315eb5")},
-            {"comment", tokens.textSecondary},
-            {"punctuation", tokens.textSecondary}};
+    return codeColors();
 }
 QString ECodeView::selectedText() const
 {

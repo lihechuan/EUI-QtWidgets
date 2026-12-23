@@ -96,6 +96,8 @@ To share an SDK between applications, follow the [installation guide](docs/guide
 
 ## More components
 
+Build the Gallery from source to explore 204 component pages. See [components in development](docs/guide.en.md#components-in-development) for dynamic forms, spreadsheets, documents and desktop tools.
+
 ![Task board with draggable cards](docs/screenshots/1.4.1/task-board-en.png)
 
 ![Drag the divider to compare images](docs/screenshots/1.4.1/compare-en.png)

@@ -2,7 +2,7 @@
 
 [简体中文](component-alignment.zh-CN.md) · [Usage guide](guide.en.md)
 
-Select a class name to read its C++ declaration. Search for the same name in the Gallery to run its examples. This inventory covers all 152 public Gallery entries. Property lists contain declarations on each type; inherited properties must also be checked against the original base. Passing sampled static cases does not verify complete behavior, animation, model, or advanced property equivalence.
+Select a class name to read its C++ declaration. Search for the same name in the Gallery to run its examples. This inventory covers all 204 public Gallery entries. Property lists contain declarations on each type. Inherited properties must also be checked against the original base. Passing sampled static cases does not verify complete behavior, animation, model, or advanced property equivalence.
 
 [JSON](../validation/component-coverage.json)
 
@@ -11,12 +11,12 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | Component | Group | Original declarations | Qt 5 cases | Qt 6 cases | Status |
 | --- | --- | ---: | ---: | ---: | --- |
 | [EIcon](../source/controls/basic/EBasic.h) | basic | 2 | 40/40 | 40/40 | sampled-pixels-match |
-| [EText](../source/controls/basic/EBasic.h) | basic | 4 | 160/160 | 160/160 | sampled-pixels-match |
+| [EText](../source/controls/basic/EBasic.h) | basic | 6 | 160/160 | 160/160 | sampled-pixels-match |
 | [ELink](../source/controls/basic/EBasic.h) | basic | 2 | 88/88 | 88/88 | sampled-pixels-match |
 | [ERow](../source/controls/layout/ELayout.h) | basic | 7 | 0/0 | 0/0 | not-covered |
 | [ESpace](../source/controls/layout/ELayout.h) | basic | 14 | 0/0 | 0/0 | not-covered |
 | [EButton](../source/controls/basic/EBasic.h) | basic | 0 | 160/160 | 160/160 | sampled-pixels-match |
-| [EFlex](../source/controls/layout/ELayout.h) | basic | 16 | 0/0 | 0/0 | not-covered |
+| [EFlex](../source/controls/layout/ELayout.h) | basic | 17 | 0/0 | 0/0 | not-covered |
 | [EAppBar](../source/controls/layout/ELayout.h) | basic | 10 | 0/0 | 0/0 | not-covered |
 | [ESplitter](../source/controls/layout/ELayout.h) | basic | 10 | 0/0 | 0/0 | not-covered |
 | [EScrollbar](../source/controls/layout/ELayout.h) | basic | 14 | 0/0 | 0/0 | not-covered |
@@ -28,8 +28,15 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [EStaggeredLayout](../source/controls/layout/ELayout.h) | basic | 0 | 0/0 | 0/0 | not-covered |
 | [EFieldset](../source/controls/layout/ELayout.h) | basic | 3 | 0/0 | 0/0 | not-covered |
 | [EFocusTrap](../source/controls/layout/ELayout.h) | basic | 1 | 0/0 | 0/0 | not-covered |
+| [EButtonGroup](../source/controls/form/EFieldEditors.h) | basic | 7 | 0/0 | 0/0 | not-covered |
+| [EHighlight](../source/controls/data/ETextTools.h) | basic | 8 | 0/0 | 0/0 | not-covered |
+| [EOverflowList](../source/controls/layout/EAdaptive.h) | basic | 9 | 0/0 | 0/0 | not-covered |
+| [EResizeBox](../source/controls/layout/EAdaptive.h) | basic | 6 | 0/0 | 0/0 | not-covered |
+| [EDragMove](../source/controls/layout/EAdaptive.h) | basic | 6 | 0/0 | 0/0 | not-covered |
+| [EKbd](../source/controls/layout/EAdaptive.h) | basic | 3 | 0/0 | 0/0 | not-covered |
 | [EApp](../source/controls/effects/EEffects.h) | config | 10 | 0/0 | 0/0 | not-covered |
 | [EConfigProvider](../source/controls/effects/EEffects.h) | config | 16 | 0/0 | 0/0 | not-covered |
+| [ESettingCard](../source/controls/form/EFieldEditors.h) | config | 7 | 0/0 | 0/0 | not-covered |
 | [EForm](../source/controls/form/EFormControls.h) | form | 21 | 0/0 | 0/0 | not-covered |
 | [EInput](../source/controls/form/EFormControls.h) | form | 26 | 40/40 | 40/40 | sampled-pixels-match |
 | [ERadio](../source/controls/form/EFormControls.h) | form | 10 | 40/40 | 40/40 | sampled-pixels-match |
@@ -52,7 +59,7 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [ETimeSelect](../source/controls/form/EFormControls.h) | form | 8 | 0/0 | 0/0 | not-covered |
 | [ETreeSelect](../source/controls/form/EFormControls.h) | form | 16 | 0/0 | 0/0 | not-covered |
 | [EAutocomplete](../source/controls/form/EFormControls.h) | form | 27 | 0/0 | 0/0 | not-covered |
-| [EColorPicker](../source/controls/form/EFormControls.h) | form | 11 | 0/0 | 0/0 | not-covered |
+| [EColorPicker](../source/controls/form/EFormControls.h) | form | 15 | 0/0 | 0/0 | not-covered |
 | [ERangeSlider](../source/controls/form/EFormControls.h) | form | 13 | 0/0 | 0/0 | not-covered |
 | [EListbox](../source/controls/form/EFormControls.h) | form | 12 | 0/0 | 0/0 | not-covered |
 | [EDatePickerPanel](../source/controls/form/EFormControls.h) | form | 24 | 0/0 | 0/0 | not-covered |
@@ -63,8 +70,20 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [EFloatLabel](../source/controls/form/EFormControls.h) | form | 5 | 0/0 | 0/0 | not-covered |
 | [EInputGroup](../source/controls/form/EFormControls.h) | form | 1 | 0/0 | 0/0 | not-covered |
 | [ETextEditor](../source/controls/form/EFormControls.h) | form | 9 | 0/0 | 0/0 | not-covered |
-| [EColorPickerPanel](../source/controls/form/EFormControls.h) | form | 12 | 0/0 | 0/0 | not-covered |
+| [EColorPickerPanel](../source/controls/form/EFormControls.h) | form | 13 | 0/0 | 0/0 | not-covered |
 | [EFolderPicker](../source/controls/form/EFormControls.h) | form | 0 | 0/0 | 0/0 | not-covered |
+| [EFormList](../source/controls/form/EFieldEditors.h) | form | 13 | 0/0 | 0/0 | not-covered |
+| [ERangeInput](../source/controls/form/EFieldEditors.h) | form | 14 | 0/0 | 0/0 | not-covered |
+| [EChatInput](../source/controls/data/EConversation.h) | form | 9 | 0/0 | 0/0 | not-covered |
+| [EFilterBuilder](../source/controls/form/EFieldSelectors.h) | form | 6 | 0/0 | 0/0 | not-covered |
+| [EMultiColumnSelect](../source/controls/form/EFieldSelectors.h) | form | 14 | 0/0 | 0/0 | not-covered |
+| [ESignature](../source/controls/data/EGraphics.h) | form | 6 | 0/0 | 0/0 | not-covered |
+| [EBlockEditor](../source/controls/data/ETextTools.h) | form | 6 | 0/0 | 0/0 | not-covered |
+| [EPropertyGrid](../source/controls/form/EFieldEditors.h) | form | 6 | 0/0 | 0/0 | not-covered |
+| [EFontPicker](../source/controls/form/EFieldSelectors.h) | form | 8 | 0/0 | 0/0 | not-covered |
+| [ECascaderPanel](../source/controls/form/EFieldSelectors.h) | form | 17 | 0/0 | 0/0 | not-covered |
+| [ESchemaForm](../source/controls/form/EFieldEditors.h) | form | 4 | 0/0 | 0/0 | not-covered |
+| [EWheelPicker](../source/controls/form/EFieldSelectors.h) | form | 6 | 0/0 | 0/0 | not-covered |
 | [ETag](../source/controls/data/EData.h) | data | 13 | 80/80 | 80/80 | sampled-pixels-match |
 | [ECard](../source/controls/data/EData.h) | data | 5 | 32/32 | 32/32 | sampled-pixels-match |
 | [EBadge](../source/controls/data/EData.h) | data | 12 | 64/64 | 64/64 | sampled-pixels-match |
@@ -89,7 +108,7 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [ETimeline](../source/controls/data/EData.h) | data | 6 | 112/112 | 112/112 | sampled-pixels-match |
 | [ECollapse](../source/controls/data/EData.h) | data | 9 | 64/64 | 64/64 | sampled-pixels-match |
 | [EMediaPlayer](../source/controls/data/EMedia.h) | data | 9 | 0/0 | 0/0 | not-covered |
-| [EStatistic](../source/controls/data/EData.h) | data | 15 | 64/64 | 64/64 | sampled-pixels-match |
+| [EStatistic](../source/controls/data/EData.h) | data | 20 | 64/64 | 64/64 | sampled-pixels-match |
 | [ECountdown](../source/controls/data/EData.h) | data | 0 | 40/40 | 40/40 | sampled-pixels-match |
 | [EChip](../source/controls/data/EData.h) | data | 0 | 56/56 | 56/56 | sampled-pixels-match |
 | [ESegmented](../source/controls/data/EData.h) | data | 11 | 80/80 | 80/80 | sampled-pixels-match |
@@ -108,6 +127,16 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [EOrderList](../source/controls/data/EData.h) | data | 7 | 0/0 | 0/0 | not-covered |
 | [ETaskBoard](../source/controls/data/EData.h) | data | 13 | 0/0 | 0/0 | not-covered |
 | [EMeterGroup](../source/controls/data/EData.h) | data | 9 | 0/0 | 0/0 | not-covered |
+| [ELogViewer](../source/controls/data/ETextTools.h) | data | 10 | 0/0 | 0/0 | not-covered |
+| [EJsonViewer](../source/controls/data/ETextTools.h) | data | 10 | 0/0 | 0/0 | not-covered |
+| [EComment](../source/controls/data/EConversation.h) | data | 8 | 0/0 | 0/0 | not-covered |
+| [EChatView](../source/controls/data/EConversation.h) | data | 3 | 0/0 | 0/0 | not-covered |
+| [EEquation](../source/controls/data/EGraphics.h) | data | 7 | 0/0 | 0/0 | not-covered |
+| [EBarcode](../source/controls/data/EGraphics.h) | data | 12 | 0/0 | 0/0 | not-covered |
+| [EUndoView](../source/controls/layout/EDesktop.h) | data | 7 | 0/0 | 0/0 | not-covered |
+| [EMarkdown](../source/controls/data/ETextTools.h) | data | 5 | 0/0 | 0/0 | not-covered |
+| [ERelativeTime](../source/controls/layout/EAdaptive.h) | data | 4 | 0/0 | 0/0 | not-covered |
+| [ETagGroup](../source/controls/layout/EAdaptive.h) | data | 2 | 0/0 | 0/0 | not-covered |
 | [EMenu](../source/controls/navigation/ENavigation.h) | navigation | 41 | 0/0 | 0/0 | not-covered |
 | [ETabs](../source/controls/navigation/ENavigation.h) | navigation | 19 | 0/0 | 0/0 | not-covered |
 | [ESteps](../source/controls/navigation/ENavigation.h) | navigation | 16 | 112/112 | 112/112 | sampled-pixels-match |
@@ -123,6 +152,8 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [ESidebar](../source/controls/navigation/ENavigation.h) | navigation | 19 | 0/0 | 0/0 | not-covered |
 | [EMegaMenu](../source/controls/navigation/ENavigation.h) | navigation | 5 | 0/0 | 0/0 | not-covered |
 | [ECommandPalette](../source/controls/navigation/ENavigation.h) | navigation | 8 | 0/0 | 0/0 | not-covered |
+| [ERibbon](../source/controls/layout/EDesktop.h) | navigation | 7 | 0/0 | 0/0 | not-covered |
+| [EBottomNavigation](../source/controls/layout/EDesktop.h) | navigation | 3 | 0/0 | 0/0 | not-covered |
 | [EAlert](../source/controls/feedback/EFeedback.h) | feedback | 14 | 0/0 | 0/0 | not-covered |
 | [EDrawer](../source/controls/feedback/EFeedback.h) | feedback | 20 | 0/0 | 0/0 | not-covered |
 | [EDialog](../source/controls/feedback/EFeedback.h) | feedback | 37 | 0/0 | 0/0 | not-covered |
@@ -135,6 +166,10 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [EMessageBox](../source/controls/feedback/EFeedback.h) | feedback | 20 | 0/0 | 0/0 | not-covered |
 | [EDialogService](../source/controls/feedback/EFeedback.h) | feedback | 1 | 0/0 | 0/0 | not-covered |
 | [EDynamicDialog](../source/controls/feedback/EFeedback.h) | feedback | 5 | 0/0 | 0/0 | not-covered |
+| [EMarquee](../source/controls/layout/EAdaptive.h) | feedback | 7 | 0/0 | 0/0 | not-covered |
+| [EStatusBar](../source/controls/layout/EDesktop.h) | feedback | 4 | 0/0 | 0/0 | not-covered |
+| [ELoadingBar](../source/controls/layout/EAdaptive.h) | feedback | 2 | 0/0 | 0/0 | not-covered |
+| [ETrigger](../source/controls/layout/EDesktop.h) | feedback | 2 | 0/0 | 0/0 | not-covered |
 | [EDivider](../source/controls/effects/EEffects.h) | other | 17 | 64/64 | 64/64 | sampled-pixels-match |
 | [EWatermark](../source/controls/effects/EEffects.h) | other | 24 | 0/0 | 0/0 | not-covered |
 | [EShadow](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | not-covered |
@@ -145,6 +180,8 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [ERipple](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | not-covered |
 | [EParallaxView](../source/controls/effects/EEffects.h) | visual | 3 | 0/0 | 0/0 | not-covered |
 | [EAnimateOnScroll](../source/controls/effects/EEffects.h) | visual | 8 | 0/0 | 0/0 | not-covered |
+| [EImageCropper](../source/controls/data/EGraphics.h) | visual | 7 | 0/0 | 0/0 | not-covered |
+| [ELottie](../source/controls/data/EGraphics.h) | visual | 11 | 0/0 | 0/0 | not-covered |
 | [ESpinBox](../source/controls/form/EFormControls.h) | extensions | 34 | 0/0 | 0/0 | not-covered |
 | [EFormItem](../source/controls/form/EFormControls.h) | extensions | 37 | 0/0 | 0/0 | not-covered |
 | [ERectangle](../source/controls/basic/EBasic.h) | extensions | 0 | 24/24 | 24/24 | sampled-pixels-match |
@@ -161,4 +198,19 @@ Windows x64 / software rendering: Qt 5.15.2 uses Microsoft YaHei UI; Qt 6.8.3 (B
 | [ECircleProgress](../source/controls/data/EData.h) | extensions | 19 | 80/80 | 80/80 | sampled-pixels-match |
 | [ECheckBoxGroup](../source/controls/form/EFormControls.h) | extensions | 10 | 0/0 | 0/0 | not-covered |
 | [EAdvancedRectangle](../source/controls/basic/EBasic.h) | extensions | 3 | 24/24 | 24/24 | sampled-pixels-match |
-| [EFloatButtonGroup](../source/controls/layout/ELayout.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [EFloatButtonGroup](../source/controls/layout/ELayout.h) | extensions | 16 | 0/0 | 0/0 | not-covered |
+| [EDashboardLayout](../source/controls/data/EBusiness.h) | extensions | 9 | 0/0 | 0/0 | not-covered |
+| [EPivotPanel](../source/controls/data/EBusiness.h) | extensions | 11 | 0/0 | 0/0 | not-covered |
+| [EGantt](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [EDiagram](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [ESpreadsheet](../source/controls/data/EBusiness.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [EMapView](../source/controls/data/EVisualPlanning.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [EDocumentEditor](../source/controls/data/EDocuments.h) | extensions | 12 | 0/0 | 0/0 | not-covered |
+| [EDockManager](../source/controls/layout/EDesktop.h) | extensions | 8 | 0/0 | 0/0 | not-covered |
+| [EFileExplorer](../source/controls/data/EDocuments.h) | extensions | 9 | 0/0 | 0/0 | not-covered |
+| [ECodeEditor](../source/controls/data/ETextTools.h) | extensions | 13 | 0/0 | 0/0 | not-covered |
+| [EDiffViewer](../source/controls/data/ETextTools.h) | extensions | 9 | 0/0 | 0/0 | not-covered |
+| [EPdfViewer](../source/controls/data/EDocuments.h) | extensions | 11 | 0/0 | 0/0 | not-covered |
+| [EPrintPreview](../source/controls/data/EDocuments.h) | extensions | 10 | 0/0 | 0/0 | not-covered |
+| [ESystemTrayIcon](../source/controls/layout/EDesktop.h) | extensions | 7 | 0/0 | 0/0 | not-covered |
+| [EMdiArea](../source/controls/layout/EDesktop.h) | extensions | 7 | 0/0 | 0/0 | not-covered |

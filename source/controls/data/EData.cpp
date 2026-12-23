@@ -15,6 +15,7 @@
 #include <QButtonGroup>
 #include <QPainterPath>
 #include <QTextDocument>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QRegularExpression>
 #include <QGraphicsOpacityEffect>
@@ -1485,8 +1486,66 @@ EStatistic::EStatistic(QWidget *parent)
     m_valueLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_label->setSize(ESize::Medium);
     m_valueLabel->setSize(ESize::Medium);
+    m_animation.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&m_animation, &QVariantAnimation::valueChanged, this, &EStatistic::refreshLayout);
     connect(&m_timer, &QTimer::timeout, this, &EStatistic::tick);
     connect(ETheme::instance(), &ETheme::changed, this, &EStatistic::refreshLayout);
+    refreshLayout();
+}
+bool EStatistic::animated() const
+{
+    return m_animated;
+}
+bool EStatistic::animating() const
+{
+    return m_animation.state() == QAbstractAnimation::Running;
+}
+int EStatistic::duration() const
+{
+    return m_duration;
+}
+qreal EStatistic::startValue() const
+{
+    return m_startValue;
+}
+qreal EStatistic::displayNumber() const
+{
+    return animating() ? m_animation.currentValue().toDouble() : m_value.toDouble();
+}
+void EStatistic::setDuration(int duration)
+{
+    m_duration = qMax(0, duration);
+    if (animating())
+        restart();
+}
+void EStatistic::setStartValue(qreal start)
+{
+    if (!qIsFinite(start))
+        return;
+    m_startValue = start;
+    if (m_animated)
+        restart();
+}
+void EStatistic::setAnimated(bool enabled)
+{
+    if (m_animated == enabled)
+        return;
+    m_animated = enabled;
+    restart();
+}
+void EStatistic::restart()
+{
+    m_animation.stop();
+    bool ok           = false;
+    const auto target = m_value.toDouble(&ok);
+    if (m_animated && !m_countdown && m_duration > 0 && ok && qIsFinite(target) && target != m_startValue)
+    {
+        const QSignalBlocker block(&m_animation);
+        m_animation.setStartValue(m_startValue);
+        m_animation.setEndValue(target);
+        m_animation.setDuration(m_duration);
+        m_animation.start();
+    }
     refreshLayout();
 }
 QVariant EStatistic::value() const
@@ -1513,7 +1572,7 @@ void EStatistic::setValue(const QVariant &value)
                                if (revision == m_revision)
                                    tick();
                            });
-    refreshLayout();
+    restart();
     if (guard && revision == m_revision)
         refreshTimer();
 }
@@ -1564,7 +1623,7 @@ void EStatistic::setCountdown(bool countdown)
         tick();
     if (!guard || revision != m_revision)
         return;
-    refreshLayout();
+    restart();
     if (guard && revision == m_revision)
         refreshTimer();
 }
@@ -1575,13 +1634,16 @@ void EStatistic::setFormatter(std::function<QString(const QVariant &)> formatter
 }
 QString EStatistic::displayValue() const
 {
+    const QVariant displayed = animating() ? QVariant(displayNumber()) : m_value;
     if (m_formatter)
-        return m_formatter(m_countdown ? QVariant(remaining()) : m_value);
+        return m_formatter(m_countdown ? QVariant(remaining()) : displayed);
     if (m_countdown)
         return formatCountdown();
     bool valid          = false;
-    const double number = m_value.isNull() ? 0 : m_value.toString().trimmed().isEmpty() ? 0 : m_value.toDouble(&valid);
-    valid               = valid || m_value.isNull() || m_value.toString().trimmed().isEmpty();
+    const double number = displayed.isNull()                         ? 0
+                          : displayed.toString().trimmed().isEmpty() ? 0
+                                                                     : displayed.toDouble(&valid);
+    valid               = valid || displayed.isNull() || displayed.toString().trimmed().isEmpty();
     if (!valid || !std::isfinite(number))
         return EConfigProvider::textFor(this, "MissingValue");
     QStringList parts     = QString::number(number, 'f', m_precision).split('.');

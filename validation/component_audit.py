@@ -60,12 +60,12 @@ def audit(original, reports, qt6_reports):
         title = "全部公开组件对齐清单" if chinese else "Public component alignment inventory"
         explanation = (
             "点击组件名查看 C++ 声明。在 Gallery 中搜索同名组件即可运行示例。"
-            "此表覆盖原 Gallery 的全部 152 个公开条目。属性清单记录本类型直接声明的属性；继承属性仍需沿原版基类核对。"
+            f"此表覆盖 Gallery 的全部 {len(rows)} 个公开条目。属性清单记录本类型直接声明的属性，继承属性仍需沿原版基类核对。"
             "静态用例通过只表示列出的样本画面与尺寸通过，不能代替功能、动画、模型和全部高级属性验收。"
             if chinese else
             "Select a class name to read its C++ declaration. Search for the same name in the Gallery to run its examples. "
-            "This inventory covers all 152 public Gallery entries. Property lists contain declarations on each type; "
-            "inherited properties must also be checked against the original base. Passing sampled static cases does "
+            f"This inventory covers all {len(rows)} public Gallery entries. Property lists contain declarations on each type. "
+            "Inherited properties must also be checked against the original base. Passing sampled static cases does "
             "not verify complete behavior, animation, model, or advanced property equivalence."
         )
         navigation = ("[English](component-alignment.en.md) · [使用指南](guide.zh-CN.md)" if chinese else

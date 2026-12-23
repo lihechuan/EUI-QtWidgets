@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+project(EUIExtensionTests LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+include(../WidgetChecks.cmake)
+add_widget_check(extensions extensions.cpp)
+target_link_libraries(extensions PRIVATE Qt${QT_VERSION_MAJOR}::Test)
+if(TARGET Qt${QT_VERSION_MAJOR}::Pdf)
+    target_compile_definitions(extensions PRIVATE EUI_TEST_PDF)
+endif()
